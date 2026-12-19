@@ -1,0 +1,92 @@
+<resources>
+    <string name="app_name">Pharmaceutical Ecosystem</string>
+    <string name="app_subtitle_ar">النظام المتكامل لإدارة وتشغيل الصيدليات</string>
+    <string name="app_phase_badge">المرحلة الأولى • التأسيس الهندسي</string>
+    <string name="app_version_label">الإصدار 1.0 (الأساس الأصلي)</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_system">البنية</string>
+    <string name="nav_identity">الهوية</string>
+
+    <!-- Accessibility / Content Descriptions -->
+    <string name="cd_app_logo">شعار Pharmaceutical Ecosystem</string>
+    <string name="cd_hero_banner">رسم توضيحي معماري للنظام الصيدلاني</string>
+    <string name="cd_offline_status">حالة العمل دون اتصال بالإنترنت</string>
+    <string name="cd_database_status">حالة قاعدة البيانات المحلية</string>
+    <string name="cd_architecture_layer">طبقة معمارية</string>
+    <string name="cd_navigate_system">الانتقال إلى تفاصيل البنية الهندسية</string>
+    <string name="cd_navigate_identity">الانتقال إلى دليل الهوية البصرية</string>
+    <string name="cd_back">رجوع</string>
+    <string name="cd_refresh_status">إعادة فحص الجاهزية المحلية</string>
+
+    <!-- Home Screen -->
+    <string name="home_welcome_title">مرحباً بك في بيئة العمل الصيدلانية</string>
+    <string name="home_welcome_subtitle">تم تأسيس النواة البرمجية الأصلية لنظام أندرويد مستقل يعمل محلياً دون اتصال بالإنترنت، ومصمم لمتطلبات التشغيل الاحترافي في السوق العراقي.</string>
+    <string name="home_offline_pill">يعمل دون إنترنت</string>
+    <string name="home_rtl_pill">عربي RTL</string>
+    <string name="home_foundation_section_title">حالة التأسيس التشغيلي</string>
+    <string name="home_foundation_section_subtitle">بيانات تقنية حقيقية مقروءة من المحرك المحلي للجهاز</string>
+    <string name="home_status_initializing">جاري تهيئة النواة المحلية…</string>
+    <string name="home_status_ready">النواة المحلية جاهزة</string>
+    <string name="home_status_error">تعذر فحص النواة المحلية</string>
+    <string name="home_db_engine_label">محرك التخزين المحلي</string>
+    <string name="home_db_engine_value">Room SQLite • WAL</string>
+    <string name="home_schema_version_label">إصدار المخطط</string>
+    <string name="home_schema_version_format">الإصدار %1$d (جاهز للترحيل)</string>
+    <string name="home_cloud_dependency_label">الاعتماد السحابي</string>
+    <string name="home_cloud_dependency_value">صفر (معزول محلياً)</string>
+    <string name="home_modules_section_title">هيكل المجالات المستقبلية</string>
+    <string name="home_modules_section_subtitle">مساحات محجوزة معمارياً للمراحل القادمة (غير مفعّلة بعد)</string>
+    <string name="home_module_status_reserved">محجوز معمارياً</string>
+    <string name="home_module_notice">هذه الشاشة تمثل الأساس الهندسي للمرحلة الأولى فقط. لا تُعرض أي بيانات تجارية أو أرقام مبيعات ومخزون قبل اعتماد مخطط البيانات وتنفيذ المراحل اللاحقة.</string>
+    <string name="home_open_system_action">استعراض البنية الهندسية</string>
+    <string name="home_open_identity_action">دليل نظام التصميم</string>
+
+    <!-- System / Architecture Screen -->
+    <string name="system_screen_title">البنية الهندسية</string>
+    <string name="system_screen_subtitle">التحقق من سلامة المعمارية، وقاعدة البيانات المحلية، وسياسة التشغيل دون إنترنت.</string>
+    <string name="system_db_card_title">قاعدة البيانات المحلية (Room)</string>
+    <string name="system_db_name_label">اسم القاعدة</string>
+    <string name="system_db_journal_label">وضع السجل</string>
+    <string name="system_db_journal_value">Write-Ahead Logging (WAL)</string>
+    <string name="system_db_migration_label">سياسة الترحيل</string>
+    <string name="system_db_migration_value">ترحيل يدوي صريح (دون حذف تدميري)</string>
+    <string name="system_db_tables_label">الجداول التجارية</string>
+    <string name="system_db_tables_value">لم تُنشأ بعد (بانتظار اعتماد المخطط)</string>
+    <string name="system_layers_section_title">طبقات المعمارية المعتمدة</string>
+    <string name="system_layers_section_subtitle">فصل واضح للمسؤوليات لدعم التوسع والصيانة طويلة المدى</string>
+    <string name="system_metadata_section_title">سجل التهيئة التقنية المحلي</string>
+    <string name="system_metadata_empty">لا توجد سجلات تهيئة مخزنة بعد.</string>
+    <string name="system_refresh_action">إعادة فحص القاعدة</string>
+    <string name="system_policy_section_title">سياسة التشغيل والخصوصية</string>
+    <string name="system_policy_offline_title">Offline-First بالكامل</string>
+    <string name="system_policy_offline_desc">لا يعتمد التطبيق على Firebase أو Firestore أو أي خادم سحابي أو واجهة API خارجية أو بوابات دفع.</string>
+
+    <!-- Design Identity Screen -->
+    <string name="identity_screen_title">الهوية البصرية</string>
+    <string name="identity_screen_subtitle">نظام التصميم الموحد المعتمد لجميع شاشات Pharmaceutical Ecosystem المستقبلية.</string>
+    <string name="identity_colors_title">لوحة الألوان الدلالية</string>
+    <string name="identity_colors_subtitle">ألوان هادئة وموثوقة مناسبة للعمل الصيدلاني التجاري اليومي</string>
+    <string name="identity_color_primary">أخضر صيدلاني داكن</string>
+    <string name="identity_color_secondary">أخضر ثانوي هادئ</string>
+    <string name="identity_color_surface">أبيض للخلفيات والبطاقات</string>
+    <string name="identity_color_surface_variant">رمادي فاتح للفواصل</string>
+    <string name="identity_color_warning">برتقالي للتنبيهات</string>
+    <string name="identity_color_error">أحمر للمخاطر الحرجة</string>
+    <string name="identity_typography_title">التدرج الطباعي العربي</string>
+    <string name="identity_typography_subtitle">خط Cairo للعناوين وخط IBM Plex Sans Arabic للنصوص والقراءة</string>
+    <string name="identity_type_headline">عنوان رئيسي — وضوح وثقة</string>
+    <string name="identity_type_title">عنوان قسم — تنظيم المساحات</string>
+    <string name="identity_type_body">نص أساسي متوازن ومريح للقراءة الطويلة داخل الصيدلية في بيئات العمل اليومية.</string>
+    <string name="identity_type_label">وسم أو مؤشر حالة قياسي</string>
+    <string name="identity_badges_title">مؤشرات الحالة القابلة لإعادة الاستخدام</string>
+    <string name="identity_badge_normal">جاهز • تشغيل محلي</string>
+    <string name="identity_badge_warning">تنبيه • يحتاج مراجعة</string>
+    <string name="identity_badge_error">خطر حرج • خطأ نظام</string>
+    <string name="identity_badge_neutral">محجوز للمرحلة القادمة</string>
+
+    <!-- Retry / Error -->
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="error_generic_prefix">حدث خطأ تقني: %1$s</string>
+</resources>

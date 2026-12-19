@@ -1,0 +1,6 @@
+{
+  "name": "Pharmaceutical Ecosystem",
+  "description": "نظام أندرويد أصلي متكامل لإدارة وتشغيل الصيدليات — المرحلة الأولى: التأسيس والبنية الهندسية (Offline-First / RTL)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PharmaceuticalEcosystem" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pharma_surface_light</item>
+    </style>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pharma_green_primary">#FF0F5132</color>
+    <color name="pharma_green_launcher">#FF104C30</color>
+    <color name="pharma_surface_light">#FFF6F8F6</color>
+    <color name="pharma_surface_dark">#FF0F1713</color>
+</resources>
