@@ -47,6 +47,8 @@ sealed class AppDestination(
         const val ROUTE_SYSTEM = "system"
         const val ROUTE_IDENTITY = "identity"
 
-        val topLevelDestinations: List<AppDestination> = listOf(Home, System, Identity)
+        val topLevelDestinations: List<AppDestination> by lazy {
+            listOf(Home, System, Identity)
+        }
     }
 }
