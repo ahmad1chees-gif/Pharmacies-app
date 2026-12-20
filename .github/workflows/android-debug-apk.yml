@@ -38,7 +38,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set +e
           yes | sdkmanager --licenses > /dev/null
+          SDK_STATUS=${PIPESTATUS[1]}
+          set -e
+
+          if [ "$SDK_STATUS" -ne 0 ]; then
+            echo "ERROR: Failed to accept Android SDK licenses."
+            exit "$SDK_STATUS"
+          fi
           if sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"; then
             echo "Installed platforms;android-37.0 and build-tools;37.0.0"
           else
