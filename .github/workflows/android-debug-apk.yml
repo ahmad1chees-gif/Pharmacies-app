@@ -1,0 +1,124 @@
+name: Android Debug APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug-apk:
+    name: Build & Verify Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install required Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null
+          if sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"; then
+            echo "Installed platforms;android-37.0 and build-tools;37.0.0"
+          else
+            echo "Falling back to checking available Android 37 platform package..."
+            PLATFORM_PKG="$(sdkmanager --list | grep -oE 'platforms;android-37(\.[0-9]+)?' | head -n 1 || true)"
+            if [ -z "$PLATFORM_PKG" ]; then
+              echo "ERROR: Android 37 platform package not found in SDK repository."
+              exit 1
+            fi
+            sdkmanager --install "$PLATFORM_PKG" "build-tools;37.0.0"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Gradle wrapper is executable
+        shell: bash
+        run: chmod +x gradlew
+
+      - name: Generate ephemeral debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair \
+              -keystore debug.keystore \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" >/dev/null
+            echo "EPHEMERAL_KEYSTORE_CREATED=true" >> "$GITHUB_ENV"
+            echo "Generated temporary ephemeral debug keystore on runner."
+          else
+            echo "Local debug keystore already present on runner."
+          fi
+
+      - name: Verify Gradle environment
+        shell: bash
+        run: ./gradlew --version --no-daemon
+
+      - name: Run Debug unit tests
+        shell: bash
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Build Debug APK
+        shell: bash
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Verify Debug APK exists and is valid
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: Expected APK not found at $APK_PATH"
+            exit 1
+          fi
+          APK_SIZE="$(stat -c%s "$APK_PATH")"
+          if [ "$APK_SIZE" -le 0 ]; then
+            echo "ERROR: APK file is empty ($APK_SIZE bytes)"
+            exit 1
+          fi
+          echo "APK found: $APK_PATH ($APK_SIZE bytes)"
+          unzip -tqq "$APK_PATH"
+          echo "ZIP integrity check: PASSED"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BT_DIR="$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)"
+          "$BT_DIR/apksigner" verify --verbose "$APK_PATH"
+          echo "APK signature verification: PASSED"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pharmaceutical-Ecosystem-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove ephemeral debug keystore
+        if: always() && env.EPHEMERAL_KEYSTORE_CREATED == 'true'
+        shell: bash
+        run: rm -f debug.keystore
