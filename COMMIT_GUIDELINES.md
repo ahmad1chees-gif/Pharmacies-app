@@ -54,6 +54,7 @@ Use the Conventional Commits format for the subject line:
 - Do **not** create a commit if tests fail, a critical issue remains, or unexpected/unknown changes are present; stop and notify the owner.
 - Do **not** include unrelated pre-existing files or changes in a commit without verifying them first.
 - After creating a commit, report the exact commit message, commit hash, and list of included files.
-- **Never** push to GitHub automatically under any circumstance; explicit owner approval is always required before pushing.
+- **When Git is available:** Create the local Git commit automatically after completing a task whose review and appropriate checks pass (do not wait for extra approval).
+- **Manual Push only:** **Never** push to GitHub automatically under any circumstance; explicit owner approval is always required before pushing.
+- **When no valid Git repository exists:** Do **not** claim a commit was executed and never fabricate a commit hash; state the environment limitation clearly and provide the exact Conventional Commits message(s).
 - Never execute `amend`, `rebase`, `tag`, or any history-rewriting command without explicit owner approval.
-- If the active environment does not contain an initialized Git repository, state that clearly and provide the exact commit message(s) instead of claiming a commit or fabricating a hash.

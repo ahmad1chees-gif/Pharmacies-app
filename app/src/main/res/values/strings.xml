@@ -89,4 +89,105 @@
     <!-- Retry / Error -->
     <string name="action_retry">إعادة المحاولة</string>
     <string name="error_generic_prefix">حدث خطأ تقني: %1$s</string>
+
+    <!-- Promotional Showcase Navigation (Phase P1) -->
+    <string name="nav_explorer">الأقسام</string>
+    <string name="nav_benefits">الفوائد</string>
+    <string name="nav_about">عن النظام</string>
+
+    <!-- Promotional Showcase Common -->
+    <string name="showcase_edition_badge">نسخة ترويجية تصورية</string>
+    <string name="showcase_demo_tag_hero">بيانات توضيحية</string>
+    <string name="demo_badge_short">تجريبي</string>
+    <string name="showcase_action_view_all">عرض الكل</string>
+    <string name="showcase_disclaimer_banner">هذا التطبيق نسخة ترويجية تصورية تستعرض شكل ووظائف النظام المستقبلي. جميع الأرقام والمؤشرات المعروضة تجريبية وتوضيحية، والنسخة الإنتاجية ستُبنى كمشروع مستقل لاحقاً.</string>
+
+    <!-- SCR-01 Promotional Home -->
+    <string name="showcase_hero_headline">رؤية متكاملة لإدارة صيدليتك بوضوح وثقة</string>
+    <string name="showcase_hero_description">نظام صيدلاني حديث يعمل دون إنترنت، يجمع الأدوية والمخزون والدفعات ونقطة البيع والمالية والتقارير في تجربة عربية واحدة متناسقة.</string>
+    <string name="showcase_hero_cta_explore">استكشف الأقسام</string>
+    <string name="showcase_hero_cta_benefits">الفوائد</string>
+    <string name="showcase_home_kpi_title">نظرة بصرية على المؤشرات</string>
+    <string name="showcase_home_kpi_subtitle">أمثلة متسقة داخلياً توضّح شكل لوحة المتابعة اليومية</string>
+    <string name="showcase_chart_weekly_title">مؤشر النشاط الأسبوعي (توضيحي)</string>
+    <string name="showcase_chart_weekly_subtitle">توزيع افتراضي بآلاف الدنانير العراقية على 7 أيام (المجموع 10.2M د.ع)</string>
+    <string name="showcase_chart_payment_title">توزيع وسائل الدفع (توضيحي)</string>
+    <string name="showcase_chart_inventory_title">حالة المخزون والدفعات (توضيحي)</string>
+    <string name="showcase_home_sections_title">الأقسام العشرة للنظام</string>
+    <string name="showcase_home_sections_subtitle">استكشف أبرز المحاور أو تصفّح جميع الأقسام المعتمدة</string>
+    <string name="showcase_home_advantages_title">أبرز مزايا المنتج المستقبلي</string>
+    <string name="showcase_home_advantages_subtitle">مصمم ليتناسب مع واقع العمل الصيدلاني اليومي</string>
+    <string name="adv_offline_title">يعمل محلياً دون إنترنت</string>
+    <string name="adv_offline_desc">استقرار في العمل اليومي دون اعتماد على اتصال دائم أو خدمات سحابية.</string>
+    <string name="adv_batches_title">رؤية دقيقة للدفعات والصلاحيات</string>
+    <string name="adv_batches_desc">تنظيم الأصناف القريبة الانتهاء وفصل المحجور عن المتاح لتقليل الهدر.</string>
+    <string name="adv_clarity_title">وضوح مالي وتشغيلي</string>
+    <string name="adv_clarity_desc">متابعة منظمة للمبيعات والمستحقات والصندوق وسير العمل اليومي.</string>
+    <string name="adv_rtl_title">تجربة عربية متكاملة RTL</string>
+    <string name="adv_rtl_desc">واجهة واضحة بخطوط عربية مريحة مناسبة للهواتف والأجهزة اللوحية.</string>
+    <string name="showcase_shortcut_benefits_title">لماذا يناسبك هذا النظام؟</string>
+    <string name="showcase_shortcut_benefits_subtitle">تعرّف على الفوائد العملية ومقارنة التحدي بالحل</string>
+    <string name="showcase_shortcut_about_title">عن Pharmaceutical Ecosystem</string>
+    <string name="showcase_shortcut_about_subtitle">الرؤية والهدف وخارطة التطوير وتفضيلات العرض</string>
+
+    <!-- SCR-02 System Explorer -->
+    <string name="explorer_screen_title">مركز استكشاف النظام</string>
+    <string name="explorer_screen_subtitle">الأقسام العشرة المعتمدة لتصور Pharmaceutical Ecosystem المستقبلي</string>
+    <string name="explorer_preview_phase_note">الأقسام 1–5 تفاعلية الآن • الأقسام 6–10 معاينات تمهيدية (P3)</string>
+    <string name="explorer_progress_label">تقدم الاستكشاف</string>
+    <string name="explorer_progress_format">%1$d من %2$d أقسام</string>
+    <string name="explorer_status_visited">تم الاطلاع</string>
+    <string name="explorer_group_all">الكل</string>
+    <string name="explorer_group_daily_ops">التشغيل اليومي</string>
+    <string name="explorer_group_inventory_supply">المخزون والتوريد</string>
+    <string name="explorer_group_finance_admin">المالية والإدارة</string>
+    <string name="explorer_group_intelligence_office">الذكاء والتوثيق</string>
+
+    <!-- Section Preview -->
+    <string name="section_preview_topbar_label">معاينة القسم</string>
+    <string name="section_preview_number_format">القسم %1$s</string>
+    <string name="section_preview_upcoming_title">معاينة تمهيدية ضمن المرحلة الحالية (Phase P1)</string>
+    <string name="section_preview_upcoming_desc">الصفحة التفصيلية الكاملة والواجهة التفاعلية لهذا القسم مجدولة ضمن %1$s. تعرض هذه الصفحة لمحة موجزة عن الدور والقيمة والمزايا المخططة.</string>
+    <string name="section_preview_problem_title">المشكلة التي يعالجها</string>
+    <string name="section_preview_benefit_title">القيمة العملية للصيدلي</string>
+    <string name="section_preview_capabilities_title">أبرز الإمكانات المخططة</string>
+    <string name="section_preview_related_title">أقسام مرتبطة بهذا المحور</string>
+    <string name="section_preview_return_button">العودة إلى مركز الاستكشاف</string>
+    <string name="section_preview_not_found">لم يُعثر على بيانات هذا القسم.</string>
+
+    <!-- SCR-03 Benefits -->
+    <string name="benefits_screen_title">فوائد النظام للصيدلي</string>
+    <string name="benefits_screen_subtitle">كيف ينظّم النظام العمل اليومي ويقلل التشتت دون وعود مبالغ فيها</string>
+    <string name="benefits_summary_title">قيمة عملية تبدأ من التنظيم اليومي</string>
+    <string name="benefits_summary_desc">بدلاً من تشتّت العمل بين الدفاتر والرسائل والأوراق المتفرقة، يقدّم التصور المستقبلي مساراً موحداً يوضح الدواء والدفعة والفاتورة والأداء المالي.</string>
+    <string name="benefits_filter_all">الكل</string>
+    <string name="benefits_filter_operations">العمليات</string>
+    <string name="benefits_filter_inventory">المخزون</string>
+    <string name="benefits_filter_finance">المالية</string>
+    <string name="benefits_filter_decisions">القرار</string>
+    <string name="benefits_comparison_title">التحدي اليومي مقابل الحل المستقبلي</string>
+    <string name="benefits_comparison_subtitle">أمثلة واضحة لكيفية معالجة نقاط الاحتكاك المتكررة داخل الصيدلية</string>
+    <string name="benefits_cta_title">تعرّف على تفاصيل كل قسم</string>
+    <string name="benefits_cta_desc">يمكنك استكشاف الأقسام العشرة لمعرفة دور كل جزء في هذه الصورة المتكاملة.</string>
+
+    <!-- SCR-04 About -->
+    <string name="about_screen_title">عن المشروع</string>
+    <string name="about_screen_subtitle">الرؤية والهدف والفئات المستفيدة وتفضيلات العرض المحلية</string>
+    <string name="about_core_idea_desc">تطبيق تعريفي تفاعلي يستعرض كيف سيجمع Pharmaceutical Ecosystem إدارة الصيدلية والأدوية والمخزون والمبيعات والمالية والتقارير في تجربة عربية واحدة تعمل دون إنترنت.</string>
+    <string name="about_vision_title">رؤية المشروع</string>
+    <string name="about_vision_desc">بناء تصور واضح وموثوق لنظام صيدلاني حديث يحترم خصوصية البيانات واستقرار العمل المحلي.</string>
+    <string name="about_goal_title">الهدف من هذه النسخة</string>
+    <string name="about_goal_desc">مساعدة أصحاب الصيدليات على فهم مكونات النظام المستقبلي وفوائده العملية بصورة مرئية وسريعة قبل بدء المشروع الإنتاجي المستقل.</string>
+    <string name="about_audiences_title">الفئات المستفيدة</string>
+    <string name="about_roadmap_title">التصور المرحلي للمنتج الترويجي</string>
+    <string name="about_roadmap_subtitle">خارطة واضحة تبيّن ما تم إنجازه وما هو قادم</string>
+    <string name="about_phase_current_badge">الحالية</string>
+    <string name="about_prefs_title">تفضيلات العرض المحلية</string>
+    <string name="about_prefs_subtitle">تُحفظ محلياً على جهازك فقط عبر DataStore Preferences</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="about_reset_progress_action">إعادة ضبط التقدم</string>
+    <string name="about_disclaimer_title">إخلاء مسؤولية وتشغيل دون إنترنت</string>
+    <string name="about_disclaimer_desc">لا يتصل التطبيق بالإنترنت ولا يحتوي على خوادم أو بوابات دفع أو معاملات بيع ومحاسبة حقيقية. جميع الأرقام تجريبية لأغراض العرض والتوضيح فقط.</string>
 </resources>

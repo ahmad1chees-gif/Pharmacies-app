@@ -43,7 +43,7 @@ class AppStartupApi29RobolectricTest {
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-xxhdpi")
-    fun `pharmaApp renders NavigationBar on compact phone width on api 29`() {
+    fun `pharmaApp renders 4-item NavigationBar without internal screens on compact phone api 29`() {
         val app = ApplicationProvider.getApplicationContext<PharmaApplication>()
 
         composeTestRule.setContent {
@@ -57,10 +57,12 @@ class AppStartupApi29RobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_home_item").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_system_item").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_identity_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_explorer_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_benefits_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_about_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_system_item").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("nav_identity_item").assertDoesNotExist()
 
-        // Verify compact bottom NavigationBar placement: nav items sit below the hero card.
         val heroBounds = composeTestRule.onNodeWithTag("home_hero_card").getUnclippedBoundsInRoot()
         val navBounds = composeTestRule.onNodeWithTag("nav_home_item").getUnclippedBoundsInRoot()
         assertTrue(
@@ -71,7 +73,7 @@ class AppStartupApi29RobolectricTest {
 
     @Test
     @Config(qualifiers = "w840dp-h900dp-xhdpi")
-    fun `pharmaApp renders NavigationRail on wide width on api 29`() {
+    fun `pharmaApp renders 4-item NavigationRail on wide width on api 29`() {
         val app = ApplicationProvider.getApplicationContext<PharmaApplication>()
 
         composeTestRule.setContent {
@@ -85,10 +87,12 @@ class AppStartupApi29RobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_home_item").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_system_item").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_identity_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_explorer_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_benefits_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_about_item").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_system_item").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("nav_identity_item").assertDoesNotExist()
 
-        // Verify wide RTL NavigationRail placement: nav item sits beside (right of) the hero card.
         val heroBounds = composeTestRule.onNodeWithTag("home_hero_card").getUnclippedBoundsInRoot()
         val navBounds = composeTestRule.onNodeWithTag("nav_home_item").getUnclippedBoundsInRoot()
         assertTrue(

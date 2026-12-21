@@ -4,8 +4,10 @@ import android.content.Context
 import com.example.core.dispatcher.DefaultDispatcherProvider
 import com.example.core.dispatcher.DispatcherProvider
 import com.example.data.repository.SystemStatusRepositoryImpl
+import com.example.data.showcase.DataStoreShowcasePreferencesRepository
 import com.example.database.DatabaseProvider
 import com.example.database.PharmaDatabase
+import com.example.domain.repository.ShowcasePreferencesRepository
 import com.example.domain.repository.SystemStatusRepository
 import com.example.domain.usecase.InitializeFoundationUseCase
 import com.example.domain.usecase.ObserveFoundationStatusUseCase
@@ -16,10 +18,12 @@ import com.example.domain.usecase.ObserveFoundationStatusUseCase
  */
 class AppContainer(context: Context) {
 
+    private val appContext = context.applicationContext
+
     val dispatchers: DispatcherProvider = DefaultDispatcherProvider()
 
     val database: PharmaDatabase by lazy {
-        DatabaseProvider.getDatabase(context.applicationContext)
+        DatabaseProvider.getDatabase(appContext)
     }
 
     val systemStatusRepository: SystemStatusRepository by lazy {
@@ -27,6 +31,10 @@ class AppContainer(context: Context) {
             metadataDao = database.systemMetadataDao(),
             dispatchers = dispatchers
         )
+    }
+
+    val showcasePreferencesRepository: ShowcasePreferencesRepository by lazy {
+        DataStoreShowcasePreferencesRepository(appContext)
     }
 
     val initializeFoundationUseCase: InitializeFoundationUseCase by lazy {

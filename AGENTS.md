@@ -22,10 +22,11 @@ This document defines the permanent engineering and operational instructions for
 - Do **not** create a commit if tests fail, a critical issue remains, or unexpected/unknown changes appear; stop and notify the owner.
 - Do **not** include unrelated pre-existing files or changes in a commit without verifying them first.
 - After creating a commit, report the commit message, commit hash, and exact list of included files.
+- If a valid initialized Git repository is available, create the local Git commit automatically after review and verification pass.
 - **Never** push to GitHub automatically under any circumstance; always wait for explicit owner approval.
+- If the active environment does not contain a valid initialized Git repository, do **not** claim that a commit was created and never fabricate a commit hash; report that limitation clearly and provide the exact Conventional Commits message(s).
 - Never execute `amend`, `rebase`, `tag`, or rewrite Git history without explicit owner approval.
 - Never delete the user's changes or ignore pre-existing modified files.
-- If the active environment does not contain an initialized Git repository, state that clearly and never fabricate a commit or hash.
 
 ## 4. Engineering Quality
 - Check side effects before editing any file.

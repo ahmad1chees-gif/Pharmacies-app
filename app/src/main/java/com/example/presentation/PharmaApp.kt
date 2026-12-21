@@ -20,27 +20,49 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.core.di.AppContainer
 import com.example.designsystem.theme.PharmaTheme
+import com.example.domain.model.ThemePreference
 import com.example.navigation.AppDestination
 import com.example.navigation.PharmaNavHost
+import com.example.presentation.showcase.ShowcaseViewModel
 
 @Composable
 fun PharmaApp(
     appContainer: AppContainer,
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    showcaseViewModel: ShowcaseViewModel = viewModel(
+        factory = ShowcaseViewModel.Factory(appContainer.showcasePreferencesRepository)
+    )
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: AppDestination.Home.route
+    val uiState by showcaseViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(currentRoute) {
+        showcaseViewModel.recordRouteVisited(currentRoute)
+    }
+
+    val isDestinationSelected: (AppDestination) -> Boolean = { destination ->
+        when {
+            currentRoute == destination.route -> true
+            destination == AppDestination.Explorer &&
+                currentRoute == AppDestination.ROUTE_SECTION_PREVIEW_PATTERN -> true
+            else -> false
+        }
+    }
 
     val navigateTopLevel: (AppDestination) -> Unit = { destination ->
         navController.navigate(destination.route) {
@@ -71,7 +93,7 @@ fun PharmaApp(
                     ) {
                         Spacer(modifier = Modifier.height(PharmaTheme.spacing.md))
                         AppDestination.topLevelDestinations.forEach { destination ->
-                            val selected = currentRoute == destination.route
+                            val selected = isDestinationSelected(destination)
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { navigateTopLevel(destination) },
@@ -101,8 +123,12 @@ fun PharmaApp(
 
                     PharmaNavHost(
                         navController = navController,
-                        appContainer = appContainer,
+                        exploredSectionIds = uiState.preferences.exploredSectionIds,
+                        themePreference = uiState.preferences.themePreference,
                         onNavigateToDestination = navigateTopLevel,
+                        onMarkSectionExplored = showcaseViewModel::markSectionExplored,
+                        onSelectTheme = showcaseViewModel::setThemePreference,
+                        onResetExploration = showcaseViewModel::resetExplorationProgress,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -118,7 +144,7 @@ fun PharmaApp(
                         windowInsets = WindowInsets.navigationBars
                     ) {
                         AppDestination.topLevelDestinations.forEach { destination ->
-                            val selected = currentRoute == destination.route
+                            val selected = isDestinationSelected(destination)
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { navigateTopLevel(destination) },
@@ -149,8 +175,12 @@ fun PharmaApp(
             ) { innerPadding ->
                 PharmaNavHost(
                     navController = navController,
-                    appContainer = appContainer,
+                    exploredSectionIds = uiState.preferences.exploredSectionIds,
+                    themePreference = uiState.preferences.themePreference,
                     onNavigateToDestination = navigateTopLevel,
+                    onMarkSectionExplored = showcaseViewModel::markSectionExplored,
+                    onSelectTheme = showcaseViewModel::setThemePreference,
+                    onResetExploration = showcaseViewModel::resetExplorationProgress,
                     modifier = Modifier.padding(innerPadding)
                 )
             }
