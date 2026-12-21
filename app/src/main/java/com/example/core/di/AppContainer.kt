@@ -11,6 +11,7 @@ import com.example.domain.repository.ShowcasePreferencesRepository
 import com.example.domain.repository.SystemStatusRepository
 import com.example.domain.usecase.InitializeFoundationUseCase
 import com.example.domain.usecase.ObserveFoundationStatusUseCase
+import com.example.simulation.engine.SimulationStore
 
 /**
  * Lightweight manual dependency container (constructor injection).
@@ -35,6 +36,14 @@ class AppContainer(context: Context) {
 
     val showcasePreferencesRepository: ShowcasePreferencesRepository by lazy {
         DataStoreShowcasePreferencesRepository(appContext)
+    }
+
+    /**
+     * In-memory single source of truth for the interactive product simulation (Phase R1).
+     * Never writes commercial data into Room or DataStore; resets cleanly on process restart.
+     */
+    val simulationStore: SimulationStore by lazy {
+        SimulationStore()
     }
 
     val initializeFoundationUseCase: InitializeFoundationUseCase by lazy {

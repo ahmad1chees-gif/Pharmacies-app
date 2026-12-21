@@ -6,15 +6,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.designsystem.theme.PharmaceuticalEcosystemTheme
 import com.example.domain.model.ShowcasePreferences
 import com.example.domain.model.ThemePreference
-import com.example.presentation.PharmaApp
+import com.example.ui.shell.WorkspaceShell
+import kotlinx.coroutines.launch
 
 /**
  * Single Activity host for Pharmaceutical Ecosystem.
- * All UI, state management, navigation, and local preferences work are separated into dedicated layers.
+ * Launches directly into the unified simulation [WorkspaceShell] while keeping
+ * theme preferences strictly local in DataStore.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,6 +27,7 @@ class MainActivity : ComponentActivity() {
         val appContainer = (application as PharmaApplication).appContainer
 
         setContent {
+            val scope = rememberCoroutineScope()
             val prefs by appContainer.showcasePreferencesRepository.preferences
                 .collectAsStateWithLifecycle(initialValue = ShowcasePreferences())
 
@@ -34,7 +38,15 @@ class MainActivity : ComponentActivity() {
             }
 
             PharmaceuticalEcosystemTheme(darkTheme = darkTheme) {
-                PharmaApp(appContainer = appContainer)
+                WorkspaceShell(
+                    appContainer = appContainer,
+                    themePreference = prefs.themePreference,
+                    onSelectTheme = { nextTheme ->
+                        scope.launch {
+                            appContainer.showcasePreferencesRepository.setThemePreference(nextTheme)
+                        }
+                    }
+                )
             }
         }
     }

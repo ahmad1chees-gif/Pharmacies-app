@@ -1,0 +1,590 @@
+package com.example.simulation.engine
+
+import com.example.simulation.action.SimulationAction
+import com.example.simulation.calc.SimulationCalculators
+import com.example.simulation.model.SimAlert
+import com.example.simulation.model.SimAlertSeverity
+import com.example.simulation.model.SimBatch
+import com.example.simulation.model.SimBatchStatus
+import com.example.simulation.model.SimCartLine
+import com.example.simulation.model.SimErrorCode
+import com.example.simulation.model.SimFinancialEntry
+import com.example.simulation.model.SimFinancialEntryType
+import com.example.simulation.model.SimPaymentAllocation
+import com.example.simulation.model.SimPaymentMode
+import com.example.simulation.model.SimReturnLine
+import com.example.simulation.model.SimSaleInvoice
+import com.example.simulation.model.SimSaleInvoiceStatus
+import com.example.simulation.model.SimSaleLine
+import com.example.simulation.model.SimSaleReturn
+import com.example.simulation.model.SimShift
+import com.example.simulation.model.SimShiftStatus
+import com.example.simulation.model.SimStockMovement
+import com.example.simulation.model.SimStockMovementType
+import com.example.simulation.model.SimulationState
+
+/**
+ * Pure atomic handlers for POS cart, checkout (FEFO), returns (proportional + quarantine),
+ * finance payments/collections, and shift blind cash count handover.
+ */
+internal object SimulationTradeHandlers {
+
+    fun addToCart(state: SimulationState, action: SimulationAction.AddToCart): SimulationTransition {
+        if (state.medicines.none { it.id == action.medicineId }) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الصنف غير موجود.")
+        }
+        if (action.quantity <= 0) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_QUANTITY, "الكمية المضافة يجب أن تكون موجبة.")
+        }
+        val existingQty = state.activeCart.firstOrNull { it.medicineId == action.medicineId }?.quantity ?: 0
+        val newQty = existingQty + action.quantity
+        val sellable = SimulationSelectors.sellableStockFor(state, action.medicineId)
+        if (newQty > sellable) {
+            return SimulationReducer.reject(
+                state,
+                action.eventId,
+                SimErrorCode.INSUFFICIENT_SELLABLE_STOCK,
+                "الرصيد الصالح للبيع ($sellable) لا يكفي للكمية المطلوبة ($newQty)."
+            )
+        }
+        val updatedCart = if (existingQty == 0) {
+            state.activeCart + SimCartLine(action.medicineId, newQty)
+        } else {
+            state.activeCart.map { if (it.medicineId == action.medicineId) it.copy(quantity = newQty) else it }
+        }
+        return SimulationReducer.accept(
+            state.copy(activeCart = updatedCart, processedEventIds = state.processedEventIds + action.eventId),
+            action.eventId,
+            "AddToCart",
+            "تم تحديث السلة بنجاح.",
+            action.medicineId
+        )
+    }
+
+    fun updateCartQuantity(state: SimulationState, action: SimulationAction.UpdateCartQuantity): SimulationTransition {
+        if (state.activeCart.none { it.medicineId == action.medicineId }) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الصنف غير موجود في السلة.")
+        }
+        if (action.quantity < 0) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_QUANTITY, "الكمية لا يمكن أن تكون سالبة.")
+        }
+        if (action.quantity == 0) {
+            return SimulationReducer.accept(
+                state.copy(
+                    activeCart = state.activeCart.filterNot { it.medicineId == action.medicineId },
+                    processedEventIds = state.processedEventIds + action.eventId
+                ),
+                action.eventId,
+                "UpdateCartQuantity",
+                "تمت إزالة الصنف من السلة.",
+                action.medicineId
+            )
+        }
+        val sellable = SimulationSelectors.sellableStockFor(state, action.medicineId)
+        if (action.quantity > sellable) {
+            return SimulationReducer.reject(
+                state,
+                action.eventId,
+                SimErrorCode.INSUFFICIENT_SELLABLE_STOCK,
+                "الرصيد الصالح للبيع ($sellable) أقل من الكمية المطلوبة (${action.quantity})."
+            )
+        }
+        return SimulationReducer.accept(
+            state.copy(
+                activeCart = state.activeCart.map {
+                    if (it.medicineId == action.medicineId) it.copy(quantity = action.quantity) else it
+                },
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "UpdateCartQuantity",
+            "تم تعديل الكمية في السلة.",
+            action.medicineId
+        )
+    }
+
+    fun removeFromCart(state: SimulationState, action: SimulationAction.RemoveFromCart): SimulationTransition {
+        return SimulationReducer.accept(
+            state.copy(
+                activeCart = state.activeCart.filterNot { it.medicineId == action.medicineId },
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "RemoveFromCart",
+            "تم حذف الصنف من السلة.",
+            action.medicineId
+        )
+    }
+
+    fun clearCart(state: SimulationState, action: SimulationAction.ClearCart): SimulationTransition {
+        return SimulationReducer.accept(
+            state.copy(
+                activeCart = emptyList(),
+                cartDiscountPercent = 0,
+                linkedPrescriptionId = null,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "ClearCart",
+            "تم تفريغ السلة."
+        )
+    }
+
+    fun setCartDiscount(state: SimulationState, action: SimulationAction.SetCartDiscount): SimulationTransition {
+        if (action.discountPercent !in 0..50) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "نسبة الخصم المسموحة في المحاكاة بين 0% و50%.")
+        }
+        return SimulationReducer.accept(
+            state.copy(
+                cartDiscountPercent = action.discountPercent,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "SetCartDiscount",
+            "تم تحديث نسبة الخصم التوضيحي إلى ${action.discountPercent}%."
+        )
+    }
+
+    fun completeSale(state: SimulationState, action: SimulationAction.CompleteSale): SimulationTransition {
+        val activeShiftId = state.activeShiftId
+            ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.NO_ACTIVE_SHIFT, "لا توجد وردية مفتوحة لإتمام البيع.")
+        if (state.activeCart.isEmpty()) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.EMPTY_CART, "سلة المبيعات فارغة.")
+        }
+
+        val workingBatches = state.batches.associateBy { it.id }.toMutableMap()
+        val saleLines = mutableListOf<SimSaleLine>()
+        val movements = mutableListOf<SimStockMovement>()
+        var seq = state.nextSequence
+        val invNum = state.nextInvoiceNumber
+        val invoiceId = "inv_$invNum"
+        val invoiceNumber = "INV-DEMO-$invNum"
+
+        for (cartLine in state.activeCart) {
+            val med = state.medicines.firstOrNull { it.id == cartLine.medicineId }
+                ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الصنف غير موجود.")
+
+            val (picks, unfulfilled) = SimulationCalculators.planFefoPick(
+                batches = workingBatches.values.toList(),
+                medicineId = cartLine.medicineId,
+                requestedQty = cartLine.quantity
+            )
+            if (unfulfilled > 0) {
+                return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.INSUFFICIENT_SELLABLE_STOCK,
+                    "لا يوجد رصيد كافٍ صالح للبيع للصنف ${med.tradeName} (نقص: $unfulfilled)."
+                )
+            }
+            for (pick in picks) {
+                val b = workingBatches.getValue(pick.batchId)
+                workingBatches[pick.batchId] = b.copy(availableQty = b.availableQty - pick.quantity)
+                movements.add(
+                    SimStockMovement(
+                        id = "mov_$seq",
+                        eventId = action.eventId,
+                        type = SimStockMovementType.SALE_OUT,
+                        medicineId = cartLine.medicineId,
+                        batchId = pick.batchId,
+                        batchNumber = pick.batchNumber,
+                        quantityDelta = -pick.quantity,
+                        referenceId = invoiceId,
+                        note = "صرف FEFO لفاتورة $invoiceNumber",
+                        sequence = seq++
+                    )
+                )
+            }
+            saleLines.add(
+                SimSaleLine(
+                    medicineId = med.id,
+                    medicineName = med.tradeName,
+                    quantity = cartLine.quantity,
+                    unitPriceIqd = med.salePriceIqd,
+                    lineSubtotalIqd = med.salePriceIqd * cartLine.quantity,
+                    batchPicks = picks
+                )
+            )
+        }
+
+        val subtotal = saleLines.sumOf { it.lineSubtotalIqd }
+        val discountIqd = SimulationCalculators.discountAmountIqd(subtotal, state.cartDiscountPercent)
+        val netTotal = SimulationCalculators.netTotalIqd(subtotal, state.cartDiscountPercent)
+
+        val allocation = when (action.paymentMode) {
+            SimPaymentMode.CASH -> SimPaymentAllocation(cashIqd = netTotal)
+            SimPaymentMode.CARD -> SimPaymentAllocation(cardIqd = netTotal)
+            SimPaymentMode.CREDIT -> SimPaymentAllocation(creditIqd = netTotal)
+            SimPaymentMode.SPLIT -> {
+                val custom = action.customAllocation
+                    ?: return SimulationReducer.reject(
+                        state,
+                        action.eventId,
+                        SimErrorCode.INVALID_PAYMENT_ALLOCATION,
+                        "يجب تحديد توزيع الدفع المجزأ."
+                    )
+                if (!custom.isNonNegative || custom.totalIqd != netTotal) {
+                    return SimulationReducer.reject(
+                        state,
+                        action.eventId,
+                        SimErrorCode.INVALID_PAYMENT_ALLOCATION,
+                        "مجموع الدفع المجزأ (${custom.totalIqd}) لا يساوي صافي الفاتورة ($netTotal)."
+                    )
+                }
+                custom
+            }
+        }
+
+        val newEntries = buildList {
+            if (allocation.cashIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CASH, allocation.cashIqd, invoiceId, shiftId = activeShiftId, note = "بيع نقدي $invoiceNumber"))
+            if (allocation.cardIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CARD, allocation.cardIqd, invoiceId, shiftId = activeShiftId, note = "بيع بطاقة $invoiceNumber"))
+            if (allocation.creditIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CREDIT, allocation.creditIqd, invoiceId, shiftId = activeShiftId, note = "بيع آجل $invoiceNumber"))
+        }
+
+        val linkedRx = state.linkedPrescriptionId?.let { rxId ->
+            state.prescriptions.firstOrNull {
+                it.id == rxId && it.status == com.example.simulation.model.SimPrescriptionStatus.APPROVED
+            }
+        }
+
+        val invoice = SimSaleInvoice(
+            id = invoiceId,
+            invoiceNumber = invoiceNumber,
+            shiftId = activeShiftId,
+            dateLabel = state.currentDateLabel,
+            isLiveToday = true,
+            lines = saleLines,
+            subtotalIqd = subtotal,
+            discountPercent = state.cartDiscountPercent,
+            discountIqd = discountIqd,
+            netTotalIqd = netTotal,
+            paymentMode = action.paymentMode,
+            paymentAllocation = allocation,
+            status = SimSaleInvoiceStatus.COMPLETED,
+            eventId = action.eventId,
+            linkedPrescriptionId = linkedRx?.id,
+            linkedPrescriptionNumber = linkedRx?.rxNumber
+        )
+
+        val updatedPrescriptions = if (linkedRx != null) {
+            state.prescriptions.map { rx ->
+                if (rx.id == linkedRx.id) {
+                    rx.copy(
+                        status = com.example.simulation.model.SimPrescriptionStatus.DISPENSED,
+                        linkedInvoiceId = invoiceId,
+                        linkedInvoiceNumber = invoiceNumber
+                    )
+                } else rx
+            }
+        } else state.prescriptions
+
+        val summaryText = if (linkedRx != null) {
+            "تم إصدار الفاتورة $invoiceNumber وصرف الوصفة ${linkedRx.rxNumber} بقيمة ${SimulationCalculators.formatIqd(netTotal)}."
+        } else {
+            "تم إصدار الفاتورة $invoiceNumber بقيمة ${SimulationCalculators.formatIqd(netTotal)}."
+        }
+
+        return SimulationReducer.accept(
+            newState = state.copy(
+                batches = state.batches.map { workingBatches.getValue(it.id) },
+                stockMovements = state.stockMovements + movements,
+                activeCart = emptyList(),
+                cartDiscountPercent = 0,
+                linkedPrescriptionId = null,
+                prescriptions = updatedPrescriptions,
+                invoices = listOf(invoice) + state.invoices,
+                financialEntries = state.financialEntries + newEntries,
+                nextInvoiceNumber = invNum + 1,
+                nextSequence = seq,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            eventId = action.eventId,
+            actionName = "CompleteSale",
+            summaryAr = summaryText,
+            referenceId = invoiceId
+        )
+    }
+
+    fun processReturn(state: SimulationState, action: SimulationAction.ProcessReturn): SimulationTransition {
+        val activeShiftId = state.activeShiftId
+            ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.NO_ACTIVE_SHIFT, "لا توجد وردية مفتوحة لتنفيذ المرتجع.")
+        val invoice = state.invoices.firstOrNull { it.id == action.originalInvoiceId }
+            ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الفاتورة الأصلية غير موجودة.")
+        if (action.lines.isEmpty()) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_QUANTITY, "يجب اختيار صنف واحد على الأقل للمرتجع.")
+        }
+
+        val invoiceLineMap = invoice.lines.associateBy { it.medicineId }.toMutableMap()
+        var seq = state.nextSequence
+        var batchSeq = state.nextBatchNumber
+        val retNum = state.nextReturnNumber
+        val returnId = "ret_$retNum"
+        val returnNumber = "RET-DEMO-$retNum"
+
+        val addedQuarantineBatches = mutableListOf<SimBatch>()
+        val newMovements = mutableListOf<SimStockMovement>()
+        val returnLines = mutableListOf<SimReturnLine>()
+        var grossRefundSum = 0L
+
+        for (req in action.lines) {
+            val invLine = invoiceLineMap[req.medicineId]
+                ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الصنف غير موجود في الفاتورة الأصلية.")
+            if (req.quantity <= 0) {
+                return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_QUANTITY, "الكمية المرتجعة يجب أن تكون موجبة.")
+            }
+            if (req.quantity > invLine.returnableQuantity) {
+                return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.RETURN_EXCEEDS_SOLD,
+                    "الكمية المرتجعة تتجاوز الكمية المتبقية القابلة للإرجاع."
+                )
+            }
+
+            // Proportional line share against net total if discount was applied
+            val lineNetRefund = if (invoice.subtotalIqd > 0) {
+                val proportional = (invLine.unitPriceIqd.toLong() * req.quantity * invoice.netTotalIqd.toLong()) / invoice.subtotalIqd.toLong()
+                proportional.toInt()
+            } else 0
+            grossRefundSum += lineNetRefund
+
+            val pickRef = invLine.batchPicks.firstOrNull()
+            val qBatchId = "bat_${batchSeq++}"
+            val qBatchNumber = "Q-${returnNumber.takeLast(3)}-${req.medicineId.takeLast(2).uppercase()}"
+            val qBatch = SimBatch(
+                id = qBatchId,
+                batchNumber = qBatchNumber,
+                medicineId = req.medicineId,
+                expiryDateLabel = state.currentDateLabel,
+                daysToExpiry = 90,
+                status = SimBatchStatus.QUARANTINED,
+                availableQty = 0,
+                reservedQty = 0,
+                damagedQty = 0,
+                isolatedQty = req.quantity,
+                unitCostIqd = pickRef?.unitCostIqd ?: 0,
+                sourceGrnId = returnId
+            )
+            addedQuarantineBatches.add(qBatch)
+            newMovements.add(
+                SimStockMovement(
+                    id = "mov_$seq",
+                    eventId = action.eventId,
+                    type = SimStockMovementType.RETURN_TO_QUARANTINE,
+                    medicineId = req.medicineId,
+                    batchId = qBatch.id,
+                    batchNumber = qBatch.batchNumber,
+                    quantityDelta = req.quantity,
+                    referenceId = returnId,
+                    note = "مرتجع من ${invoice.invoiceNumber} — محول للمعزول",
+                    sequence = seq++
+                )
+            )
+            returnLines.add(SimReturnLine(req.medicineId, req.quantity, lineNetRefund, qBatch.id))
+            invoiceLineMap[req.medicineId] = invLine.copy(returnedQuantity = invLine.returnedQuantity + req.quantity)
+        }
+
+        val updatedLines = invoice.lines.map { invoiceLineMap.getValue(it.medicineId) }
+        val allReturned = updatedLines.all { it.returnableQuantity == 0 }
+        val refundTotal = if (allReturned) invoice.remainingRefundableIqd else grossRefundSum.toInt().coerceAtMost(invoice.remainingRefundableIqd)
+        if (refundTotal <= 0 || refundTotal > invoice.remainingRefundableIqd) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.RETURN_EXCEEDS_REFUNDABLE, "مبلغ المرتجع يتجاوز المتبقي من الفاتورة الأصلية.")
+        }
+
+        val refundAlloc = SimulationCalculators.allocateProportionalRefund(invoice.paymentAllocation, refundTotal)
+        val finEntries = buildList {
+            if (refundAlloc.cashIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_REFUND_CASH, refundAlloc.cashIqd, returnId, shiftId = activeShiftId, note = "رد نقدي مرتجع $returnNumber"))
+            if (refundAlloc.cardIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_REFUND_CARD, refundAlloc.cardIqd, returnId, shiftId = activeShiftId, note = "رد بطاقة مرتجع $returnNumber"))
+            if (refundAlloc.creditIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_REFUND_CREDIT, refundAlloc.creditIqd, returnId, shiftId = activeShiftId, note = "تخفيض ذمة مرتجع $returnNumber"))
+        }
+
+        val updatedInvoice = invoice.copy(
+            lines = updatedLines,
+            refundedTotalIqd = invoice.refundedTotalIqd + refundTotal,
+            status = if (allReturned) SimSaleInvoiceStatus.FULLY_RETURNED else SimSaleInvoiceStatus.PARTIALLY_RETURNED
+        )
+        val saleReturn = SimSaleReturn(
+            id = returnId,
+            returnNumber = returnNumber,
+            originalInvoiceId = invoice.id,
+            originalInvoiceNumber = invoice.invoiceNumber,
+            shiftId = activeShiftId,
+            dateLabel = state.currentDateLabel,
+            isLiveToday = true,
+            lines = returnLines,
+            refundTotalIqd = refundTotal,
+            refundAllocation = refundAlloc,
+            reason = action.reason.ifBlank { "مرتجع مبيعات تجريبي" },
+            eventId = action.eventId
+        )
+
+        return SimulationReducer.accept(
+            newState = state.copy(
+                batches = state.batches + addedQuarantineBatches,
+                stockMovements = state.stockMovements + newMovements,
+                invoices = state.invoices.map { if (it.id == invoice.id) updatedInvoice else it },
+                saleReturns = listOf(saleReturn) + state.saleReturns,
+                financialEntries = state.financialEntries + finEntries,
+                nextReturnNumber = retNum + 1,
+                nextBatchNumber = batchSeq,
+                nextSequence = seq,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            eventId = action.eventId,
+            actionName = "ProcessReturn",
+            summaryAr = "تم تنفيذ المرتجع $returnNumber للفاتورة ${invoice.invoiceNumber} وتحويل الكمية للمعزول.",
+            referenceId = returnId
+        )
+    }
+
+    fun recordSupplierPayment(state: SimulationState, action: SimulationAction.RecordSupplierPayment): SimulationTransition {
+        val supplier = state.suppliers.firstOrNull { it.id == action.supplierId }
+            ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "المورد غير موجود.")
+        if (action.amountIqd <= 0) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "مبلغ السداد يجب أن يكون موجباً.")
+        }
+        val outstanding = SimulationSelectors.supplierOutstandingIqd(state, supplier.id)
+        if (action.amountIqd > outstanding) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.NEGATIVE_RESULT_PREVENTED, "مبلغ السداد يتجاوز المستحق للمورد ($outstanding).")
+        }
+        val seq = state.nextSequence
+        val entry = SimFinancialEntry(
+            id = "fin_$seq",
+            eventId = action.eventId,
+            type = SimFinancialEntryType.SUPPLIER_PAYMENT_CASH,
+            amountIqd = action.amountIqd,
+            referenceId = supplier.id,
+            supplierId = supplier.id,
+            shiftId = state.activeShiftId,
+            note = action.note.ifBlank { "سداد نقدي للمورد ${supplier.name}" }
+        )
+        return SimulationReducer.accept(
+            state.copy(
+                financialEntries = state.financialEntries + entry,
+                nextSequence = seq + 1,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "RecordSupplierPayment",
+            "تم تسجيل سداد ${SimulationCalculators.formatIqd(action.amountIqd)} للمورد ${supplier.name}.",
+            supplier.id
+        )
+    }
+
+    fun collectCustomerDebt(state: SimulationState, action: SimulationAction.CollectCustomerDebt): SimulationTransition {
+        if (action.amountIqd <= 0) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "مبلغ التحصيل يجب أن يكون موجباً.")
+        }
+        val receivable = SimulationSelectors.customerReceivablesIqd(state)
+        if (action.amountIqd > receivable) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.NEGATIVE_RESULT_PREVENTED, "مبلغ التحصيل يتجاوز إجمالي ذمم العملاء ($receivable).")
+        }
+        val seq = state.nextSequence
+        val entry = SimFinancialEntry(
+            id = "fin_$seq",
+            eventId = action.eventId,
+            type = SimFinancialEntryType.CUSTOMER_COLLECTION_CASH,
+            amountIqd = action.amountIqd,
+            referenceId = "ar_collection_$seq",
+            shiftId = state.activeShiftId,
+            note = action.note.ifBlank { "تحصيل نقدي من ذمة عميل" }
+        )
+        return SimulationReducer.accept(
+            state.copy(
+                financialEntries = state.financialEntries + entry,
+                nextSequence = seq + 1,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "CollectCustomerDebt",
+            "تم تحصيل ${SimulationCalculators.formatIqd(action.amountIqd)} من ذمم العملاء."
+        )
+    }
+
+    fun closeActiveShift(state: SimulationState, action: SimulationAction.CloseActiveShift): SimulationTransition {
+        val activeShiftId = state.activeShiftId
+            ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.NO_ACTIVE_SHIFT, "لا توجد وردية مفتوحة لإغلاقها.")
+        if (action.countedCashIqd < 0) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "المبلغ المعدود لا يمكن أن يكون سالباً.")
+        }
+        val shift = state.shifts.first { it.id == activeShiftId }
+        val expected = SimulationSelectors.shiftExpectedCashIqd(state, activeShiftId)
+        val variance = action.countedCashIqd - expected
+        val closed = shift.copy(
+            status = SimShiftStatus.CLOSED,
+            countedCashIqd = action.countedCashIqd,
+            expectedCashAtCloseIqd = expected,
+            varianceIqd = variance,
+            closingNote = action.closingNote
+        )
+        val alerts = if (variance != 0) {
+            listOf(
+                SimAlert(
+                    id = "alt_shift_${shift.id}",
+                    title = "فرق جرد في ${shift.labelAr} (${shift.shiftCode})",
+                    description = "الفرق بين النقد المعدود والمتوقع: ${SimulationCalculators.formatIqd(variance)}.",
+                    severity = SimAlertSeverity.WARNING,
+                    relatedSectionId = "sec_08",
+                    referenceId = shift.id
+                )
+            ) + state.customAlerts
+        } else state.customAlerts
+
+        return SimulationReducer.accept(
+            state.copy(
+                shifts = state.shifts.map { if (it.id == shift.id) closed else it },
+                activeShiftId = null,
+                customAlerts = alerts,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "CloseActiveShift",
+            "تم إغلاق ${shift.shiftCode} (الفرق: ${SimulationCalculators.formatIqd(variance)}).",
+            shift.id
+        )
+    }
+
+    fun openShift(state: SimulationState, action: SimulationAction.OpenShift): SimulationTransition {
+        if (state.activeShiftId != null) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.SHIFT_ALREADY_OPEN, "يوجد بالفعل وردية مفتوحة حالياً.")
+        }
+        if (action.openingCashIqd < 0) {
+            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "الرصيد الافتتاحي لا يمكن أن يكون سالباً.")
+        }
+        val shiftNum = state.nextShiftNumber
+        val shiftId = "sh_${shiftNum.toString().padStart(2, '0')}"
+        val shiftCode = "SH-2026-${shiftNum.toString().padStart(2, '0')}"
+        val seq = state.nextSequence
+        val shift = SimShift(
+            id = shiftId,
+            shiftCode = shiftCode,
+            labelAr = action.labelAr.ifBlank { "وردية جديدة" },
+            pharmacistName = action.pharmacistName.ifBlank { "صيدلي مناوب (افتراضي)" },
+            status = SimShiftStatus.OPEN,
+            openingCashIqd = action.openingCashIqd
+        )
+        val entry = SimFinancialEntry(
+            id = "fin_$seq",
+            eventId = action.eventId,
+            type = SimFinancialEntryType.OPENING_CASH,
+            amountIqd = action.openingCashIqd,
+            referenceId = shiftId,
+            shiftId = shiftId,
+            note = "رصيد افتتاحي $shiftCode"
+        )
+        return SimulationReducer.accept(
+            state.copy(
+                shifts = listOf(shift) + state.shifts,
+                activeShiftId = shiftId,
+                financialEntries = state.financialEntries + entry,
+                nextShiftNumber = shiftNum + 1,
+                nextSequence = seq + 1,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            action.eventId,
+            "OpenShift",
+            "تم فتح الوردية $shiftCode برصيد افتتاحي ${SimulationCalculators.formatIqd(action.openingCashIqd)}.",
+            shiftId
+        )
+    }
+}

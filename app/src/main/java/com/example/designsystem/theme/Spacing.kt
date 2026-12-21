@@ -20,5 +20,6 @@ data class PharmaSpacing(
     val screenHorizontal: Dp = 16.dp,
     val cardPadding: Dp = 16.dp,
     val sectionGap: Dp = 24.dp,
-    val maxContentWidth: Dp = 840.dp
+    val maxContentWidth: Dp = 840.dp,
+    val maxWorkspaceWidth: Dp = 1440.dp
 )

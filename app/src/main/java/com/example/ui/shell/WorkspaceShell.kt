@@ -1,0 +1,910 @@
+package com.example.ui.shell
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.LocalPharmacy
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.di.AppContainer
+import com.example.designsystem.theme.PharmaTheme
+import com.example.domain.model.ThemePreference
+import com.example.simulation.action.SimulationAction
+import com.example.simulation.calc.SimulationCalculators
+import com.example.simulation.engine.SimulationSelectors
+import com.example.simulation.model.SimPurchaseOrderStatus
+import com.example.ui.components.BusinessStatusChip
+import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.ConfirmationDialog
+import com.example.ui.components.DemoDataIndicator
+import com.example.ui.modules.ModuleTransitionWorkspace
+import com.example.simulation.engine.SimulationR4Selectors
+import com.example.ui.modules.admin.AdminWorkspaceScreen
+import com.example.ui.modules.finance.FinanceWorkspaceScreen
+import com.example.ui.modules.inventory.InventoryWorkspaceScreen
+import com.example.ui.modules.medicines.MedicinesWorkspaceScreen
+import com.example.ui.modules.pos.PosWorkspaceScreen
+import com.example.ui.modules.prescriptions.PrescriptionsWorkspaceScreen
+import com.example.ui.modules.purchasing.PurchasingWorkspaceScreen
+import com.example.ui.modules.staffshifts.StaffShiftsWorkspaceScreen
+import com.example.ui.navigation.WorkspaceGroup
+import com.example.ui.navigation.WorkspaceModule
+import kotlinx.coroutines.launch
+
+/**
+ * Unified ERP-style WorkspaceShell for Pharmaceutical Ecosystem (Phase R2).
+ *
+ * Single source of truth: [AppContainer.simulationStore].
+ * Responsive navigation across:
+ * - Compact (< 600.dp): ModalNavigationDrawer (all 10 modules) + bottom NavigationBar (4 core + All)
+ * - Medium (600..839.dp): ModalNavigationDrawer + RTL NavigationRail (6 core + All)
+ * - Expanded (>= 840.dp): Persistent collapsible RTL sidebar listing all 10 grouped modules
+ */
+@Composable
+fun WorkspaceShell(
+    appContainer: AppContainer,
+    themePreference: ThemePreference,
+    onSelectTheme: (ThemePreference) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val store = appContainer.simulationStore
+    val simState by store.state.collectAsStateWithLifecycle()
+
+    val alerts = remember(simState) { SimulationSelectors.activeAlerts(simState) }
+    val cartTotals = remember(simState) { SimulationSelectors.cartTotals(simState) }
+    val openPosCount = remember(simState) {
+        simState.purchaseOrders.count {
+            it.status == SimPurchaseOrderStatus.ORDERED || it.status == SimPurchaseOrderStatus.PARTIALLY_RECEIVED
+        }
+    }
+    val activeShift = remember(simState) { simState.shifts.firstOrNull { it.id == simState.activeShiftId } }
+    val shiftExpectedCash = remember(simState, activeShift) {
+        activeShift?.let { SimulationSelectors.shiftExpectedCashIqd(simState, it.id) } ?: 0
+    }
+
+    var selectedModuleId by rememberSaveable { mutableStateOf(WorkspaceModule.ADMIN.id) }
+    val currentModule = remember(selectedModuleId) { WorkspaceModule.fromId(selectedModuleId) }
+
+    var sidebarExpanded by rememberSaveable { mutableStateOf(true) }
+    var showSearchSheet by rememberSaveable { mutableStateOf(false) }
+    var showAlertsSheet by rememberSaveable { mutableStateOf(false) }
+    var showControlSheet by rememberSaveable { mutableStateOf(false) }
+    var showResetConfirm by rememberSaveable { mutableStateOf(false) }
+
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(store) {
+        val silentCartActions = setOf("AddToCart", "UpdateCartQuantity", "RemoveFromCart", "SetCartDiscount")
+        store.events.collect { event ->
+            if (event.actionName !in silentCartActions) {
+                snackbarHostState.showSnackbar(event.summaryAr)
+            }
+        }
+    }
+
+    // Back always returns to dashboard from any secondary module
+    BackHandler(enabled = currentModule != WorkspaceModule.ADMIN) {
+        selectedModuleId = WorkspaceModule.ADMIN.id
+    }
+
+    val navigateTo: (WorkspaceModule) -> Unit = { target ->
+        selectedModuleId = target.id
+        if (drawerState.isOpen) {
+            scope.launch { drawerState.close() }
+        }
+    }
+
+    val badgeCountFor: (WorkspaceModule) -> Int = { module ->
+        when (module) {
+            WorkspaceModule.ADMIN -> alerts.size
+            WorkspaceModule.POS -> cartTotals.itemCount
+            WorkspaceModule.PURCHASING -> openPosCount
+            WorkspaceModule.PRESCRIPTIONS -> SimulationR4Selectors.prescriptionStats(simState).pendingActionCount
+            else -> 0
+        }
+    }
+
+    val reviewAlert: (String) -> Unit = { alertId ->
+        store.dispatch(
+            SimulationAction.ReviewAlert(
+                eventId = "ui_review_${alertId}_${System.nanoTime()}",
+                alertId = alertId
+            )
+        )
+    }
+
+    val unreviewAlert: (String) -> Unit = { alertId ->
+        store.dispatch(
+            SimulationAction.UnreviewAlert(
+                eventId = "ui_unreview_${alertId}_${System.nanoTime()}",
+                alertId = alertId
+            )
+        )
+    }
+
+    val dispatchAction: (SimulationAction) -> com.example.simulation.model.SimActionResult = { action ->
+        store.dispatch(action)
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("workspace_shell_root")
+    ) {
+        val isExpanded = maxWidth >= 840.dp
+        val isMedium = maxWidth in 600.dp..839.dp
+        val isCompact = maxWidth < 600.dp
+
+        val mainContentPane: @Composable (Modifier) -> Unit = { paneMod ->
+            Box(
+                modifier = paneMod
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                when (currentModule) {
+                    WorkspaceModule.ADMIN -> AdminWorkspaceScreen(
+                        state = simState,
+                        onOpenModule = navigateTo,
+                        onReviewAlert = reviewAlert,
+                        onUnreviewAlert = unreviewAlert,
+                        onRequestResetDemo = { showResetConfirm = true }
+                    )
+                    WorkspaceModule.MEDICINES -> MedicinesWorkspaceScreen(
+                        state = simState,
+                        onDispatch = dispatchAction,
+                        onOpenInventory = { navigateTo(WorkspaceModule.INVENTORY) },
+                        onQuickAddToPos = { medId ->
+                            val res = dispatchAction(
+                                SimulationAction.AddToCart("ui_med_to_pos_${medId}_${System.nanoTime()}", medId, 1)
+                            )
+                            if (res is com.example.simulation.model.SimActionResult.Accepted) {
+                                navigateTo(WorkspaceModule.POS)
+                            }
+                        }
+                    )
+                    WorkspaceModule.INVENTORY -> InventoryWorkspaceScreen(
+                        state = simState,
+                        onDispatch = dispatchAction
+                    )
+                    WorkspaceModule.POS -> PosWorkspaceScreen(
+                        state = simState,
+                        onDispatch = dispatchAction
+                    )
+                    WorkspaceModule.PURCHASING -> PurchasingWorkspaceScreen(
+                        state = simState,
+                        onDispatch = dispatchAction,
+                        onOpenInventory = { navigateTo(WorkspaceModule.INVENTORY) }
+                    )
+                    WorkspaceModule.PRESCRIPTIONS -> PrescriptionsWorkspaceScreen(
+                        state = simState,
+                        onDispatch = dispatchAction,
+                        onOpenPosWithCart = { navigateTo(WorkspaceModule.POS) }
+                    )
+                    WorkspaceModule.FINANCE -> FinanceWorkspaceScreen(
+                        state = simState,
+                        onDispatch = dispatchAction
+                    )
+                    WorkspaceModule.STAFF_SHIFTS -> StaffShiftsWorkspaceScreen(
+                        state = simState,
+                        onDispatch = dispatchAction
+                    )
+                    else -> ModuleTransitionWorkspace(
+                        module = currentModule,
+                        state = simState,
+                        onReturnToDashboard = { navigateTo(WorkspaceModule.ADMIN) }
+                    )
+                }
+            }
+        }
+
+        val shellScaffold: @Composable () -> Unit = {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                topBar = {
+                    WorkspaceTopUtilityBar(
+                        currentModule = currentModule,
+                        isExpanded = isExpanded,
+                        showShiftChip = !isCompact,
+                        activeShiftLabel = activeShift?.let {
+                            "${it.labelAr} • ${SimulationCalculators.formatIqd(shiftExpectedCash)}"
+                        } ?: "لا توجد وردية مفتوحة",
+                        alertCount = alerts.size,
+                        onLeadingAction = {
+                            if (isExpanded) {
+                                sidebarExpanded = !sidebarExpanded
+                            } else {
+                                scope.launch { drawerState.open() }
+                            }
+                        },
+                        onOpenSearch = { showSearchSheet = true },
+                        onOpenAlerts = { showAlertsSheet = true },
+                        onOpenDemoControls = { showControlSheet = true },
+                        onRequestResetDemo = { showResetConfirm = true }
+                    )
+                },
+                bottomBar = {
+                    if (isCompact) {
+                        WorkspaceBottomBar(
+                            currentModule = currentModule,
+                            badgeCountFor = badgeCountFor,
+                            onSelectModule = navigateTo,
+                            onOpenAllModules = { scope.launch { drawerState.open() } }
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    if (isExpanded) {
+                        WorkspaceSidebar(
+                            currentModule = currentModule,
+                            expanded = sidebarExpanded,
+                            badgeCountFor = badgeCountFor,
+                            onSelectModule = navigateTo,
+                            onRequestResetDemo = { showResetConfirm = true }
+                        )
+                        VerticalDivider(color = PharmaTheme.extendedColors.divider)
+                    } else if (isMedium) {
+                        WorkspaceMediumRail(
+                            currentModule = currentModule,
+                            badgeCountFor = badgeCountFor,
+                            onSelectModule = navigateTo,
+                            onOpenAllModules = { scope.launch { drawerState.open() } }
+                        )
+                        VerticalDivider(color = PharmaTheme.extendedColors.divider)
+                    }
+                    mainContentPane(Modifier.weight(1f))
+                }
+            }
+        }
+
+        if (isExpanded) {
+            shellScaffold()
+        } else {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                drawerContent = {
+                    ModalDrawerSheet(
+                        drawerContainerColor = PharmaTheme.extendedColors.cardSurface,
+                        modifier = Modifier
+                            .width(292.dp)
+                            .testTag("ws_navigation_drawer")
+                    ) {
+                        DrawerModuleList(
+                            currentModule = currentModule,
+                            badgeCountFor = badgeCountFor,
+                            onSelectModule = navigateTo,
+                            onRequestResetDemo = {
+                                scope.launch { drawerState.close() }
+                                showResetConfirm = true
+                            }
+                        )
+                    }
+                }
+            ) {
+                shellScaffold()
+            }
+        }
+    }
+
+    if (showSearchSheet) {
+        GlobalSearchSheet(
+            state = simState,
+            onSelectModule = navigateTo,
+            onDismiss = { showSearchSheet = false }
+        )
+    }
+
+    if (showAlertsSheet) {
+        NotificationsPanelSheet(
+            alerts = alerts,
+            onReviewAlert = reviewAlert,
+            onOpenModule = navigateTo,
+            onDismiss = { showAlertsSheet = false }
+        )
+    }
+
+    if (showControlSheet) {
+        SimulationControlSheet(
+            themePreference = themePreference,
+            onSelectTheme = onSelectTheme,
+            onRequestResetDemo = { showResetConfirm = true },
+            onDismiss = { showControlSheet = false }
+        )
+    }
+
+    if (showResetConfirm) {
+        ConfirmationDialog(
+            title = "إعادة ضبط بيانات المحاكاة؟",
+            message = "سيتم مسح جميع التغييرات التجريبية الحالية في الذاكرة واستعادة الحالة الافتراضية المبدئية للمحاكاة (SimulationSeedData). لا تتأثر تفضيلات المظهر.",
+            confirmLabel = "إعادة الضبط",
+            isDestructive = true,
+            onConfirm = {
+                showResetConfirm = false
+                store.resetDemo("ui_reset_${System.nanoTime()}")
+                selectedModuleId = WorkspaceModule.ADMIN.id
+            },
+            onDismiss = { showResetConfirm = false },
+            confirmTestTag = "ws_reset_confirm_button",
+            dismissTestTag = "ws_reset_cancel_button"
+        )
+    }
+}
+
+@Composable
+private fun WorkspaceTopUtilityBar(
+    currentModule: WorkspaceModule,
+    isExpanded: Boolean,
+    showShiftChip: Boolean,
+    activeShiftLabel: String,
+    alertCount: Int,
+    onLeadingAction: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenAlerts: () -> Unit,
+    onOpenDemoControls: () -> Unit,
+    onRequestResetDemo: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
+
+    Surface(
+        color = extended.cardSurface,
+        tonalElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ws_top_bar")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(
+                    onClick = onLeadingAction,
+                    modifier = Modifier.testTag(if (isExpanded) "ws_sidebar_toggle" else "ws_menu_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Menu,
+                        contentDescription = if (isExpanded) "طي أو توسيع القائمة الجانبية" else "فتح قائمة الأقسام"
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 4.dp)
+                ) {
+                    Text(
+                        text = "Pharmaceutical Ecosystem",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${currentModule.numberLabel} • ${currentModule.shortTitleAr}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (showShiftChip) {
+                    BusinessStatusChip(
+                        label = activeShiftLabel,
+                        tone = BusinessStatusTone.SUCCESS,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenSearch,
+                    modifier = Modifier.testTag("ws_search_button")
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = "البحث الشامل")
+                }
+
+                IconButton(
+                    onClick = onOpenAlerts,
+                    modifier = Modifier.testTag("ws_alerts_button")
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (alertCount > 0) {
+                                Badge(
+                                    containerColor = extended.critical,
+                                    contentColor = scheme.onError
+                                ) {
+                                    Text(alertCount.toString(), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Filled.Notifications, contentDescription = "التنبيهات")
+                    }
+                }
+
+                if (isExpanded) {
+                    IconButton(
+                        onClick = onRequestResetDemo,
+                        modifier = Modifier.testTag("ws_topbar_reset_button")
+                    ) {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = "إعادة ضبط المحاكاة",
+                            tint = extended.critical
+                        )
+                    }
+                }
+
+                DemoDataIndicator(
+                    label = if (isExpanded) "DEMO MODE" else "DEMO",
+                    onClick = onOpenDemoControls,
+                    modifier = Modifier.testTag("ws_demo_badge")
+                )
+            }
+            HorizontalDivider(color = extended.divider)
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceBottomBar(
+    currentModule: WorkspaceModule,
+    badgeCountFor: (WorkspaceModule) -> Int,
+    onSelectModule: (WorkspaceModule) -> Unit,
+    onOpenAllModules: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
+        Column {
+            HorizontalDivider(color = extended.divider)
+            NavigationBar(
+                containerColor = extended.cardSurface,
+                tonalElevation = 0.dp,
+                modifier = Modifier.testTag("ws_bottom_bar")
+            ) {
+                WorkspaceModule.compactPrimaryDestinations.forEach { module ->
+                    val badgeCount = badgeCountFor(module)
+                    NavigationBarItem(
+                        selected = currentModule == module,
+                        onClick = { onSelectModule(module) },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (badgeCount > 0) {
+                                        Badge { Text(badgeCount.toString()) }
+                                    }
+                                }
+                            ) {
+                                Icon(module.icon, contentDescription = module.titleAr)
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = module.shortTitleAr,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("ws_bar_${module.id}")
+                    )
+                }
+                NavigationBarItem(
+                    selected = currentModule !in WorkspaceModule.compactPrimaryDestinations,
+                    onClick = onOpenAllModules,
+                    icon = { Icon(Icons.Filled.Apps, contentDescription = "كل الأقسام") },
+                    label = { Text("الأقسام", maxLines = 1) },
+                    modifier = Modifier.testTag("ws_bar_more")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceMediumRail(
+    currentModule: WorkspaceModule,
+    badgeCountFor: (WorkspaceModule) -> Int,
+    onSelectModule: (WorkspaceModule) -> Unit,
+    onOpenAllModules: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    NavigationRail(
+        containerColor = extended.cardSurface,
+        modifier = Modifier
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .testTag("ws_medium_rail")
+    ) {
+        Spacer(Modifier.height(8.dp))
+        WorkspaceModule.mediumRailDestinations.forEach { module ->
+            val badgeCount = badgeCountFor(module)
+            NavigationRailItem(
+                selected = currentModule == module,
+                onClick = { onSelectModule(module) },
+                icon = {
+                    BadgedBox(
+                        badge = {
+                            if (badgeCount > 0) {
+                                Badge { Text(badgeCount.toString()) }
+                            }
+                        }
+                    ) {
+                        Icon(module.icon, contentDescription = module.titleAr)
+                    }
+                },
+                label = {
+                    Text(
+                        text = module.shortTitleAr,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                modifier = Modifier.testTag("ws_rail_${module.id}")
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        NavigationRailItem(
+            selected = currentModule !in WorkspaceModule.mediumRailDestinations,
+            onClick = onOpenAllModules,
+            icon = { Icon(Icons.Filled.Apps, contentDescription = "كل الأقسام") },
+            label = { Text("الكل", style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+            modifier = Modifier.testTag("ws_rail_more")
+        )
+    }
+}
+
+@Composable
+private fun WorkspaceSidebar(
+    currentModule: WorkspaceModule,
+    expanded: Boolean,
+    badgeCountFor: (WorkspaceModule) -> Int,
+    onSelectModule: (WorkspaceModule) -> Unit,
+    onRequestResetDemo: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
+    val grouped = remember { WorkspaceModule.grouped() }
+
+    Column(
+        modifier = Modifier
+            .width(if (expanded) 244.dp else 76.dp)
+            .fillMaxHeight()
+            .background(extended.cardSurface)
+            .animateContentSize()
+            .testTag("ws_expanded_sidebar")
+    ) {
+        // Brand identity header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (expanded) Arrangement.spacedBy(10.dp) else Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.LocalPharmacy,
+                    contentDescription = "شعار النظام",
+                    tint = scheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            if (expanded) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "صيدلية النخيل",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "10 وحدات تشغيلية مترابطة",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = extended.divider)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            WorkspaceGroup.entries.forEach { group ->
+                val modules = grouped[group].orEmpty()
+                if (expanded) {
+                    Text(
+                        text = group.labelAr,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                } else {
+                    Spacer(Modifier.height(4.dp))
+                }
+                modules.forEach { module ->
+                    SidebarNavItem(
+                        module = module,
+                        selected = currentModule == module,
+                        expanded = expanded,
+                        badgeCount = badgeCountFor(module),
+                        onClick = { onSelectModule(module) }
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = extended.divider)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (expanded) {
+                TextButton(
+                    onClick = onRequestResetDemo,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("ws_sidebar_reset_button")
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = extended.critical, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("إعادة ضبط المحاكاة", color = extended.critical, maxLines = 1)
+                }
+            } else {
+                IconButton(
+                    onClick = onRequestResetDemo,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .testTag("ws_sidebar_reset_button")
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "إعادة ضبط المحاكاة", tint = extended.critical)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerModuleList(
+    currentModule: WorkspaceModule,
+    badgeCountFor: (WorkspaceModule) -> Int,
+    onSelectModule: (WorkspaceModule) -> Unit,
+    onRequestResetDemo: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
+    val grouped = remember { WorkspaceModule.grouped() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.LocalPharmacy, contentDescription = null, tint = scheme.primary)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Pharmaceutical Ecosystem", style = MaterialTheme.typography.titleSmall, color = scheme.primary, maxLines = 1)
+                Text("صيدلية النخيل النموذجية • 10 أقسام", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        HorizontalDivider(color = extended.divider, modifier = Modifier.padding(vertical = 4.dp))
+
+        WorkspaceGroup.entries.forEach { group ->
+            Text(
+                text = group.labelAr,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+            grouped[group].orEmpty().forEach { module ->
+                SidebarNavItem(
+                    module = module,
+                    selected = currentModule == module,
+                    expanded = true,
+                    badgeCount = badgeCountFor(module),
+                    onClick = { onSelectModule(module) }
+                )
+            }
+        }
+
+        HorizontalDivider(color = extended.divider, modifier = Modifier.padding(vertical = 6.dp))
+        TextButton(
+            onClick = onRequestResetDemo,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("ws_drawer_reset_button")
+        ) {
+            Icon(Icons.Filled.Refresh, contentDescription = null, tint = extended.critical, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("إعادة ضبط بيانات المحاكاة", color = extended.critical)
+        }
+    }
+}
+
+@Composable
+private fun SidebarNavItem(
+    module: WorkspaceModule,
+    selected: Boolean,
+    expanded: Boolean,
+    badgeCount: Int,
+    onClick: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (selected) extended.successContainer else androidx.compose.ui.graphics.Color.Transparent
+    val fg = if (selected) scheme.primary else scheme.onSurfaceVariant
+    val border = if (selected) BorderStroke(1.dp, scheme.primary.copy(alpha = 0.25f)) else null
+
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = bg,
+        border = border,
+        tonalElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .testTag(module.testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (expanded) Arrangement.spacedBy(10.dp) else Arrangement.Center
+        ) {
+            Icon(
+                imageVector = module.icon,
+                contentDescription = module.titleAr,
+                tint = fg,
+                modifier = Modifier.size(20.dp)
+            )
+            if (expanded) {
+                Text(
+                    text = module.shortTitleAr,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (badgeCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) scheme.primary else extended.subtleSurface)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = badgeCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    Text(
+                        text = module.numberLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+            }
+        }
+    }
+}

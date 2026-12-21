@@ -1,0 +1,501 @@
+package com.example.ui.modules.staffshifts
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.designsystem.theme.PharmaNumericStyles
+import com.example.designsystem.theme.PharmaTheme
+import com.example.simulation.action.SimulationAction
+import com.example.simulation.calc.SimulationCalculators
+import com.example.simulation.engine.SimulationR4Selectors
+import com.example.simulation.model.SimActionResult
+import com.example.simulation.model.SimShiftStatus
+import com.example.simulation.model.SimulationState
+import com.example.ui.components.BusinessStatusChip
+import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.KpiStripCell
+import com.example.ui.components.MasterDetailPane
+import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaTableColumn
+import com.example.ui.components.StructuredFormSection
+import com.example.ui.modules.admin.AdminReferenceData
+
+private enum class ShiftTab(val labelAr: String, val testTag: String) {
+    ACTIVE("الوردية النشطة والصندوق", "shift_tab_active"),
+    HISTORY("سجل الورديات", "shift_tab_history"),
+    STAFF("دليل الموظفين والأدوار", "shift_tab_staff")
+}
+
+/**
+ * Operational Module 08 (Staff & Shift Operations) for Phase R4.
+ *
+ * Includes:
+ * - Active shift & expected cash box derived from [SimulationStore].
+ * - Blind cash count close flow (hides expected balance during counting, computes variance on submit).
+ * - Open shift flow, closing report preview, virtual staff directory, and reference RBAC matrix.
+ * - Zero real attendance tracking, authentication, or payroll.
+ */
+@Composable
+fun StaffShiftsWorkspaceScreen(
+    state: SimulationState,
+    onDispatch: (SimulationAction) -> SimActionResult,
+    modifier: Modifier = Modifier
+) {
+    val spacing = PharmaTheme.spacing
+    val scheme = MaterialTheme.colorScheme
+    val extended = PharmaTheme.extendedColors
+
+    var selectedTabName by rememberSaveable { mutableStateOf(ShiftTab.ACTIVE.name) }
+    val selectedTab = ShiftTab.entries.firstOrNull { it.name == selectedTabName } ?: ShiftTab.ACTIVE
+
+    var showOpenDialog by rememberSaveable { mutableStateOf(false) }
+    var showBlindCloseDialog by rememberSaveable { mutableStateOf(false) }
+    var reportShiftId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedStaffId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var feedbackIsError by rememberSaveable { mutableStateOf(false) }
+
+    val activeShift = remember(state.shifts, state.activeShiftId) {
+        state.activeShiftId?.let { id -> state.shifts.firstOrNull { it.id == id } }
+    }
+    val activeShiftReport = remember(state, activeShift) {
+        activeShift?.let { SimulationR4Selectors.shiftReport(state, it.id) }
+    }
+    val closedShifts = remember(state.shifts) { state.shifts.filter { it.status == SimShiftStatus.CLOSED } }
+
+    val dispatchWithFeedback: (SimulationAction) -> SimActionResult = { action ->
+        val res = onDispatch(action)
+        when (res) {
+            is SimActionResult.Accepted -> {
+                feedbackMessage = res.summaryAr
+                feedbackIsError = false
+                if (action is SimulationAction.CloseActiveShift && res.referenceId != null) {
+                    reportShiftId = res.referenceId
+                }
+            }
+            is SimActionResult.Rejected -> {
+                feedbackMessage = res.reasonAr
+                feedbackIsError = true
+            }
+        }
+        res
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("workspace_module_sec_08")
+    ) {
+        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
+            Column {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(ShiftTab.entries, key = { it.name }) { tab ->
+                        FilterChip(
+                            selected = tab == selectedTab,
+                            onClick = { selectedTabName = tab.name },
+                            label = { Text(tab.labelAr, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = extended.successContainer,
+                                selectedLabelColor = scheme.primary
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag(tab.testTag)
+                        )
+                    }
+                }
+                HorizontalDivider(color = extended.divider)
+            }
+        }
+
+        if (feedbackMessage != null) {
+            Surface(
+                color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
+                modifier = Modifier.fillMaxWidth().testTag("shift_feedback_banner")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        feedbackMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { feedbackMessage = null }) {
+                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = spacing.maxWorkspaceWidth)
+                .align(Alignment.CenterHorizontally),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Operational boundary notice
+            item {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = extended.warningContainer.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Badge, contentDescription = null, tint = extended.onWarningContainer, modifier = Modifier.size(18.dp))
+                        Text(
+                            "بيانات موظفين وورديات افتراضية للمحاكاة فقط — لا يوجد نظام حضور وانصراف أو مصادقة أو رواتب إنتاجية.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.onWarningContainer
+                        )
+                    }
+                }
+            }
+
+            // KPI Strip
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    item {
+                        KpiStripCell(
+                            label = "حالة الوردية",
+                            value = activeShift?.shiftCode ?: "مغلقة",
+                            supportingText = activeShift?.labelAr ?: "يمكن فتح وردية جديدة",
+                            accentColor = if (activeShift != null) scheme.primary else extended.warning,
+                            modifier = Modifier.width(164.dp).testTag("shift_kpi_status")
+                        )
+                    }
+                    item {
+                        KpiStripCell(
+                            label = "الرصيد الافتتاحي",
+                            value = SimulationCalculators.formatIqd(activeShiftReport?.openingCashIqd ?: 0),
+                            supportingText = activeShift?.pharmacistName ?: "—",
+                            accentColor = scheme.onSurfaceVariant,
+                            modifier = Modifier.width(164.dp)
+                        )
+                    }
+                    item {
+                        KpiStripCell(
+                            label = "النقد المتوقع حالياً",
+                            value = SimulationCalculators.formatIqd(activeShiftReport?.expectedCashIqd ?: 0),
+                            supportingText = "مبيعات + تحصيل - صرف",
+                            accentColor = scheme.secondary,
+                            modifier = Modifier.width(164.dp).testTag("shift_kpi_expected")
+                        )
+                    }
+                    item {
+                        KpiStripCell(
+                            label = "الورديات المغلقة",
+                            value = closedShifts.size.toString(),
+                            supportingText = "متاحة لمعاينة التقرير",
+                            accentColor = scheme.primary,
+                            modifier = Modifier.width(164.dp)
+                        )
+                    }
+                }
+            }
+
+            when (selectedTab) {
+                ShiftTab.ACTIVE -> {
+                    item {
+                        if (activeShift != null && activeShiftReport != null) {
+                            StructuredFormSection(
+                                title = "تفاصيل الوردية النشطة (${activeShift.shiftCode})",
+                                subtitle = "${activeShift.labelAr} • ${activeShift.pharmacistName}"
+                            ) {
+                                ShiftLineRow("الرصيد الافتتاحي", SimulationCalculators.formatIqd(activeShiftReport.openingCashIqd), scheme.onSurface)
+                                ShiftLineRow("مبيعات نقدية خلال الوردية", SimulationCalculators.formatIqd(activeShiftReport.cashSalesIqd), scheme.primary)
+                                ShiftLineRow("تحصيل ذمم عملاء (نقدي)", SimulationCalculators.formatIqd(activeShiftReport.customerCollectionsIqd), scheme.primary)
+                                ShiftLineRow("مرتجعات نقدية", SimulationCalculators.formatIqd(activeShiftReport.cashRefundsIqd), extended.critical)
+                                ShiftLineRow("مدفوعات موردين (نقدي)", SimulationCalculators.formatIqd(activeShiftReport.supplierPaymentsIqd), extended.critical)
+                                HorizontalDivider(color = extended.divider)
+                                ShiftLineRow("النقد المتوقع في الصندوق", SimulationCalculators.formatIqd(activeShiftReport.expectedCashIqd), scheme.secondary)
+                                ShiftLineRow("عدد الفواتير / الوصفات المصروفة", "${activeShiftReport.invoiceCount} / ${activeShiftReport.dispensedRxCount}", scheme.onSurface)
+                                Spacer(Modifier.size(4.dp))
+                                Button(
+                                    onClick = { showBlindCloseDialog = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = extended.critical),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_close_blind_button")
+                                ) {
+                                    Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("إغلاق الوردية (جرد أعمى)")
+                                }
+                            }
+                        } else {
+                            StructuredFormSection(
+                                title = "لا توجد وردية مفتوحة حالياً",
+                                subtitle = "يجب فتح وردية جديدة لتمكين إصدار الفواتير والمرتجعات في نقطة البيع POS."
+                            ) {
+                                Button(
+                                    onClick = { showOpenDialog = true },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_open_button")
+                                ) {
+                                    Icon(Icons.Filled.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("فتح وردية جديدة")
+                                }
+                            }
+                        }
+                    }
+                }
+                ShiftTab.HISTORY -> {
+                    item {
+                        PharmaDataTable(
+                            items = state.shifts,
+                            keyOf = { it.id },
+                            emptyTitle = "لا توجد ورديات مسجلة",
+                            emptyMessage = "افتح وردية لبدء سجل التشغيل.",
+                            onRowClick = { reportShiftId = it.id },
+                            columns = listOf(
+                                PharmaTableColumn("الوردية", weight = 1.2f) { sh ->
+                                    Column {
+                                        Text(sh.shiftCode, style = PharmaNumericStyles.tableAmount)
+                                        Text(sh.labelAr, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                    }
+                                },
+                                PharmaTableColumn("الصيدلي", weight = 1.3f) { sh ->
+                                    Text(sh.pharmacistName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                },
+                                PharmaTableColumn("الفرق", weight = 1.0f, alignEnd = true) { sh ->
+                                    val v = sh.varianceIqd
+                                    Text(
+                                        if (v == null) "مفتوحة" else SimulationCalculators.formatIqd(v),
+                                        style = PharmaNumericStyles.tableAmount,
+                                        color = when {
+                                            v == null -> scheme.primary
+                                            v == 0 -> scheme.primary
+                                            else -> extended.critical
+                                        }
+                                    )
+                                },
+                                PharmaTableColumn("الحالة", weight = 0.8f, alignEnd = true) { sh ->
+                                    BusinessStatusChip(
+                                        sh.status.labelAr,
+                                        if (sh.status == SimShiftStatus.OPEN) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL
+                                    )
+                                }
+                            ),
+                            compactRowContent = { sh ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${sh.shiftCode} • ${sh.labelAr}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                        val vText = sh.varianceIqd?.let { "فرق: ${SimulationCalculators.formatIqd(it)}" } ?: "نشطة الآن"
+                                        Text("${sh.pharmacistName} • $vText", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                    }
+                                    BusinessStatusChip(
+                                        sh.status.labelAr,
+                                        if (sh.status == SimShiftStatus.OPEN) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL
+                                    )
+                                }
+                            }
+                        )
+                    }
+                }
+                ShiftTab.STAFF -> {
+                    item {
+                        MasterDetailPane(
+                            hasDetailSelection = selectedStaffId != null,
+                            masterContent = {
+                                PharmaDataTable(
+                                    items = state.staffMembers,
+                                    keyOf = { it.id },
+                                    emptyTitle = "لا يوجد موظفون افتراضيون",
+                                    emptyMessage = "القائمة المرجعية فارغة.",
+                                    onRowClick = { selectedStaffId = it.id },
+                                    columns = listOf(
+                                        PharmaTableColumn("الموظف (افتراضي)", weight = 1.6f) { s ->
+                                            Column {
+                                                Text(s.fullName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${s.code} • ${s.roleTitle}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        PharmaTableColumn("الجدول", weight = 1.2f) { s ->
+                                            Text(s.scheduledShiftLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        },
+                                        PharmaTableColumn("الوضع", weight = 0.8f, alignEnd = true) { s ->
+                                            BusinessStatusChip(
+                                                if (s.isOnRoster) "على الجدول" else "احتياطي",
+                                                if (s.isOnRoster) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL
+                                            )
+                                        }
+                                    ),
+                                    compactRowContent = { s ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(s.fullName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                Text("${s.roleTitle} • ${s.scheduledShiftLabel}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                            }
+                                            BusinessStatusChip(if (s.isOnRoster) "على الجدول" else "احتياطي", if (s.isOnRoster) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL)
+                                        }
+                                    }
+                                )
+                            },
+                            detailContent = {
+                                val staff = state.staffMembers.firstOrNull { it.id == selectedStaffId }
+                                if (staff != null) {
+                                    StructuredFormSection(title = staff.fullName, subtitle = "${staff.code} • ${staff.roleTitle}") {
+                                        ShiftLineRow("الفرع", staff.branchLabel, scheme.onSurface)
+                                        ShiftLineRow("الوردية المجدولة", staff.scheduledShiftLabel, scheme.primary)
+                                        Text("نطاق الصلاحيات المرجعي: ${staff.accessSummary}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                                        OutlinedButton(
+                                            onClick = { selectedStaffId = null },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        ) { Text("العودة للدليل") }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    item {
+                        StructuredFormSection(
+                            title = "مصفوفة الأدوار والصلاحيات المرجعية (RBAC)",
+                            subtitle = "للتوضيح التصوري فقط — لا توجد مصادقة حقيقية."
+                        ) {
+                            PharmaDataTable(
+                                items = AdminReferenceData.permissionMatrix,
+                                keyOf = { it.moduleLabel },
+                                columns = listOf(
+                                    PharmaTableColumn("الوحدة", weight = 1.8f) { r -> Text(r.moduleLabel, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) },
+                                    PharmaTableColumn("المالك", weight = 0.7f, alignEnd = true) { r -> RbacBadge(r.owner) },
+                                    PharmaTableColumn("المدير", weight = 0.7f, alignEnd = true) { r -> RbacBadge(r.manager) },
+                                    PharmaTableColumn("صيدلي", weight = 0.7f, alignEnd = true) { r -> RbacBadge(r.pharmacist) },
+                                    PharmaTableColumn("مخزن", weight = 0.7f, alignEnd = true) { r -> RbacBadge(r.storekeeper) },
+                                    PharmaTableColumn("محاسب", weight = 0.7f, alignEnd = true) { r -> RbacBadge(r.accountant) }
+                                ),
+                                compactRowContent = { r ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(r.moduleLabel, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            buildList {
+                                                if (r.owner) add("المالك")
+                                                if (r.manager) add("المدير")
+                                                if (r.pharmacist) add("صيدلي")
+                                                if (r.storekeeper) add("مخزن")
+                                                if (r.accountant) add("محاسب")
+                                            }.joinToString(" • "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = scheme.primary
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBlindCloseDialog && activeShift != null) {
+        BlindCountCloseShiftDialog(
+            shiftCode = activeShift.shiftCode,
+            onDismiss = { showBlindCloseDialog = false },
+            onConfirm = { counted, note ->
+                val res = dispatchWithFeedback(
+                    SimulationAction.CloseActiveShift(
+                        eventId = "ui_shift_close_${System.nanoTime()}",
+                        countedCashIqd = counted,
+                        closingNote = note
+                    )
+                )
+                if (res is SimActionResult.Accepted) showBlindCloseDialog = false
+                res
+            }
+        )
+    }
+
+    if (showOpenDialog) {
+        OpenShiftDialog(
+            staffNames = state.staffMembers.map { it.fullName },
+            onDismiss = { showOpenDialog = false },
+            onConfirm = { label, pharmacist, opening ->
+                val res = dispatchWithFeedback(
+                    SimulationAction.OpenShift(
+                        eventId = "ui_shift_open_${System.nanoTime()}",
+                        labelAr = label,
+                        pharmacistName = pharmacist,
+                        openingCashIqd = opening
+                    )
+                )
+                if (res is SimActionResult.Accepted) showOpenDialog = false
+                res
+            }
+        )
+    }
+
+    val reportSummary = remember(state, reportShiftId) {
+        reportShiftId?.let { id -> SimulationR4Selectors.shiftReport(state, id) }
+    }
+    if (reportSummary != null) {
+        ShiftReportPreviewSheet(
+            report = reportSummary,
+            onDismiss = { reportShiftId = null }
+        )
+    }
+}
+
+@Composable
+private fun RbacBadge(allowed: Boolean) {
+    Text(
+        text = if (allowed) "✓" else "—",
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = if (allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    )
+}

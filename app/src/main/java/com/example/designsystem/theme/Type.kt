@@ -115,3 +115,30 @@ val PharmaTypography = Typography(
         letterSpacing = 0.sp
     )
 )
+
+/**
+ * Tabular numeral styles (`tnum`) so IQD values, batch dates, and quantities align cleanly in tables.
+ */
+object PharmaNumericStyles {
+    val kpiValue = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        fontFeatureSettings = "tnum"
+    )
+    val tableAmount = TextStyle(
+        fontFamily = IbmPlexArabicFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontFeatureSettings = "tnum"
+    )
+    val tableCell = TextStyle(
+        fontFamily = IbmPlexArabicFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+        fontFeatureSettings = "tnum"
+    )
+}
