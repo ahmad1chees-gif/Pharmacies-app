@@ -13,6 +13,7 @@ import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimGoodsReceipt
 import com.example.simulation.model.SimGoodsReceiptLine
 import com.example.simulation.model.SimMedicine
+import com.example.simulation.model.SimOfficeNote
 import com.example.simulation.model.SimPurchaseOrder
 import com.example.simulation.model.SimPurchaseOrderLine
 import com.example.simulation.model.SimPurchaseOrderStatus
@@ -101,6 +102,7 @@ object SimulationReducer {
             is SimulationAction.RejectPrescription -> SimulationClinicalFinanceHandlers.rejectPrescription(state, action)
             is SimulationAction.LoadPrescriptionToCart -> SimulationClinicalFinanceHandlers.loadPrescriptionToCart(state, action)
             is SimulationAction.RecordDemoExpense -> SimulationClinicalFinanceHandlers.recordDemoExpense(state, action)
+            is SimulationAction.AddOfficeNote -> handleAddOfficeNote(state, action)
             is SimulationAction.ResetDemo -> {
                 val fresh = SimulationSeedData.createInitialState().copy(
                     processedEventIds = setOf(action.eventId)
@@ -633,6 +635,38 @@ object SimulationReducer {
             actionName = "UpdateMedicine",
             summaryAr = "تم تحديث بيانات الصنف $trade.",
             referenceId = updated.id
+        )
+    }
+
+    private fun handleAddOfficeNote(state: SimulationState, action: SimulationAction.AddOfficeNote): SimulationTransition {
+        val title = action.title.trim()
+        val body = action.body.trim()
+        if (title.isEmpty() || body.isEmpty()) {
+            return reject(state, action.eventId, SimErrorCode.INVALID_STATE_TRANSITION, "عنوان الملاحظة ومحتواها مطلوبان.")
+        }
+        val num = state.nextOfficeNoteNumber
+        val noteId = "note_$num"
+        val noteNumber = "MEMO-DEMO-$num"
+        val note = SimOfficeNote(
+            id = noteId,
+            noteNumber = noteNumber,
+            title = title,
+            body = body,
+            categoryLabel = action.categoryLabel.trim().ifEmpty { "مذكرة تشغيلية" },
+            relatedDocRef = action.relatedDocRef?.trim()?.ifEmpty { null },
+            dateLabel = state.currentDateLabel,
+            status = "مكتمل"
+        )
+        return accept(
+            newState = state.copy(
+                officeNotes = listOf(note) + state.officeNotes,
+                nextOfficeNoteNumber = num + 1,
+                processedEventIds = state.processedEventIds + action.eventId
+            ),
+            eventId = action.eventId,
+            actionName = "AddOfficeNote",
+            summaryAr = "تمت إضافة المذكرة التشغيلية $noteNumber.",
+            referenceId = noteId
         )
     }
 }

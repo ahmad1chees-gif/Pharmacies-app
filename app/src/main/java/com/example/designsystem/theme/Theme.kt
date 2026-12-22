@@ -2,6 +2,7 @@ package com.example.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -20,10 +21,10 @@ private val PharmaLightColorScheme = lightColorScheme(
     onSecondary = PureWhite,
     secondaryContainer = LightGraySurface,
     onSecondaryContainer = TextPrimaryLight,
-    tertiary = WarningOrange,
+    tertiary = InfoBlue,
     onTertiary = PureWhite,
-    tertiaryContainer = WarningOrangeContainer,
-    onTertiaryContainer = WarningOnContainer,
+    tertiaryContainer = InfoBlueContainer,
+    onTertiaryContainer = InfoOnContainer,
     background = SoftGrayBackground,
     onBackground = TextPrimaryLight,
     surface = PureWhite,
@@ -47,10 +48,10 @@ private val PharmaDarkColorScheme = darkColorScheme(
     onSecondary = DarkGreenOnPrimary,
     secondaryContainer = DarkSurfaceVariant,
     onSecondaryContainer = DarkTextPrimary,
-    tertiary = DarkWarning,
-    onTertiary = DarkWarningContainer,
-    tertiaryContainer = DarkWarningContainer,
-    onTertiaryContainer = DarkWarning,
+    tertiary = DarkInfoBlue,
+    onTertiary = DarkInfoContainer,
+    tertiaryContainer = DarkInfoContainer,
+    onTertiaryContainer = DarkInfoOnContainer,
     background = DarkBackground,
     onBackground = DarkTextPrimary,
     surface = DarkSurface,
@@ -62,11 +63,12 @@ private val PharmaDarkColorScheme = darkColorScheme(
     error = DarkCritical,
     onError = DarkCriticalContainer,
     errorContainer = DarkCriticalContainer,
-    onErrorContainer = DarkCritical
+    onErrorContainer = DarkCriticalOnContainer
 )
 
 val LocalPharmaColors = staticCompositionLocalOf { LightPharmaExtendedColors }
 val LocalPharmaSpacing = staticCompositionLocalOf { PharmaSpacing() }
+val LocalPharmaElevation = staticCompositionLocalOf { PharmaElevation() }
 
 object PharmaTheme {
     val extendedColors: PharmaExtendedColors
@@ -78,12 +80,22 @@ object PharmaTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalPharmaSpacing.current
+
+    val elevation: PharmaElevation
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPharmaElevation.current
+
+    val shapes: Shapes
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.shapes
 }
 
 /**
- * Unified Design System theme for Pharmaceutical Ecosystem.
- * Intentionally enforces brand colors (no wallpaper dynamic color override) and
- * Arabic RTL layout direction across the entire Compose hierarchy.
+ * Unified Premium Healthcare SaaS theme for Pharmaceutical Ecosystem.
+ * Preserves brand colors (no wallpaper dynamic override), local Cairo & IBM Plex Sans Arabic fonts,
+ * and Arabic RTL layout direction across the entire Compose hierarchy.
  */
 @Composable
 fun PharmaceuticalEcosystemTheme(
@@ -97,6 +109,7 @@ fun PharmaceuticalEcosystemTheme(
     CompositionLocalProvider(
         LocalPharmaColors provides extendedColors,
         LocalPharmaSpacing provides PharmaSpacing(),
+        LocalPharmaElevation provides PharmaElevation(),
         LocalLayoutDirection provides layoutDirection
     ) {
         MaterialTheme(

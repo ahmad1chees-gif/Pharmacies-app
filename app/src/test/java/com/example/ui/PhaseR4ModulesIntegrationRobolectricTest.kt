@@ -66,6 +66,9 @@ class PhaseR4ModulesIntegrationRobolectricTest {
         composeTestRule.onNodeWithTag("workspace_module_sec_06").assertIsDisplayed()
 
         // Select approved prescription rx_503 from list
+        composeTestRule.onNodeWithTag("rx_lazy_column")
+            .performScrollToNode(hasText("RX-2026-503"))
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("RX-2026-503").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 

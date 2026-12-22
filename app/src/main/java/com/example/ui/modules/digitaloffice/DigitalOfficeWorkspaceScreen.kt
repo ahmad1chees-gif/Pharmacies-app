@@ -1,0 +1,415 @@
+package com.example.ui.modules.digitaloffice
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.designsystem.theme.PharmaNumericStyles
+import com.example.designsystem.theme.PharmaTheme
+import com.example.simulation.action.SimulationAction
+import com.example.simulation.calc.SimulationCalculators
+import com.example.simulation.engine.SimDocumentSort
+import com.example.simulation.engine.SimDocumentStatus
+import com.example.simulation.engine.SimDocumentType
+import com.example.simulation.engine.SimulationR5Selectors
+import com.example.simulation.model.SimActionResult
+import com.example.simulation.model.SimulationState
+import com.example.ui.components.BusinessStatusChip
+import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.EmptyState
+import com.example.ui.components.MasterDetailPane
+import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
+import com.example.ui.components.PharmaTableColumn
+import com.example.ui.components.TableToolbar
+import com.example.ui.navigation.WorkspaceModule
+
+private enum class DigitalOfficeTab(val labelAr: String, val testTag: String) {
+    DOCUMENTS("مستعرض المستندات", "office_tab_docs"),
+    ACTIVITY("سجل النشاط", "office_tab_activity"),
+    NOTES("المراسلات والملاحظات", "office_tab_notes")
+}
+
+/**
+ * Operational Module 09 (Digital Office) for Phase R5.
+ *
+ * Strictly projects real in-memory entities from [SimulationStore] via [SimulationR5Selectors]:
+ * - POs, GRNs, Sale Invoices, Returns, Shift Reports, Prescriptions, Demo Expenses, and Virtual Memos.
+ * - Zero fabricated operation documents, zero cloud upload, zero e-signature, zero external sync.
+ */
+@Composable
+fun DigitalOfficeWorkspaceScreen(
+    state: SimulationState,
+    onDispatch: (SimulationAction) -> SimActionResult,
+    onOpenModule: (WorkspaceModule) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val spacing = PharmaTheme.spacing
+    val scheme = MaterialTheme.colorScheme
+    val extended = PharmaTheme.extendedColors
+
+    var selectedTabName by rememberSaveable { mutableStateOf(DigitalOfficeTab.DOCUMENTS.name) }
+    val selectedTab = DigitalOfficeTab.entries.firstOrNull { it.name == selectedTabName } ?: DigitalOfficeTab.DOCUMENTS
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var typeFilter by rememberSaveable { mutableStateOf("ALL") }
+    var statusFilter by rememberSaveable { mutableStateOf("ALL") }
+    var sortName by rememberSaveable { mutableStateOf(SimDocumentSort.DATE_DESC.name) }
+    val sortMode = SimDocumentSort.entries.firstOrNull { it.name == sortName } ?: SimDocumentSort.DATE_DESC
+
+    var selectedDocId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAddNoteDialog by rememberSaveable { mutableStateOf(false) }
+    var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var feedbackIsError by rememberSaveable { mutableStateOf(false) }
+
+    val allDocuments = remember(state) { SimulationR5Selectors.buildOfficeDocuments(state) }
+    val stats = remember(allDocuments) { SimulationR5Selectors.documentStats(allDocuments) }
+    val filteredDocs = remember(allDocuments, typeFilter, statusFilter, query, sortMode) {
+        SimulationR5Selectors.filterOfficeDocuments(allDocuments, typeFilter, statusFilter, query, sortMode)
+    }
+    val activityLog = remember(state) { SimulationR5Selectors.buildActivityLog(state) }
+
+    val selectedDoc = remember(allDocuments, selectedDocId) {
+        selectedDocId?.let { id -> allDocuments.firstOrNull { it.id == id } }
+    }
+    val relatedDocs = remember(allDocuments, selectedDoc) {
+        selectedDoc?.let { SimulationR5Selectors.findRelatedDocuments(allDocuments, it) }.orEmpty()
+    }
+
+    val dispatchWithFeedback: (SimulationAction) -> SimActionResult = { action ->
+        val res = onDispatch(action)
+        when (res) {
+            is SimActionResult.Accepted -> {
+                feedbackMessage = res.summaryAr
+                feedbackIsError = false
+            }
+            is SimActionResult.Rejected -> {
+                feedbackMessage = res.reasonAr
+                feedbackIsError = true
+            }
+        }
+        res
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("workspace_module_sec_09")
+    ) {
+        PharmaPageHeader(
+            title = "المكتب الرقمي",
+            subtitle = "مستعرض المستندات المشتقة من المحاكاة، سجل النشاط، والمذكرات الداخلية",
+            icon = Icons.Filled.FolderOpen,
+            actions = {
+                Button(
+                    onClick = { showAddNoteDialog = true },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("office_add_note_button")
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("مذكرة جديدة", maxLines = 1)
+                }
+            }
+        )
+
+        PharmaTabStrip(
+            tabs = DigitalOfficeTab.entries.map { tab ->
+                PharmaTabItem(
+                    id = tab.name,
+                    label = tab.labelAr,
+                    testTag = tab.testTag,
+                    count = when (tab) {
+                        DigitalOfficeTab.DOCUMENTS -> stats.totalCount
+                        DigitalOfficeTab.NOTES -> state.officeNotes.size
+                        DigitalOfficeTab.ACTIVITY -> null
+                    }
+                )
+            },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
+
+        if (feedbackMessage != null) {
+            PharmaInlineBanner(
+                message = feedbackMessage.orEmpty(),
+                tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                onDismiss = { feedbackMessage = null },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = spacing.maxWorkspaceWidth)
+                .align(Alignment.CenterHorizontally)
+                .testTag("office_lazy_column"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Compact document status distribution strip (no redundant nested card)
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    item { BusinessStatusChip("الكل: ${stats.totalCount}", BusinessStatusTone.INFO) }
+                    item { BusinessStatusChip("مكتمل: ${stats.completedCount}", BusinessStatusTone.SUCCESS) }
+                    item { BusinessStatusChip("معتمد: ${stats.approvedCount}", BusinessStatusTone.INFO) }
+                    item { BusinessStatusChip("مسودة: ${stats.draftCount}", BusinessStatusTone.WARNING) }
+                    item { BusinessStatusChip("ملغي: ${stats.cancelledCount}", BusinessStatusTone.CRITICAL) }
+                }
+            }
+
+            when (selectedTab) {
+                DigitalOfficeTab.DOCUMENTS -> {
+                    item {
+                        Surface(
+                            shape = PharmaTheme.shapes.medium,
+                            color = extended.cardSurface,
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                            tonalElevation = PharmaTheme.elevation.card
+                        ) {
+                            Column {
+                                TableToolbar(
+                                    searchQuery = query,
+                                    onSearchChange = { query = it },
+                                    searchPlaceholder = "بحث برقم المستند، النوع، أو العنوان...",
+                                    resultCountText = "${filteredDocs.size} مستند",
+                                    filterOptions = listOf("ALL" to "الكل") + SimDocumentType.entries.map { it.name to it.labelAr },
+                                    selectedFilterKey = typeFilter,
+                                    onSelectFilter = { typeFilter = it },
+                                    searchTag = "office_search_input"
+                                )
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    items(listOf("ALL" to "كل الحالات") + SimDocumentStatus.entries.map { it.name to it.labelAr }, key = { "st_${it.first}" }) { (key, label) ->
+                                        FilterChip(
+                                            selected = statusFilter == key,
+                                            onClick = { statusFilter = key },
+                                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                    }
+                                    items(SimDocumentSort.entries, key = { "sort_${it.name}" }) { s ->
+                                        FilterChip(
+                                            selected = sortMode == s,
+                                            onClick = { sortName = s.name },
+                                            label = { Text("فرز: ${s.labelAr}", style = MaterialTheme.typography.labelSmall) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = scheme.primaryContainer,
+                                                selectedLabelColor = scheme.primary
+                                            ),
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        MasterDetailPane(
+                            hasDetailSelection = selectedDoc != null,
+                            masterContent = {
+                                PharmaDataTable(
+                                    items = filteredDocs,
+                                    keyOf = { it.id },
+                                    emptyTitle = "لا توجد مستندات مطابقة",
+                                    emptyMessage = "عدّل البحث أو مرشحات النوع والحالة.",
+                                    onRowClick = { doc -> selectedDocId = doc.id },
+                                    columns = listOf(
+                                        PharmaTableColumn("الرقم / التاريخ", weight = 1.2f) { doc ->
+                                            Column {
+                                                Text(doc.docNumber, style = PharmaNumericStyles.tableAmount, maxLines = 1)
+                                                Text(doc.dateLabel, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        PharmaTableColumn("المستند والنوع", weight = 1.8f) { doc ->
+                                            Column {
+                                                Text(doc.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(doc.type.labelAr, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        PharmaTableColumn("القيمة", weight = 0.9f, alignEnd = true) { doc ->
+                                            Text(
+                                                doc.amountIqd?.let { SimulationCalculators.formatIqd(it) } ?: "—",
+                                                style = PharmaNumericStyles.tableAmount,
+                                                color = if (doc.amountIqd != null) scheme.onSurface else scheme.onSurfaceVariant
+                                            )
+                                        },
+                                        PharmaTableColumn("الحالة", weight = 0.9f, alignEnd = true) { doc ->
+                                            BusinessStatusChip(doc.status.labelAr, documentStatusTone(doc.status))
+                                        }
+                                    ),
+                                    compactRowContent = { doc ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("${doc.docNumber} • ${doc.type.labelAr}", style = PharmaNumericStyles.tableAmount, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(doc.title, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            BusinessStatusChip(doc.status.labelAr, documentStatusTone(doc.status))
+                                        }
+                                    }
+                                )
+                            },
+                            detailContent = {
+                                if (selectedDoc == null) {
+                                    Surface(
+                                        shape = PharmaTheme.shapes.medium,
+                                        color = extended.cardSurface,
+                                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider)
+                                    ) {
+                                        EmptyState(
+                                            title = "اختر مستنداً لمعاينته",
+                                            message = "اضغط على أي سجل في المستعرض لعرض تفاصيله ومستنداته المرتبطة.",
+                                            modifier = Modifier.padding(24.dp)
+                                        )
+                                    }
+                                } else {
+                                    OfficeDocumentDetailPanel(
+                                        document = selectedDoc,
+                                        relatedDocuments = relatedDocs,
+                                        onSelectRelated = { relatedId -> selectedDocId = relatedId },
+                                        onOpenSourceModule = { modId -> onOpenModule(WorkspaceModule.fromId(modId)) },
+                                        onBackToList = { selectedDocId = null }
+                                    )
+                                }
+                            }
+                        )
+                    }
+                }
+
+                DigitalOfficeTab.ACTIVITY -> {
+                    item {
+                        PharmaDataTable(
+                            items = activityLog.take(40),
+                            keyOf = { it.id },
+                            emptyTitle = "لا يوجد نشاط مسجل بعد",
+                            emptyMessage = "نفّذ عمليات شراء أو بيع أو إغلاق وردية لتظهر هنا تلقائياً.",
+                            columns = listOf(
+                                PharmaTableColumn("النوع", weight = 0.9f) { act ->
+                                    BusinessStatusChip(act.categoryLabel, BusinessStatusTone.INFO)
+                                },
+                                PharmaTableColumn("الحدث والمرجع", weight = 1.6f) { act ->
+                                    Column {
+                                        Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("المرجع: ${act.reference}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                    }
+                                },
+                                PharmaTableColumn("التفصيل", weight = 1.5f) { act ->
+                                    Text(act.detail, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            ),
+                            compactRowContent = { act ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        BusinessStatusChip(act.categoryLabel, BusinessStatusTone.INFO)
+                                    }
+                                    Text("${act.reference} • ${act.detail}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        )
+                    }
+                }
+
+                DigitalOfficeTab.NOTES -> {
+                    item {
+                        PharmaDataTable(
+                            items = state.officeNotes,
+                            keyOf = { it.id },
+                            emptyTitle = "لا توجد مذكرات تشغيلية",
+                            emptyMessage = "أضف مذكرة محلية لربطها بمستندات الدورة التشغيلية.",
+                            onRowClick = { note ->
+                                selectedTabName = DigitalOfficeTab.DOCUMENTS.name
+                                selectedDocId = "doc_note_${note.id}"
+                            },
+                            columns = listOf(
+                                PharmaTableColumn("الرقم", weight = 1.0f) { n -> Text(n.noteNumber, style = PharmaNumericStyles.tableAmount) },
+                                PharmaTableColumn("العنوان والمحتوى", weight = 2.0f) { n ->
+                                    Column {
+                                        Text(n.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(n.body, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                },
+                                PharmaTableColumn("المرجع", weight = 1.0f, alignEnd = true) { n ->
+                                    Text(n.relatedDocRef ?: n.categoryLabel, style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                                }
+                            ),
+                            compactRowContent = { n ->
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(n.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(n.noteNumber, style = PharmaNumericStyles.tableCell, color = scheme.primary)
+                                    }
+                                    Text(n.body, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddNoteDialog) {
+        AddOfficeNoteDialog(
+            suggestedDocNumbers = allDocuments.take(8).map { it.docNumber },
+            onDismiss = { showAddNoteDialog = false },
+            onSubmit = { action ->
+                val res = dispatchWithFeedback(action)
+                if (res is SimActionResult.Accepted) showAddNoteDialog = false
+                res
+            }
+        )
+    }
+}

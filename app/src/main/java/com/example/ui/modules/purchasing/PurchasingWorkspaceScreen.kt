@@ -64,6 +64,12 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaLifecycleStrip
+import com.example.ui.components.PharmaPageHeader
+import com.example.ui.components.PharmaResponsiveKpiGrid
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 
@@ -127,37 +133,38 @@ fun PurchasingWorkspaceScreen(
             .fillMaxSize()
             .testTag("workspace_module_sec_05")
     ) {
-        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
-            Column {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        PharmaPageHeader(
+            title = "المشتريات والموردون",
+            subtitle = "دورة PO ← GRN (شاملة FOC) ← فاتورة المورد ← السداد تنعكس على المخزون والمالية",
+            icon = Icons.Filled.LocalShipping,
+            actions = {
+                Button(
+                    onClick = { showCreatePoSheet = true },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("po_create_button")
                 ) {
-                    items(PurchasingTab.entries, key = { it.name }) { tab ->
-                        FilterChip(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTabName = tab.name },
-                            label = {
-                                Text(
-                                    when (tab) {
-                                        PurchasingTab.GRN -> "${tab.labelAr} (${state.goodsReceipts.size})"
-                                        PurchasingTab.ORDERS -> "${tab.labelAr} (${state.purchaseOrders.size})"
-                                        PurchasingTab.SUPPLIERS -> tab.labelAr
-                                    },
-                                    maxLines = 1
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(tab.testTag)
-                        )
-                    }
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(4.dp))
+                    Text("طلب شراء", maxLines = 1)
                 }
-                HorizontalDivider(color = extended.divider)
             }
-        }
+        )
+
+        PharmaTabStrip(
+            tabs = PurchasingTab.entries.map { tab ->
+                PharmaTabItem(
+                    id = tab.name,
+                    label = tab.labelAr,
+                    testTag = tab.testTag,
+                    count = when (tab) {
+                        PurchasingTab.GRN -> state.goodsReceipts.size
+                        PurchasingTab.ORDERS -> state.purchaseOrders.size
+                        PurchasingTab.SUPPLIERS -> null
+                    }
+                )
+            },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
 
         LazyColumn(
             modifier = Modifier
@@ -165,62 +172,37 @@ fun PurchasingWorkspaceScreen(
                 .fillMaxWidth()
                 .widthIn(max = spacing.maxWorkspaceWidth)
                 .align(Alignment.CenterHorizontally),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("05 • المشتريات والموردون", style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
-                        Text("دورة PO ← GRN (بما فيها FOC) ← فاتورة المورد ← السداد تنعكس حياً على المخزون والمالية", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    }
-                    Button(
-                        onClick = { showCreatePoSheet = true },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("po_create_button")
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("طلب شراء", maxLines = 1)
-                    }
-                }
-            }
-
             if (feedbackMessage != null) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
-                        modifier = Modifier.fillMaxWidth().testTag("po_feedback_banner")
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = feedbackMessage.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = { feedbackMessage = null }) {
-                                Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
+                    PharmaInlineBanner(
+                        message = feedbackMessage.orEmpty(),
+                        tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                        onDismiss = { feedbackMessage = null },
+                        modifier = Modifier.testTag("po_feedback_banner")
+                    )
                 }
             }
 
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KpiStripCell("طلبات مفتوحة", openPosCount.toString(), "جاهزة للاستلام GRN", extended.warning, Modifier.weight(1f))
-                    KpiStripCell("مستندات GRN", state.goodsReceipts.size.toString(), "منفذة بهذه الجلسة", scheme.primary, Modifier.weight(1f))
-                    KpiStripCell("إجمالي الذمم", SimulationCalculators.formatIqd(totalPayables), "للموردين", if (totalPayables > 0) extended.critical else scheme.primary, Modifier.weight(1f))
-                }
+                PharmaLifecycleStrip(
+                    steps = listOf("طلب شراء (PO)", "استلام (GRN + FOC)", "فاتورة المورد", "السداد")
+                )
+            }
+
+            item {
+                PharmaResponsiveKpiGrid(
+                    compactColumns = 2,
+                    mediumColumns = 3,
+                    expandedColumns = 3,
+                    items = listOf(
+                        { m -> KpiStripCell("طلبات مفتوحة", openPosCount.toString(), "جاهزة للاستلام GRN", extended.warning, m) },
+                        { m -> KpiStripCell("مستندات GRN", state.goodsReceipts.size.toString(), "منفذة بهذه الجلسة", scheme.primary, m) },
+                        { m -> KpiStripCell("إجمالي الذمم", SimulationCalculators.formatIqd(totalPayables), "للموردين", if (totalPayables > 0) extended.critical else scheme.primary, m) }
+                    )
+                )
             }
 
             item {
@@ -336,9 +318,9 @@ private fun OrdersSection(
             detailContent = {
                 if (selectedPo == null) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = PharmaTheme.shapes.medium,
                         color = extended.cardSurface,
-                        border = BorderStroke(1.dp, extended.divider),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         EmptyState(
@@ -581,7 +563,12 @@ private fun SuppliersSection(
         },
         detailContent = {
             if (selectedSupplier == null) {
-                Surface(shape = RoundedCornerShape(10.dp), color = extended.cardSurface, border = BorderStroke(1.dp, extended.divider), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = PharmaTheme.shapes.medium,
+                    color = extended.cardSurface,
+                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     EmptyState(title = "اختر مورداً لعرض الذمم والطلبات", message = "يمكنك تسجيل سداد نقدي للمورد من صندوق الوردية.", modifier = Modifier.padding(24.dp))
                 }
             } else {
@@ -641,7 +628,7 @@ private fun SupplierDetailPanel(
         KpiStripCell(
             label = "المستحق للمورد",
             value = SimulationCalculators.formatIqd(outstandingIqd),
-            supportingText = "مشتق من الفواتير والسداد في SimulationStore",
+            supportingText = "مشتق من الفواتير والسداد المسجلة",
             accentColor = if (outstandingIqd > 0) extended.critical else scheme.primary
         )
         Button(

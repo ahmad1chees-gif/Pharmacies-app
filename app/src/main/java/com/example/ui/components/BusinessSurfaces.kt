@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -30,18 +35,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.designsystem.theme.PharmaMotion
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
 
 /**
  * Adaptive Master-Detail container:
  * - On wide screens (>= 840.dp): places master list and detail pane side-by-side.
- * - On narrower screens: shows master only, or detail when [hasDetailSelection] is true.
+ * - On narrower screens: transitions smoothly between master list and detail pane.
  */
 @Composable
 fun MasterDetailPane(
@@ -63,14 +71,22 @@ fun MasterDetailPane(
                 Box(modifier = Modifier.weight(detailWeight)) { detailContent() }
             }
         } else {
-            if (hasDetailSelection) detailContent() else masterContent()
+            AnimatedContent(
+                targetState = hasDetailSelection,
+                transitionSpec = {
+                    fadeIn(tween(PharmaMotion.FAST_MS)) togetherWith fadeOut(tween(PharmaMotion.FAST_MS))
+                },
+                label = "master_detail_switch"
+            ) { showDetail ->
+                if (showDetail) detailContent() else masterContent()
+            }
         }
     }
 }
 
 /**
- * Formal document preview surface (invoices, return receipts, PO, GRN, archived forms).
- * Always carries a clear non-legal demo stamp.
+ * Formal document voucher preview surface (invoices, return receipts, PO, GRN, Rx, reports).
+ * Features a signature emerald top accent bar and clear non-legal demo stamp.
  */
 @Composable
 fun DocumentPreviewSurface(
@@ -86,56 +102,75 @@ fun DocumentPreviewSurface(
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = PharmaTheme.shapes.medium,
         color = extended.cardSurface,
-        border = BorderStroke(1.dp, extended.divider),
-        tonalElevation = 0.dp
+        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.borderStrong.copy(alpha = 0.7f)),
+        tonalElevation = PharmaTheme.elevation.card
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = documentType,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = scheme.primary
-                    )
-                    Text(
-                        text = headerSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant
-                    )
-                }
-                BusinessStatusChip(label = stampText, tone = BusinessStatusTone.WARNING)
-            }
-            Row(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Signature emerald brand bar for vouchers/documents
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(extended.subtleSurface, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .height(4.dp)
+                    .background(scheme.primary)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "الرقم: $documentNumber",
-                    style = PharmaNumericStyles.tableAmount,
-                    color = scheme.onSurface
-                )
-                Text(
-                    text = "التاريخ: $dateLabel",
-                    style = PharmaNumericStyles.tableCell,
-                    color = scheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = documentType,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.primary
+                        )
+                        Text(
+                            text = headerSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    BusinessStatusChip(label = stampText, tone = BusinessStatusTone.WARNING)
+                }
+
+                // Crisp two-column metadata band
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(PharmaTheme.shapes.small)
+                        .background(extended.subtleSurface)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("رقم المستند", style = MaterialTheme.typography.labelSmall, color = extended.textTertiary)
+                        Text(documentNumber, style = PharmaNumericStyles.tableAmount, color = scheme.onSurface)
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text("التاريخ", style = MaterialTheme.typography.labelSmall, color = extended.textTertiary)
+                        Text(dateLabel, style = PharmaNumericStyles.tableCell, color = scheme.onSurface)
+                    }
+                }
+
+                HorizontalDivider(color = extended.divider)
+                content()
             }
-            HorizontalDivider(color = extended.divider)
-            content()
         }
     }
 }
@@ -145,30 +180,38 @@ fun StructuredFormSection(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = PharmaTheme.shapes.medium,
         color = extended.cardSurface,
-        border = BorderStroke(1.dp, extended.divider),
-        tonalElevation = 0.dp
+        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+        tonalElevation = PharmaTheme.elevation.card
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
-                if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
                 }
+                trailingContent?.invoke()
             }
-            HorizontalDivider(color = extended.divider)
+            HorizontalDivider(color = extended.divider.copy(alpha = 0.8f))
             content()
         }
     }
@@ -188,18 +231,31 @@ fun ConfirmationDialog(
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
+    val iconColor = if (isDestructive) extended.critical else extended.warning
+    val iconBg = if (isDestructive) extended.criticalContainer else extended.warningContainer
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = extended.cardSurface,
+        shape = PharmaTheme.shapes.large,
+        containerColor = extended.elevatedSurface,
         icon = {
-            Icon(
-                imageVector = Icons.Filled.WarningAmber,
-                contentDescription = null,
-                tint = if (isDestructive) extended.critical else extended.warning
-            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.WarningAmber,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         },
         title = {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.onSurface)
         },
         text = {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
@@ -207,6 +263,7 @@ fun ConfirmationDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                shape = PharmaTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isDestructive) extended.critical else scheme.primary
                 ),
@@ -220,6 +277,8 @@ fun ConfirmationDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                border = BorderStroke(1.dp, extended.divider),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag(dismissTestTag)
@@ -230,6 +289,10 @@ fun ConfirmationDialog(
     )
 }
 
+/**
+ * Unified KPI card shared across Dashboard, Analytics, and operational modules.
+ * Displays a restrained accent rail, optional icon/drill-down indicator, crisp tabular value, and status line.
+ */
 @Composable
 fun KpiStripCell(
     label: String,
@@ -237,6 +300,8 @@ fun KpiStripCell(
     supportingText: String,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    showInfoHint: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
@@ -245,28 +310,54 @@ fun KpiStripCell(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 3.dp, height = 14.dp)
-                        .background(accentColor, RoundedCornerShape(2.dp))
-                )
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(PharmaTheme.shapes.extraSmall)
+                            .background(accentColor.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 3.dp, height = 14.dp)
+                            .background(accentColor, PharmaTheme.shapes.extraSmall)
+                    )
+                }
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                if (showInfoHint) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = "عرض التفاصيل",
+                        tint = extended.textTertiary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = value,
                 style = PharmaNumericStyles.kpiValue,
@@ -277,6 +368,7 @@ fun KpiStripCell(
             Text(
                 text = supportingText,
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
                 color = accentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -286,19 +378,19 @@ fun KpiStripCell(
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            modifier = modifier.heightIn(min = 76.dp),
-            shape = RoundedCornerShape(10.dp),
+            modifier = modifier.heightIn(min = 84.dp),
+            shape = PharmaTheme.shapes.medium,
             color = extended.cardSurface,
-            border = BorderStroke(1.dp, extended.divider),
-            tonalElevation = 0.dp
+            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+            tonalElevation = PharmaTheme.elevation.card
         ) { body() }
     } else {
         Surface(
-            modifier = modifier.heightIn(min = 76.dp),
-            shape = RoundedCornerShape(10.dp),
+            modifier = modifier.heightIn(min = 84.dp),
+            shape = PharmaTheme.shapes.medium,
             color = extended.cardSurface,
-            border = BorderStroke(1.dp, extended.divider),
-            tonalElevation = 0.dp
+            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+            tonalElevation = PharmaTheme.elevation.card
         ) { body() }
     }
 }

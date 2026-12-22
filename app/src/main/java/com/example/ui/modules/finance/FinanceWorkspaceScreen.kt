@@ -59,6 +59,11 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
+import com.example.ui.components.PharmaResponsiveKpiGrid
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.components.TableToolbar
@@ -134,52 +139,27 @@ fun FinanceWorkspaceScreen(
             .fillMaxSize()
             .testTag("workspace_module_sec_07")
     ) {
-        // Tab bar
-        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
-            Column {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(FinanceTab.entries, key = { it.name }) { tab ->
-                        FilterChip(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTabName = tab.name },
-                            label = { Text(tab.labelAr, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(tab.testTag)
-                        )
-                    }
-                }
-                HorizontalDivider(color = extended.divider)
-            }
-        }
+        PharmaPageHeader(
+            title = "الإدارة المالية",
+            subtitle = "ملخص الإيرادات والتكلفة، القيود، المصروفات التجريبية المعزولة، والذمم",
+            icon = Icons.Filled.AccountBalanceWallet
+        )
+
+        PharmaTabStrip(
+            tabs = FinanceTab.entries.map { PharmaTabItem(id = it.name, label = it.labelAr, testTag = it.testTag) },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
 
         if (feedbackMessage != null) {
-            Surface(
-                color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
-                modifier = Modifier.fillMaxWidth().testTag("fin_feedback_banner")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        feedbackMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { feedbackMessage = null }) {
-                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
+            PharmaInlineBanner(
+                message = feedbackMessage.orEmpty(),
+                tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                onDismiss = { feedbackMessage = null },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("fin_feedback_banner")
+            )
         }
 
         LazyColumn(
@@ -194,85 +174,75 @@ fun FinanceWorkspaceScreen(
         ) {
             // Non-legal disclaimer
             item {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = extended.warningContainer.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = extended.onWarningContainer, modifier = Modifier.size(18.dp))
-                        Text(
-                            "أرقام مالية تقديرية مشتقة من بيانات المحاكاة المحلية — ليست تقارير محاسبية قانونية أو معتمدة.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extended.onWarningContainer
-                        )
-                    }
-                }
+                PharmaInlineBanner(
+                    message = "أرقام مالية تقديرية مشتقة من بيانات المحاكاة المحلية — ليست تقارير محاسبية قانونية أو معتمدة.",
+                    tone = BusinessStatusTone.WARNING
+                )
             }
 
-            // Live KPI Strip
+            // Responsive KPI Grid (no forced horizontal scroll on tablets)
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        KpiStripCell(
-                            label = "صافي المبيعات",
-                            value = SimulationCalculators.formatIqd(finance.netSalesIqd),
-                            supportingText = "خصم: ${SimulationCalculators.formatIqd(finance.discountsIqd)}",
-                            accentColor = scheme.primary,
-                            modifier = Modifier.width(172.dp).testTag("fin_kpi_net_sales")
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "التكلفة التقديرية (COGS)",
-                            value = SimulationCalculators.formatIqd(finance.estimatedCogsIqd),
-                            supportingText = "صافي بعد المرتجعات",
-                            accentColor = scheme.onSurfaceVariant,
-                            modifier = Modifier.width(172.dp)
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "الربح الإجمالي التقديري",
-                            value = SimulationCalculators.formatIqd(finance.estimatedGrossProfitIqd),
-                            supportingText = "قبل المصروفات التجريبية",
-                            accentColor = scheme.secondary,
-                            modifier = Modifier.width(172.dp)
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "مصروفات تجريبية (معزولة)",
-                            value = SimulationCalculators.formatIqd(demoExpensesTotal),
-                            supportingText = "${state.demoExpenses.size} بند توضيحي",
-                            accentColor = extended.warning,
-                            modifier = Modifier.width(172.dp).testTag("fin_kpi_demo_expenses")
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "ذمم العملاء (AR)",
-                            value = SimulationCalculators.formatIqd(finance.customerReceivablesIqd),
-                            supportingText = "قابلة للتحصيل التجريبي",
-                            accentColor = if (finance.customerReceivablesIqd > 0) extended.warning else scheme.primary,
-                            modifier = Modifier.width(172.dp).testTag("fin_kpi_receivables")
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "ذمم الموردين (AP)",
-                            value = SimulationCalculators.formatIqd(finance.supplierPayablesIqd),
-                            supportingText = "المستحق المفتوح",
-                            accentColor = if (finance.supplierPayablesIqd > 0) extended.critical else scheme.primary,
-                            modifier = Modifier.width(172.dp).testTag("fin_kpi_payables")
-                        )
-                    }
-                }
+                PharmaResponsiveKpiGrid(
+                    compactColumns = 2,
+                    mediumColumns = 3,
+                    expandedColumns = 3,
+                    items = listOf(
+                        { m ->
+                            KpiStripCell(
+                                label = "صافي المبيعات",
+                                value = SimulationCalculators.formatIqd(finance.netSalesIqd),
+                                supportingText = "خصم: ${SimulationCalculators.formatIqd(finance.discountsIqd)}",
+                                accentColor = scheme.primary,
+                                modifier = m.testTag("fin_kpi_net_sales")
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "التكلفة التقديرية (COGS)",
+                                value = SimulationCalculators.formatIqd(finance.estimatedCogsIqd),
+                                supportingText = "صافي بعد المرتجعات",
+                                accentColor = scheme.onSurfaceVariant,
+                                modifier = m
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "الربح الإجمالي التقديري",
+                                value = SimulationCalculators.formatIqd(finance.estimatedGrossProfitIqd),
+                                supportingText = "قبل المصروفات التجريبية",
+                                accentColor = scheme.secondary,
+                                modifier = m
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "مصروفات تجريبية (معزولة)",
+                                value = SimulationCalculators.formatIqd(demoExpensesTotal),
+                                supportingText = "${state.demoExpenses.size} بند توضيحي",
+                                accentColor = extended.warning,
+                                modifier = m.testTag("fin_kpi_demo_expenses")
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "ذمم العملاء (AR)",
+                                value = SimulationCalculators.formatIqd(finance.customerReceivablesIqd),
+                                supportingText = "قابلة للتحصيل التجريبي",
+                                accentColor = if (finance.customerReceivablesIqd > 0) extended.warning else scheme.primary,
+                                modifier = m.testTag("fin_kpi_receivables")
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "ذمم الموردين (AP)",
+                                value = SimulationCalculators.formatIqd(finance.supplierPayablesIqd),
+                                supportingText = "المستحق المفتوح",
+                                accentColor = if (finance.supplierPayablesIqd > 0) extended.critical else scheme.primary,
+                                modifier = m.testTag("fin_kpi_payables")
+                            )
+                        }
+                    )
+                )
             }
 
             when (selectedTab) {
@@ -306,7 +276,7 @@ fun FinanceWorkspaceScreen(
                     item {
                         StructuredFormSection(
                             title = "ملخص الإيرادات والتكلفة والسيولة",
-                            subtitle = "مشتق لحظياً من SimulationStore"
+                            subtitle = "مشتق لحظياً من العمليات المسجلة"
                         ) {
                             FinanceSummaryRow("إجمالي المبيعات قبل الخصم", SimulationCalculators.formatIqd(finance.grossSalesIqd), scheme.onSurface)
                             FinanceSummaryRow("إجمالي الخصومات التوضيحية", SimulationCalculators.formatIqd(finance.discountsIqd), extended.warning)
@@ -324,10 +294,10 @@ fun FinanceWorkspaceScreen(
                 FinanceTab.LEDGER -> {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = PharmaTheme.shapes.medium,
                             color = extended.cardSurface,
-                            border = BorderStroke(1.dp, extended.divider),
-                            tonalElevation = 0.dp
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                            tonalElevation = PharmaTheme.elevation.card
                         ) {
                             Column {
                                 TableToolbar(

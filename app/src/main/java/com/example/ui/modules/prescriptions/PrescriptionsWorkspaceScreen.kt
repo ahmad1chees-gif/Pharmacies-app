@@ -26,8 +26,6 @@ import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +62,11 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
+import com.example.ui.components.PharmaResponsiveKpiGrid
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.components.TableToolbar
@@ -150,67 +153,44 @@ fun PrescriptionsWorkspaceScreen(
             .fillMaxSize()
             .testTag("workspace_module_sec_06")
     ) {
-        // Tab bar
-        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
-            Column {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        PharmaPageHeader(
+            title = "الوصفات والخدمات الصيدلانية",
+            subtitle = "مراجعة الوصفات الافتراضية، التحقق من التوفر، وإرسالها للصرف عبر نقطة البيع",
+            icon = Icons.Filled.Receipt,
+            actions = {
+                Button(
+                    onClick = { showCreateSheet = true },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("rx_create_button")
                 ) {
-                    items(RxTab.entries, key = { it.name }) { tab ->
-                        FilterChip(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTabName = tab.name },
-                            label = {
-                                Text(
-                                    if (tab == RxTab.QUEUE) "${tab.labelAr} (${stats.totalCount})" else tab.labelAr,
-                                    maxLines = 1
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(tab.testTag)
-                        )
-                    }
-                    item {
-                        Button(
-                            onClick = { showCreateSheet = true },
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("rx_create_button")
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("وصفة جديدة", maxLines = 1)
-                        }
-                    }
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("وصفة جديدة", maxLines = 1)
                 }
-                HorizontalDivider(color = extended.divider)
             }
-        }
+        )
+
+        PharmaTabStrip(
+            tabs = RxTab.entries.map { tab ->
+                PharmaTabItem(
+                    id = tab.name,
+                    label = tab.labelAr,
+                    testTag = tab.testTag,
+                    count = if (tab == RxTab.QUEUE) stats.totalCount else null
+                )
+            },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
 
         if (feedbackMessage != null) {
-            Surface(
-                color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
-                modifier = Modifier.fillMaxWidth().testTag("rx_feedback_banner")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        feedbackMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { feedbackMessage = null }) {
-                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
+            PharmaInlineBanner(
+                message = feedbackMessage.orEmpty(),
+                tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                onDismiss = { feedbackMessage = null },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("rx_feedback_banner")
+            )
         }
 
         LazyColumn(
@@ -218,82 +198,33 @@ fun PrescriptionsWorkspaceScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .widthIn(max = spacing.maxWorkspaceWidth)
-                .align(Alignment.CenterHorizontally),
+                .align(Alignment.CenterHorizontally)
+                .testTag("rx_lazy_column"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Fictional medical disclaimer banner
             item {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = extended.warningContainer.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.Receipt, contentDescription = null, tint = extended.onWarningContainer, modifier = Modifier.size(18.dp))
-                        Text(
-                            "بيانات مرضى وأطباء افتراضية بالكامل للعرض التجريبي. اعتماد الوصفة لا يخصم المخزون؛ الخصم يتم فقط عبر نقطة البيع POS.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extended.onWarningContainer
-                        )
-                    }
-                }
+                PharmaInlineBanner(
+                    message = "بيانات مرضى وأطباء افتراضية بالكامل للعرض التجريبي. اعتماد الوصفة لا يخصم المخزون؛ الخصم يتم فقط عبر نقطة البيع POS.",
+                    tone = BusinessStatusTone.WARNING
+                )
             }
 
-            // KPI Strip
+            // Responsive KPI Grid (no forced horizontal scroll on tablets)
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        KpiStripCell(
-                            label = "جديدة",
-                            value = stats.newCount.toString(),
-                            supportingText = "بانتظار المراجعة",
-                            accentColor = scheme.primary,
-                            modifier = Modifier.width(136.dp)
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "قيد المراجعة",
-                            value = stats.underReviewCount.toString(),
-                            supportingText = "تدقيق الصيدلي",
-                            accentColor = extended.warning,
-                            modifier = Modifier.width(136.dp)
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "معتمدة",
-                            value = stats.approvedCount.toString(),
-                            supportingText = "جاهزة لـ POS",
-                            accentColor = scheme.secondary,
-                            modifier = Modifier.width(136.dp)
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "مصروفة",
-                            value = stats.dispensedCount.toString(),
-                            supportingText = "مرتبطة بفاتورة",
-                            accentColor = scheme.primary,
-                            modifier = Modifier.width(136.dp)
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "مرفوضة",
-                            value = stats.rejectedCount.toString(),
-                            supportingText = "مسجلة السبب",
-                            accentColor = extended.critical,
-                            modifier = Modifier.width(136.dp)
-                        )
-                    }
-                }
+                PharmaResponsiveKpiGrid(
+                    compactColumns = 2,
+                    mediumColumns = 3,
+                    expandedColumns = 5,
+                    items = listOf(
+                        { m -> KpiStripCell("جديدة", stats.newCount.toString(), "بانتظار المراجعة", scheme.primary, m) },
+                        { m -> KpiStripCell("قيد المراجعة", stats.underReviewCount.toString(), "تدقيق الصيدلي", extended.warning, m) },
+                        { m -> KpiStripCell("معتمدة", stats.approvedCount.toString(), "جاهزة لـ POS", scheme.secondary, m) },
+                        { m -> KpiStripCell("مصروفة", stats.dispensedCount.toString(), "مرتبطة بفاتورة", scheme.primary, m) },
+                        { m -> KpiStripCell("مرفوضة", stats.rejectedCount.toString(), "مسجلة السبب", extended.critical, m) }
+                    )
+                )
             }
 
             when (selectedTab) {
@@ -303,10 +234,10 @@ fun PrescriptionsWorkspaceScreen(
                 RxTab.QUEUE, RxTab.HISTORY -> {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = PharmaTheme.shapes.medium,
                             color = extended.cardSurface,
-                            border = BorderStroke(1.dp, extended.divider),
-                            tonalElevation = 0.dp
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                            tonalElevation = PharmaTheme.elevation.card
                         ) {
                             TableToolbar(
                                 searchQuery = query,
@@ -368,9 +299,9 @@ fun PrescriptionsWorkspaceScreen(
                             detailContent = {
                                 if (selectedRx == null) {
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = PharmaTheme.shapes.medium,
                                         color = extended.cardSurface,
-                                        border = BorderStroke(1.dp, extended.divider)
+                                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider)
                                     ) {
                                         EmptyState(
                                             title = "اختر وصفة لعرض التفاصيل",
@@ -487,19 +418,10 @@ private fun PrescriptionDetailPanel(
             }
 
             if (rx.linkedInvoiceNumber != null) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = extended.successContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "تم صرفها عبر الفاتورة: ${rx.linkedInvoiceNumber}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = extended.onSuccessContainer,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
+                PharmaInlineBanner(
+                    message = "تم صرفها عبر الفاتورة: ${rx.linkedInvoiceNumber}",
+                    tone = BusinessStatusTone.SUCCESS
+                )
             }
 
             HorizontalDivider(color = extended.divider)
@@ -509,8 +431,9 @@ private fun PrescriptionDetailPanel(
                 val avail = SimulationSelectors.sellableStockFor(state, line.medicineId)
                 val sufficient = avail >= line.quantityPacks
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = PharmaTheme.shapes.small,
                     color = extended.subtleSurface.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, extended.divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {

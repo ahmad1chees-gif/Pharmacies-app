@@ -53,6 +53,7 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaTableColumn
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,9 +247,10 @@ private fun InvoiceReturnSheetContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            BusinessStatusChip(
-                "تُحوَّل جميع الوحدات المرتجعة تلقائياً إلى دفعة معزولة (QUARANTINED) ولا تُعاد للبيع مباشرةً.",
-                BusinessStatusTone.WARNING
+            PharmaInlineBanner(
+                message = "تُحوَّل جميع الوحدات المرتجعة تلقائياً إلى دفعة معزولة قيد الفحص ولا تُعاد للبيع مباشرةً.",
+                tone = BusinessStatusTone.WARNING,
+                modifier = Modifier.testTag("pos_return_quarantine_banner")
             )
             Button(
                 onClick = { onSubmitReturn(selectedLines, reason) },

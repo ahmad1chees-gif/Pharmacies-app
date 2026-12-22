@@ -4,17 +4,21 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
@@ -36,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +70,7 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DemoDataIndicator
 import com.example.ui.components.EmptyState
+import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.navigation.WorkspaceModule
 
 private data class GlobalSearchResult(
@@ -153,7 +160,8 @@ fun GlobalSearchSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
+        shape = PharmaTheme.shapes.extraLarge,
+        containerColor = extended.elevatedSurface
     ) {
         Column(
             modifier = Modifier
@@ -168,7 +176,21 @@ fun GlobalSearchSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("البحث الشامل في المحاكاة", style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(PharmaTheme.shapes.small)
+                            .background(extended.infoContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = extended.info, modifier = Modifier.size(18.dp))
+                    }
+                    Column {
+                        Text("البحث الشامل في المحاكاة", style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+                        Text("أدوية، دفعات، موردون، طلبات شراء وفواتير", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    }
+                }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = "إغلاق")
                 }
@@ -186,7 +208,12 @@ fun GlobalSearchSheet(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(10.dp),
+                shape = PharmaTheme.shapes.small,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = scheme.primary,
+                    unfocusedBorderColor = extended.divider,
+                    unfocusedContainerColor = extended.subtleSurface.copy(alpha = 0.5f)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("global_search_input")
@@ -241,7 +268,8 @@ fun NotificationsPanelSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
+        shape = PharmaTheme.shapes.extraLarge,
+        containerColor = extended.elevatedSurface
     ) {
         Column(
             modifier = Modifier
@@ -256,19 +284,25 @@ fun NotificationsPanelSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.Notifications, contentDescription = null, tint = scheme.primary)
-                    Text("مركز التنبيهات الحية (${alerts.size})", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(PharmaTheme.shapes.small)
+                            .background(extended.warningContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Notifications, contentDescription = null, tint = extended.warning, modifier = Modifier.size(18.dp))
+                    }
+                    Column {
+                        Text("مركز التنبيهات الحية (${alerts.size})", style = MaterialTheme.typography.titleMedium)
+                        Text("مشتقة مباشرةً من المخزون والمشتريات والورديات", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    }
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = "إغلاق")
                 }
             }
-            Text(
-                text = "مشتقة مباشرةً من SimulationSelectors وحالة المخزون والمشتريات والورديات.",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
-            )
             HorizontalDivider(color = extended.divider)
 
             if (alerts.isEmpty()) {
@@ -285,20 +319,36 @@ fun NotificationsPanelSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(alerts, key = { it.id }) { alert ->
-                        val tone = when (alert.severity) {
-                            SimAlertSeverity.CRITICAL -> BusinessStatusTone.CRITICAL
-                            SimAlertSeverity.WARNING -> BusinessStatusTone.WARNING
-                            SimAlertSeverity.INFO -> BusinessStatusTone.INFO
+                        val (tone, accent) = when (alert.severity) {
+                            SimAlertSeverity.CRITICAL -> BusinessStatusTone.CRITICAL to extended.critical
+                            SimAlertSeverity.WARNING -> BusinessStatusTone.WARNING to extended.warning
+                            SimAlertSeverity.INFO -> BusinessStatusTone.INFO to extended.info
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = extended.subtleSurface.copy(alpha = 0.55f),
+                            shape = PharmaTheme.shapes.medium,
+                            color = extended.cardSurface,
                             border = BorderStroke(1.dp, extended.divider),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("alert_item_${alert.id}")
                         ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.dp)
+                                        .fillMaxHeight()
+                                        .background(accent)
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -332,6 +382,7 @@ fun NotificationsPanelSheet(
                                         Text("فتح القسم")
                                     }
                                 }
+                                }
                             }
                         }
                     }
@@ -354,7 +405,8 @@ fun SimulationControlSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
+        shape = PharmaTheme.shapes.extraLarge,
+        containerColor = extended.elevatedSurface
     ) {
         Column(
             modifier = Modifier
@@ -374,13 +426,13 @@ fun SimulationControlSheet(
                     Icon(Icons.Filled.Close, contentDescription = "إغلاق")
                 }
             }
-            Text(
-                text = "يعمل التطبيق بالكامل دون إنترنت (Offline-First) باستخدام حالة تجريبية في الذاكرة فقط (SimulationStore). لا تُحفظ أي عمليات تجارية في Room أو DataStore، ولا تُنفَّذ مدفوعات حقيقية.",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+            PharmaInlineBanner(
+                title = "بيئة تشغيل معزولة دون إنترنت",
+                message = "يعمل التطبيق بالكامل ببيانات تجريبية مؤقتة أثناء الجلسة فقط. لا تُحفظ أي عمليات تجارية على السحابة ولا تُنفَّذ مدفوعات حقيقية.",
+                tone = BusinessStatusTone.INFO
             )
             HorizontalDivider(color = extended.divider)
-            Text("المظهر", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+            Text("المظهر", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -390,11 +442,19 @@ fun SimulationControlSheet(
                     Triple(ThemePreference.LIGHT, "فاتح", Icons.Filled.LightMode),
                     Triple(ThemePreference.DARK, "داكن", Icons.Filled.DarkMode)
                 ).forEach { (pref, label, icon) ->
+                    val selected = themePreference == pref
                     FilterChip(
-                        selected = themePreference == pref,
+                        selected = selected,
                         onClick = { onSelectTheme(pref) },
                         leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text(label) },
+                        label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                        shape = PharmaTheme.shapes.small,
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = extended.divider,
+                            selectedBorderColor = scheme.primary.copy(alpha = 0.35f)
+                        ),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = extended.successContainer,
                             selectedLabelColor = scheme.primary
@@ -409,6 +469,7 @@ fun SimulationControlSheet(
                     onDismiss()
                     onRequestResetDemo()
                 },
+                shape = PharmaTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(containerColor = extended.critical),
                 modifier = Modifier
                     .fillMaxWidth()

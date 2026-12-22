@@ -339,7 +339,7 @@ fun PharmacyServicesCatalogSection() {
         )
         services.forEach { item ->
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = PharmaTheme.shapes.small,
                 color = extended.cardSurface,
                 border = BorderStroke(1.dp, extended.divider),
                 modifier = Modifier.fillMaxWidth()

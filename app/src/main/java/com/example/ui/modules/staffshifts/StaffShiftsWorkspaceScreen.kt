@@ -24,8 +24,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +56,11 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
+import com.example.ui.components.PharmaResponsiveKpiGrid
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.modules.admin.AdminReferenceData
@@ -129,51 +132,33 @@ fun StaffShiftsWorkspaceScreen(
             .fillMaxSize()
             .testTag("workspace_module_sec_08")
     ) {
-        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
-            Column {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(ShiftTab.entries, key = { it.name }) { tab ->
-                        FilterChip(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTabName = tab.name },
-                            label = { Text(tab.labelAr, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(tab.testTag)
-                        )
-                    }
-                }
-                HorizontalDivider(color = extended.divider)
+        PharmaPageHeader(
+            title = "الموظفون والورديات",
+            subtitle = "الوردية النشطة، الصندوق المتوقع، الجرد الأعمى، ودليل الأدوار المرجعي",
+            icon = Icons.Filled.Badge,
+            statusBadge = {
+                BusinessStatusChip(
+                    label = activeShift?.let { "وردية مفتوحة • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
+                    tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
+                )
             }
-        }
+        )
+
+        PharmaTabStrip(
+            tabs = ShiftTab.entries.map { PharmaTabItem(id = it.name, label = it.labelAr, testTag = it.testTag) },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
 
         if (feedbackMessage != null) {
-            Surface(
-                color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
-                modifier = Modifier.fillMaxWidth().testTag("shift_feedback_banner")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        feedbackMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { feedbackMessage = null }) {
-                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
+            PharmaInlineBanner(
+                message = feedbackMessage.orEmpty(),
+                tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                onDismiss = { feedbackMessage = null },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("shift_feedback_banner")
+            )
         }
 
         LazyColumn(
@@ -187,67 +172,57 @@ fun StaffShiftsWorkspaceScreen(
         ) {
             // Operational boundary notice
             item {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = extended.warningContainer.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.Badge, contentDescription = null, tint = extended.onWarningContainer, modifier = Modifier.size(18.dp))
-                        Text(
-                            "بيانات موظفين وورديات افتراضية للمحاكاة فقط — لا يوجد نظام حضور وانصراف أو مصادقة أو رواتب إنتاجية.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extended.onWarningContainer
-                        )
-                    }
-                }
+                PharmaInlineBanner(
+                    message = "بيانات موظفين وورديات افتراضية للمحاكاة فقط — لا يوجد نظام حضور وانصراف أو مصادقة أو رواتب إنتاجية.",
+                    tone = BusinessStatusTone.WARNING
+                )
             }
 
-            // KPI Strip
+            // Responsive KPI Grid (no forced horizontal scroll on tablets)
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        KpiStripCell(
-                            label = "حالة الوردية",
-                            value = activeShift?.shiftCode ?: "مغلقة",
-                            supportingText = activeShift?.labelAr ?: "يمكن فتح وردية جديدة",
-                            accentColor = if (activeShift != null) scheme.primary else extended.warning,
-                            modifier = Modifier.width(164.dp).testTag("shift_kpi_status")
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "الرصيد الافتتاحي",
-                            value = SimulationCalculators.formatIqd(activeShiftReport?.openingCashIqd ?: 0),
-                            supportingText = activeShift?.pharmacistName ?: "—",
-                            accentColor = scheme.onSurfaceVariant,
-                            modifier = Modifier.width(164.dp)
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "النقد المتوقع حالياً",
-                            value = SimulationCalculators.formatIqd(activeShiftReport?.expectedCashIqd ?: 0),
-                            supportingText = "مبيعات + تحصيل - صرف",
-                            accentColor = scheme.secondary,
-                            modifier = Modifier.width(164.dp).testTag("shift_kpi_expected")
-                        )
-                    }
-                    item {
-                        KpiStripCell(
-                            label = "الورديات المغلقة",
-                            value = closedShifts.size.toString(),
-                            supportingText = "متاحة لمعاينة التقرير",
-                            accentColor = scheme.primary,
-                            modifier = Modifier.width(164.dp)
-                        )
-                    }
-                }
+                PharmaResponsiveKpiGrid(
+                    compactColumns = 2,
+                    mediumColumns = 4,
+                    expandedColumns = 4,
+                    items = listOf(
+                        { m ->
+                            KpiStripCell(
+                                label = "حالة الوردية",
+                                value = activeShift?.shiftCode ?: "مغلقة",
+                                supportingText = activeShift?.labelAr ?: "يمكن فتح وردية جديدة",
+                                accentColor = if (activeShift != null) scheme.primary else extended.warning,
+                                modifier = m.testTag("shift_kpi_status")
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "الرصيد الافتتاحي",
+                                value = SimulationCalculators.formatIqd(activeShiftReport?.openingCashIqd ?: 0),
+                                supportingText = activeShift?.pharmacistName ?: "—",
+                                accentColor = scheme.onSurfaceVariant,
+                                modifier = m
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "النقد المتوقع حالياً",
+                                value = SimulationCalculators.formatIqd(activeShiftReport?.expectedCashIqd ?: 0),
+                                supportingText = "مبيعات + تحصيل - صرف",
+                                accentColor = scheme.secondary,
+                                modifier = m.testTag("shift_kpi_expected")
+                            )
+                        },
+                        { m ->
+                            KpiStripCell(
+                                label = "الورديات المغلقة",
+                                value = closedShifts.size.toString(),
+                                supportingText = "متاحة لمعاينة التقرير",
+                                accentColor = scheme.primary,
+                                modifier = m
+                            )
+                        }
+                    )
+                )
             }
 
             when (selectedTab) {

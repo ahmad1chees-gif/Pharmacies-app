@@ -395,7 +395,10 @@ data class SimulationState(
     val staffMembers: List<SimStaffMember> = emptyList(),
     val linkedPrescriptionId: String? = null,
     val nextPrescriptionNumber: Int = 505,
-    val nextExpenseNumber: Int = 601
+    val nextExpenseNumber: Int = 601,
+    // --- Phase R5: Digital Office virtual operational notes ---
+    val officeNotes: List<SimOfficeNote> = emptyList(),
+    val nextOfficeNoteNumber: Int = 701
 )
 
 // --- Phase R4 Domain Models (strictly fictional/demo in-memory records) ---
@@ -464,5 +467,20 @@ data class SimStaffMember(
     val scheduledShiftLabel: String,
     val accessSummary: String,
     val isOnRoster: Boolean
+)
+
+/**
+ * Virtual internal memo / operational note for Module 09 Digital Office.
+ * Strictly in-memory demo correspondence (zero cloud archiving, email, or e-signature).
+ */
+data class SimOfficeNote(
+    val id: String,
+    val noteNumber: String,
+    val title: String,
+    val body: String,
+    val categoryLabel: String,
+    val relatedDocRef: String? = null,
+    val dateLabel: String,
+    val status: String = "مكتمل"
 )
 

@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,6 +71,8 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.components.TableToolbar
@@ -170,57 +172,40 @@ fun MedicinesWorkspaceScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header + Add button
+        // Unified Page Header + Primary Add button
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("02 • إدارة الأدوية والمنتجات", style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
-                    Text("دليل تشغيلي مرتبط حياً بالدفعات والرصيد الصالح للبيع في SimulationStore", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            PharmaPageHeader(
+                title = "إدارة الأدوية والمنتجات",
+                subtitle = "الدليل الدوائي، الأسعار، والرصيد الحي الصالح للبيع",
+                icon = Icons.Filled.Medication,
+                contentPadding = PaddingValues(vertical = 6.dp),
+                actions = {
+                    Button(
+                        onClick = {
+                            editingMedId = null
+                            showEditorSheet = true
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("med_add_button")
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("إضافة دواء", maxLines = 1)
+                    }
                 }
-                Button(
-                    onClick = {
-                        editingMedId = null
-                        showEditorSheet = true
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("med_add_button")
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("إضافة دواء", maxLines = 1)
-                }
-            }
+            )
         }
 
         // Inline feedback banner
         if (feedbackMessage != null) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
-                    modifier = Modifier.fillMaxWidth().testTag("med_feedback_banner")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = feedbackMessage.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = { feedbackMessage = null }) {
-                            Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
+                PharmaInlineBanner(
+                    message = feedbackMessage.orEmpty(),
+                    tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                    onDismiss = { feedbackMessage = null },
+                    modifier = Modifier.testTag("med_feedback_banner")
+                )
             }
         }
 
@@ -253,10 +238,10 @@ fun MedicinesWorkspaceScreen(
         // Search, category filter, Rx/Low filter, sort
         item {
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = PharmaTheme.shapes.medium,
                 color = extended.cardSurface,
-                border = BorderStroke(1.dp, extended.divider),
-                tonalElevation = 0.dp,
+                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                tonalElevation = PharmaTheme.elevation.card,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -363,9 +348,9 @@ fun MedicinesWorkspaceScreen(
                 detailContent = {
                     if (selectedMed == null) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = PharmaTheme.shapes.medium,
                             color = extended.cardSurface,
-                            border = BorderStroke(1.dp, extended.divider),
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             EmptyState(
@@ -517,8 +502,9 @@ private fun MedicineDetailPanel(
             alternatives.forEach { alt ->
                 val altStock = SimulationSelectors.sellableStockFor(state, alt.id)
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = PharmaTheme.shapes.small,
                     color = extended.subtleSurface,
+                    border = BorderStroke(1.dp, extended.divider),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)

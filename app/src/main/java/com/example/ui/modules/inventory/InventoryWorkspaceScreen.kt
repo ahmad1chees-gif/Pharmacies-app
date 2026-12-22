@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,6 +70,10 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.components.TableToolbar
@@ -121,29 +126,18 @@ fun InventoryWorkspaceScreen(
             .fillMaxSize()
             .testTag("workspace_module_sec_03")
     ) {
-        // Sub-tab strip
-        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
-            Column {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(InventoryTab.entries, key = { it.name }) { tab ->
-                        FilterChip(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTabName = tab.name },
-                            label = { Text(tab.labelAr, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(tab.testTag)
-                        )
-                    }
-                }
-                HorizontalDivider(color = extended.divider)
-            }
-        }
+        PharmaPageHeader(
+            title = "إدارة المخزون والدفعات",
+            subtitle = "أوعية الكميات الأربعة (متاح، محجوز، تالف، معزول) وترتيب الصرف FEFO",
+            icon = Icons.Filled.Inventory2,
+            statusBadge = { BusinessStatusChip("${state.batches.size} دفعة", BusinessStatusTone.INFO) }
+        )
+
+        PharmaTabStrip(
+            tabs = InventoryTab.entries.map { PharmaTabItem(id = it.name, label = it.labelAr, testTag = it.testTag) },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
 
         LazyColumn(
             modifier = Modifier
@@ -151,39 +145,17 @@ fun InventoryWorkspaceScreen(
                 .fillMaxWidth()
                 .widthIn(max = spacing.maxWorkspaceWidth)
                 .align(Alignment.CenterHorizontally),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("03 • إدارة المخزون والدفعات", style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
-                    Text("أوعية الكميات الأربعة (متاح، محجوز، تالف، معزول) مرتبطة حياً بـ SimulationStore", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-            }
-
             if (feedbackMessage != null) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
-                        modifier = Modifier.fillMaxWidth().testTag("inv_feedback_banner")
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = feedbackMessage.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = { feedbackMessage = null }) {
-                                Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
+                    PharmaInlineBanner(
+                        message = feedbackMessage.orEmpty(),
+                        tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                        onDismiss = { feedbackMessage = null },
+                        modifier = Modifier.testTag("inv_feedback_banner")
+                    )
                 }
             }
 
@@ -280,10 +252,10 @@ private fun BatchesSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = PharmaTheme.shapes.medium,
             color = extended.cardSurface,
-            border = BorderStroke(1.dp, extended.divider),
-            tonalElevation = 0.dp
+            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+            tonalElevation = PharmaTheme.elevation.card
         ) {
             Column {
                 TableToolbar(
@@ -362,9 +334,9 @@ private fun BatchesSection(
             detailContent = {
                 if (selectedBatch == null) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = PharmaTheme.shapes.medium,
                         color = extended.cardSurface,
-                        border = BorderStroke(1.dp, extended.divider),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         EmptyState(
@@ -439,7 +411,7 @@ private fun BatchDetailPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(12.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(PharmaTheme.shapes.extraSmall)
                 .background(extended.subtleSurface)
         ) {
             if (batch.availableQty > 0) Box(Modifier.weight(batch.availableQty.toFloat() / total).height(12.dp).background(scheme.primary))
@@ -608,7 +580,7 @@ private fun FefoPlannerSection(state: SimulationState) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(extended.successContainer.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .background(extended.successContainer.copy(alpha = 0.5f), PharmaTheme.shapes.small)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically

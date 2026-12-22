@@ -53,7 +53,7 @@ val PharmaTypography = Typography(
     ),
     titleLarge = TextStyle(
         fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 26.sp,
         letterSpacing = 0.sp
@@ -61,8 +61,8 @@ val PharmaTypography = Typography(
     titleMedium = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.sp
     ),
     titleSmall = TextStyle(
@@ -82,8 +82,8 @@ val PharmaTypography = Typography(
     bodyMedium = TextStyle(
         fontFamily = IbmPlexArabicFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
+        fontSize = 13.5.sp,
+        lineHeight = 21.sp,
         letterSpacing = 0.sp
     ),
     bodySmall = TextStyle(
@@ -96,7 +96,7 @@ val PharmaTypography = Typography(
     labelLarge = TextStyle(
         fontFamily = IbmPlexArabicFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
+        fontSize = 13.5.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp
     ),
@@ -117,14 +117,21 @@ val PharmaTypography = Typography(
 )
 
 /**
- * Tabular numeral styles (`tnum`) so IQD values, batch dates, and quantities align cleanly in tables.
+ * Tabular numeral styles (`tnum`) so IQD values, batch dates, and quantities align cleanly in tables & KPIs.
  */
 object PharmaNumericStyles {
+    val kpiHero = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        fontFeatureSettings = "tnum"
+    )
     val kpiValue = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
         fontFeatureSettings = "tnum"
     )
     val tableAmount = TextStyle(
@@ -139,6 +146,13 @@ object PharmaNumericStyles {
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 17.sp,
+        fontFeatureSettings = "tnum"
+    )
+    val badge = TextStyle(
+        fontFamily = IbmPlexArabicFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp,
         fontFeatureSettings = "tnum"
     )
 }

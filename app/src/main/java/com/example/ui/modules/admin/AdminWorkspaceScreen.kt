@@ -17,14 +17,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +50,9 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.dashboard.WorkspaceDashboardScreen
@@ -90,33 +89,11 @@ fun AdminWorkspaceScreen(
             .fillMaxSize()
             .testTag("workspace_module_sec_01")
     ) {
-        // Sub-navigation strip
-        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
-            Column {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(AdminTab.entries, key = { it.name }) { tab ->
-                        FilterChip(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTabName = tab.name },
-                            label = { Text(tab.labelAr, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag(tab.testTag)
-                        )
-                    }
-                }
-                HorizontalDivider(color = extended.divider)
-            }
-        }
+        PharmaTabStrip(
+            tabs = AdminTab.entries.map { PharmaTabItem(id = it.name, label = it.labelAr, testTag = it.testTag) },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
 
         Box(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -126,8 +103,7 @@ fun AdminWorkspaceScreen(
                 AdminTab.DASHBOARD -> WorkspaceDashboardScreen(
                     state = state,
                     onOpenModule = onOpenModule,
-                    onReviewAlert = onReviewAlert,
-                    onRequestResetDemo = onRequestResetDemo
+                    onReviewAlert = onReviewAlert
                 )
                 AdminTab.PROFILE_BRANCHES -> ProfileAndBranchesTab()
                 AdminTab.ROLES -> RolesAndPermissionsTab()
@@ -135,8 +111,7 @@ fun AdminWorkspaceScreen(
                     state = state,
                     onReviewAlert = onReviewAlert,
                     onUnreviewAlert = onUnreviewAlert,
-                    onOpenModule = onOpenModule,
-                    onRequestResetDemo = onRequestResetDemo
+                    onOpenModule = onOpenModule
                 )
             }
         }
@@ -160,7 +135,7 @@ private fun ProfileAndBranchesTab() {
         item {
             StructuredFormSection(
                 title = "ملف الصيدلية",
-                subtitle = "بيانات مرجعية ثابتة للعرض — منفصلة عن حالة SimulationStore التشغيلية"
+                subtitle = "بيانات مرجعية ثابتة للعرض — منفصلة عن العمليات التشغيلية الحية"
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -234,20 +209,10 @@ private fun RolesAndPermissionsTab() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = extended.warningContainer.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.35f)),
-                tonalElevation = 0.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "تنويه: جدول المستخدمين ومصفوفة الصلاحيات أدناه للعرض التصوري فقط (Static Reference) — لا يوجد نظام مصادقة أو حسابات إنتاجية في هذه المحاكاة.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = extended.onWarningContainer,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
+            PharmaInlineBanner(
+                message = "جدول المستخدمين ومصفوفة الصلاحيات أدناه للعرض التصوري فقط (Static Reference) — لا يوجد نظام مصادقة أو حسابات إنتاجية في هذه المحاكاة.",
+                tone = BusinessStatusTone.WARNING
+            )
         }
 
         item {
@@ -315,8 +280,7 @@ private fun ShiftAndAlertsTab(
     state: SimulationState,
     onReviewAlert: (String) -> Unit,
     onUnreviewAlert: (String) -> Unit,
-    onOpenModule: (WorkspaceModule) -> Unit,
-    onRequestResetDemo: () -> Unit
+    onOpenModule: (WorkspaceModule) -> Unit
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
@@ -327,6 +291,9 @@ private fun ShiftAndAlertsTab(
         activeShift?.let { SimulationSelectors.shiftExpectedCashIqd(state, it.id) } ?: 0
     }
     val alerts = remember(state) { SimulationSelectors.activeAlerts(state) }
+    val allAlertsById = remember(state) {
+        SimulationSelectors.activeAlerts(state.copy(reviewedAlertIds = emptySet())).associateBy { it.id }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -348,7 +315,7 @@ private fun ShiftAndAlertsTab(
                 KpiStripCell(
                     label = "النقد المتوقع بالصندوق",
                     value = SimulationCalculators.formatIqd(expectedCash),
-                    supportingText = "مشتق من SimulationSelectors",
+                    supportingText = "محسوب فورياً من حركات الوردية",
                     accentColor = scheme.secondary,
                     modifier = Modifier.weight(1f)
                 )
@@ -358,7 +325,7 @@ private fun ShiftAndAlertsTab(
         item {
             StructuredFormSection(
                 title = "الإجراءات الإدارية السريعة",
-                subtitle = "عمليات حقيقية تؤثر على SimulationStore"
+                subtitle = "انتقال مباشر للأقسام التشغيلية المرتبطة بالوردية"
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -367,21 +334,12 @@ private fun ShiftAndAlertsTab(
                 ) {
                     OutlinedButton(
                         onClick = { onOpenModule(WorkspaceModule.INVENTORY) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("مراجعة المخزون") }
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("مراجعة المخزون", maxLines = 1) }
                     OutlinedButton(
                         onClick = { onOpenModule(WorkspaceModule.PURCHASING) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("إدارة المشتريات") }
-                    OutlinedButton(
-                        onClick = onRequestResetDemo,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = extended.critical),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("إعادة ضبط المحاكاة")
-                    }
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("إدارة المشتريات", maxLines = 1) }
                 }
             }
         }
@@ -444,11 +402,12 @@ private fun ShiftAndAlertsTab(
                 ) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.reviewedAlertIds.toList(), key = { it }) { id ->
+                            val alertTitle = allAlertsById[id]?.title ?: "تنبيه مراجع"
                             OutlinedButton(
                                 onClick = { onUnreviewAlert(id) },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("استعادة $id", maxLines = 1)
+                                Text("استعادة: $alertTitle", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -480,7 +439,7 @@ private fun PermMark(allowed: Boolean) {
             .size(22.dp)
             .background(
                 if (allowed) extended.successContainer else extended.subtleSurface,
-                RoundedCornerShape(6.dp)
+                PharmaTheme.shapes.extraSmall
             ),
         contentAlignment = Alignment.Center
     ) {

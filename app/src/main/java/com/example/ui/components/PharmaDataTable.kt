@@ -3,6 +3,9 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,11 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Inbox
@@ -31,9 +32,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,23 +67,23 @@ fun BusinessStatusChip(
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
-    val (bg, fg) = when (tone) {
-        BusinessStatusTone.SUCCESS -> extended.successContainer to extended.onSuccessContainer
-        BusinessStatusTone.WARNING -> extended.warningContainer to extended.onWarningContainer
-        BusinessStatusTone.CRITICAL -> extended.criticalContainer to extended.onCriticalContainer
-        BusinessStatusTone.INFO -> scheme.primaryContainer to scheme.onPrimaryContainer
-        BusinessStatusTone.NEUTRAL -> extended.subtleSurface to scheme.onSurfaceVariant
+    val (bg, fg, borderAlpha) = when (tone) {
+        BusinessStatusTone.SUCCESS -> Triple(extended.successContainer, extended.onSuccessContainer, extended.success)
+        BusinessStatusTone.WARNING -> Triple(extended.warningContainer, extended.onWarningContainer, extended.warning)
+        BusinessStatusTone.CRITICAL -> Triple(extended.criticalContainer, extended.onCriticalContainer, extended.critical)
+        BusinessStatusTone.INFO -> Triple(extended.infoContainer, extended.onInfoContainer, extended.info)
+        BusinessStatusTone.NEUTRAL -> Triple(extended.subtleSurface, scheme.onSurfaceVariant, extended.divider)
     }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
+        shape = PharmaTheme.shapes.extraSmall,
         color = bg,
-        contentColor = fg
+        contentColor = fg,
+        border = BorderStroke(0.5.dp, borderAlpha.copy(alpha = if (tone == BusinessStatusTone.NEUTRAL) 0.9f else 0.2f))
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = PharmaNumericStyles.badge,
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -96,19 +101,19 @@ fun DemoDataIndicator(
     val extended = PharmaTheme.extendedColors
     val content: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
                     .background(extended.warning)
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = PharmaNumericStyles.badge,
                 color = extended.onWarningContainer,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
@@ -119,22 +124,22 @@ fun DemoDataIndicator(
         Surface(
             onClick = onClick,
             modifier = modifier.heightIn(min = 48.dp),
-            shape = RoundedCornerShape(50),
-            color = extended.warningContainer,
+            shape = CircleShape,
+            color = extended.warningContainer.copy(alpha = 0.85f),
             contentColor = extended.onWarningContainer,
-            border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.35f)),
-            tonalElevation = 0.dp
+            border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.28f)),
+            tonalElevation = PharmaTheme.elevation.flat
         ) {
             Box(contentAlignment = Alignment.Center) { content() }
         }
     } else {
         Surface(
             modifier = modifier,
-            shape = RoundedCornerShape(50),
-            color = extended.warningContainer,
+            shape = CircleShape,
+            color = extended.warningContainer.copy(alpha = 0.85f),
             contentColor = extended.onWarningContainer,
-            border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.35f)),
-            tonalElevation = 0.dp
+            border = BorderStroke(1.dp, extended.warning.copy(alpha = 0.28f)),
+            tonalElevation = PharmaTheme.elevation.flat
         ) {
             content()
         }
@@ -171,28 +176,48 @@ fun TableToolbar(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text(searchPlaceholder, style = MaterialTheme.typography.bodySmall, maxLines = 1) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                placeholder = {
+                    Text(
+                        searchPlaceholder,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extended.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = "مسح البحث", modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "مسح البحث",
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodySmall,
-                shape = RoundedCornerShape(10.dp),
+                shape = PharmaTheme.shapes.small,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = scheme.primary,
+                    unfocusedBorderColor = extended.divider,
+                    focusedContainerColor = extended.cardSurface,
+                    unfocusedContainerColor = extended.subtleSurface.copy(alpha = 0.45f)
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .testTag(searchTag)
             )
-            Text(
-                text = resultCountText,
-                style = PharmaNumericStyles.tableCell,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1
-            )
+            PharmaCountPill(text = resultCountText)
             trailingAction?.invoke()
         }
 
@@ -206,11 +231,27 @@ fun TableToolbar(
                     FilterChip(
                         selected = selected,
                         onClick = { onSelectFilter(key) },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                        label = {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        shape = PharmaTheme.shapes.small,
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = extended.divider,
+                            selectedBorderColor = scheme.primary.copy(alpha = 0.35f)
+                        ),
                         colors = FilterChipDefaults.filterChipColors(
+                            containerColor = extended.cardSurface,
                             selectedContainerColor = extended.successContainer,
                             selectedLabelColor = scheme.primary
-                        )
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }
@@ -226,9 +267,9 @@ data class PharmaTableColumn<T>(
 )
 
 /**
- * Adaptive business data table:
- * - On medium/wide widths (>= 600.dp): crisp header band + multi-column aligned rows with hairlines.
- * - On compact phone widths (< 600.dp): dense two-line operational rows without heavy nested cards.
+ * Adaptive Premium Healthcare SaaS business data table:
+ * - On medium/wide widths (>= 600.dp): crisp sunken column header band + hairline rows with hover/press feedback.
+ * - On compact phone widths (< 600.dp): dense two-line operational rows with comfortable spacing.
  */
 @Composable
 fun <T> PharmaDataTable(
@@ -239,6 +280,7 @@ fun <T> PharmaDataTable(
     modifier: Modifier = Modifier,
     emptyTitle: String = "لا توجد سجلات مطابقة",
     emptyMessage: String = "جرّب تعديل نص البحث أو مسح المرشحات.",
+    selectedKey: Any? = null,
     onRowClick: ((T) -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
@@ -246,16 +288,16 @@ fun <T> PharmaDataTable(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = PharmaTheme.shapes.medium,
         color = extended.cardSurface,
-        border = BorderStroke(1.dp, extended.divider),
-        tonalElevation = 0.dp
+        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+        tonalElevation = PharmaTheme.elevation.card
     ) {
         if (items.isEmpty()) {
             EmptyState(
                 title = emptyTitle,
                 message = emptyMessage,
-                modifier = Modifier.padding(24.dp)
+                modifier = Modifier.padding(28.dp)
             )
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -266,7 +308,7 @@ fun <T> PharmaDataTable(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(extended.subtleSurface)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -287,17 +329,31 @@ fun <T> PharmaDataTable(
                     }
 
                     items.forEachIndexed { index, item ->
-                        val rowBg = if (index % 2 == 1) extended.subtleSurface.copy(alpha = 0.35f) else extended.cardSurface
+                        val isSelected = selectedKey != null && keyOf(item) == selectedKey
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val hovered by interactionSource.collectIsHoveredAsState()
+                        val rowBg = when {
+                            isSelected -> scheme.primaryContainer.copy(alpha = 0.55f)
+                            hovered && onRowClick != null -> extended.hoverSurface.copy(alpha = 0.6f)
+                            index % 2 == 1 -> extended.subtleSurface.copy(alpha = 0.25f)
+                            else -> extended.cardSurface
+                        }
                         val clickMod = if (onRowClick != null) {
-                            Modifier.clickable { onRowClick(item) }
+                            Modifier
+                                .hoverable(interactionSource)
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = ripple(),
+                                    onClick = { onRowClick(item) }
+                                )
                         } else Modifier
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(rowBg)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 50.dp)
                                 .then(clickMod)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
                             if (useTableGrid) {
@@ -320,7 +376,7 @@ fun <T> PharmaDataTable(
                             }
                         }
                         if (index < items.lastIndex) {
-                            HorizontalDivider(color = extended.divider)
+                            HorizontalDivider(color = extended.divider.copy(alpha = 0.7f))
                         }
                     }
                 }
@@ -338,18 +394,27 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
+    val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = scheme.onSurfaceVariant.copy(alpha = 0.7f),
-            modifier = Modifier.size(36.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(extended.subtleSurface),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp)
+            )
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
@@ -364,7 +429,11 @@ fun EmptyState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(modifier = Modifier.height(4.dp))
-            OutlinedButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
+            OutlinedButton(
+                onClick = onAction,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(actionLabel)
             }
         }

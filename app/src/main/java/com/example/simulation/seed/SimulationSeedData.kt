@@ -410,6 +410,19 @@ object SimulationSeedData {
             com.example.simulation.model.SimStaffMember("st_05", "EMP-05", "زينب طارق (افتراضي)", "محاسب", "الفرع الرئيسي — المنصور", "مرن (مراجعة مالية)", "مطابقة الصندوق وفواتير الموردين والذمم", false)
         )
 
+        val officeNotes = listOf(
+            com.example.simulation.model.SimOfficeNote(
+                id = "note_700",
+                noteNumber = "MEMO-DEMO-700",
+                title = "تذكير مراجعة دفعات قريبة الانتهاء",
+                body = "مذكرة تشغيلية افتراضية لمتابعة أولوية صرف الدفعات القريبة من انتهاء الصلاحية وفق FEFO خلال الوردية الصباحية.",
+                categoryLabel = "تنسيق يومي",
+                relatedDocRef = "PO-2026-105",
+                dateLabel = INITIAL_DATE_LABEL,
+                status = "معتمد"
+            )
+        )
+
         return SimulationState(
             medicines = medicines,
             suppliers = suppliers,
@@ -441,7 +454,9 @@ object SimulationSeedData {
             staffMembers = staffMembers,
             linkedPrescriptionId = null,
             nextPrescriptionNumber = 505,
-            nextExpenseNumber = 601
+            nextExpenseNumber = 601,
+            officeNotes = officeNotes,
+            nextOfficeNoteNumber = 701
         )
     }
 }

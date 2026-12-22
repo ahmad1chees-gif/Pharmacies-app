@@ -231,6 +231,15 @@ sealed interface SimulationAction {
         val note: String = ""
     ) : SimulationAction
 
+    // --- Digital Office Virtual Notes (R5 — in-memory demo only) ---
+    data class AddOfficeNote(
+        override val eventId: String,
+        val title: String,
+        val body: String,
+        val categoryLabel: String,
+        val relatedDocRef: String? = null
+    ) : SimulationAction
+
     // --- Sandbox Reset ---
     data class ResetDemo(
         override val eventId: String

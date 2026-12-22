@@ -22,11 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +58,10 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
+import com.example.ui.components.PharmaTabItem
+import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.TableToolbar
 
@@ -137,60 +140,35 @@ fun PosWorkspaceScreen(
             .fillMaxSize()
             .testTag("workspace_module_sec_04")
     ) {
-        // Tab bar
-        Surface(color = extended.cardSurface, tonalElevation = 0.dp) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PosTab.entries.forEach { tab ->
-                        FilterChip(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTabName = tab.name },
-                            label = {
-                                Text(
-                                    if (tab == PosTab.INVOICES) "${tab.labelAr} (${state.invoices.size})" else tab.labelAr,
-                                    maxLines = 1
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(tab.testTag)
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    BusinessStatusChip("تجريبي • بدون دفع حقيقي", BusinessStatusTone.WARNING)
-                }
-                HorizontalDivider(color = extended.divider)
-            }
-        }
+        PharmaPageHeader(
+            title = "نقطة البيع والفواتير",
+            subtitle = "صرف سريع من الدفعات المؤهلة FEFO مع سلة مستمرة وإدارة المرتجعات",
+            icon = Icons.Filled.PointOfSale,
+            statusBadge = { BusinessStatusChip("تجريبي • بدون دفع حقيقي", BusinessStatusTone.WARNING) }
+        )
+
+        PharmaTabStrip(
+            tabs = PosTab.entries.map { tab ->
+                PharmaTabItem(
+                    id = tab.name,
+                    label = tab.labelAr,
+                    testTag = tab.testTag,
+                    count = if (tab == PosTab.INVOICES) state.invoices.size else null
+                )
+            },
+            selectedTabId = selectedTab.name,
+            onSelectTab = { selectedTabName = it }
+        )
 
         if (feedbackMessage != null) {
-            Surface(
-                shape = RoundedCornerShape(0.dp),
-                color = if (feedbackIsError) extended.criticalContainer else extended.successContainer,
-                modifier = Modifier.fillMaxWidth().testTag("pos_feedback_banner")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = feedbackMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (feedbackIsError) extended.onCriticalContainer else extended.onSuccessContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { feedbackMessage = null }) {
-                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
+            PharmaInlineBanner(
+                message = feedbackMessage.orEmpty(),
+                tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                onDismiss = { feedbackMessage = null },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("pos_feedback_banner")
+            )
         }
 
         when (selectedTab) {
@@ -211,10 +189,10 @@ fun PosWorkspaceScreen(
                         ) {
                             item {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = PharmaTheme.shapes.medium,
                                     color = extended.cardSurface,
-                                    border = BorderStroke(1.dp, extended.divider),
-                                    tonalElevation = 0.dp
+                                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                                    tonalElevation = PharmaTheme.elevation.card
                                 ) {
                                     TableToolbar(
                                         searchQuery = query,
@@ -442,19 +420,10 @@ fun PosWorkspaceScreen(
                         color = scheme.onSurfaceVariant
                     )
                     if (issuedInvoice.linkedPrescriptionNumber != null) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = extended.successContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                "صرف مرتبط بالوصفة: ${issuedInvoice.linkedPrescriptionNumber}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = extended.onSuccessContainer,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+                        PharmaInlineBanner(
+                            message = "صرف مرتبط بالوصفة: ${issuedInvoice.linkedPrescriptionNumber}",
+                            tone = BusinessStatusTone.SUCCESS
+                        )
                     }
                 }
             }

@@ -3,45 +3,66 @@ package com.example.designsystem.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Core Pharmaceutical Ecosystem brand palette
-val PharmaGreenDark = Color(0xFF0F5132)       // الهوية الرئيسية: أخضر صيدلاني داكن
-val PharmaGreenDarkDeep = Color(0xFF0A3923)
-val PharmaGreenLight = Color(0xFF2E7D5B)      // العناصر الثانوية: أخضر فاتح متوازن
-val PharmaGreenContainer = Color(0xFFE6F2EC)  // خلفية ناعمة لعناصر الهوية
-val PharmaGreenOnContainer = Color(0xFF0A3622)
+// --- Premium Healthcare SaaS Brand Palette ---
+// Deep clinical emerald used with restraint for primary actions, active navigation, and key highlights.
+val PharmaGreenDark = Color(0xFF0B5D42)          // Primary Brand Emerald
+val PharmaGreenDarkDeep = Color(0xFF084430)      // Pressed / Deep Emphasis Emerald
+val PharmaGreenLight = Color(0xFF1E7E5F)         // Secondary Emerald Accent
+val PharmaGreenContainer = Color(0xFFE6F4EE)     // Soft Mint Active Surface
+val PharmaGreenOnContainer = Color(0xFF083A29)
 
-// Neutrals
-val PureWhite = Color(0xFFFFFFFF)             // الخلفيات والبطاقات
-val SoftGrayBackground = Color(0xFFF6F8F6)    // الخلفية الأساسية الهادئة
-val LightGraySurface = Color(0xFFEDF1EE)      // الخلفيات الثانوية
-val LightGrayDivider = Color(0xFFDCE3DE)      // الحدود الخفيفة والفواصل
-val TextPrimaryLight = Color(0xFF16211B)
-val TextSecondaryLight = Color(0xFF526259)
+// --- Neutral Cool-Gray Surfaces (Eye-comfort SaaS Hierarchy) ---
+val PureWhite = Color(0xFFFFFFFF)                // Elevated Card & Sheet Surface
+val SoftGrayBackground = Color(0xFFF3F6F5)       // Page Canvas (calm cool-tinted neutral)
+val LightGraySurface = Color(0xFFECF1EF)         // Sunken / Subtle Input & Header Surface
+val LightSurfaceHover = Color(0xFFE4ECE9)        // Hover / Subtle Pressed Surface
+val LightGrayDivider = Color(0xFFDDE5E2)         // Crisp Hairline Border & Divider
+val TextPrimaryLight = Color(0xFF111C18)         // High-contrast Primary Ink
+val TextSecondaryLight = Color(0xFF4F605A)       // Muted Secondary Ink (WCAG AA compliant)
+val TextTertiaryLight = Color(0xFF6F807A)        // Hints & Tertiary Labels
 
-// Semantic Status Colors
-val WarningOrange = Color(0xFFD97706)         // تنبيهات تتطلب الانتباه
-val WarningOrangeContainer = Color(0xFFFEF3C7)
-val WarningOnContainer = Color(0xFF78350F)
+// --- Semantic Status Palette (4 Distinct Hues: Success, Info, Warning, Critical) ---
+val SuccessGreen = Color(0xFF0E7A53)
+val SuccessGreenContainer = Color(0xFFE6F5EE)
+val SuccessOnContainer = Color(0xFF084730)
 
-val CriticalRed = Color(0xFFC62828)           // أخطاء ومخاطر حرجة
-val CriticalRedContainer = Color(0xFFFDECEA)
-val CriticalOnContainer = Color(0xFF7F1D1D)
+val InfoBlue = Color(0xFF1B6CA8)                 // Distinct Steel Blue for Info & Metadata
+val InfoBlueContainer = Color(0xFFEAF3FB)
+val InfoOnContainer = Color(0xFF0E3F66)
 
-// Dark Theme Tokens (calm clinical emerald dark)
-val DarkBackground = Color(0xFF0D1410)
-val DarkSurface = Color(0xFF141E18)
-val DarkSurfaceVariant = Color(0xFF1D2A22)
-val DarkDivider = Color(0xFF2A3A31)
-val DarkGreenPrimary = Color(0xFF6CC79A)
-val DarkGreenOnPrimary = Color(0xFF062C1A)
-val DarkGreenContainer = Color(0xFF13452D)
-val DarkGreenOnContainer = Color(0xFFCCF0DC)
-val DarkTextPrimary = Color(0xFFE8F0EB)
-val DarkTextSecondary = Color(0xFFA9B9B0)
-val DarkWarning = Color(0xFFFBBF24)
-val DarkWarningContainer = Color(0xFF452806)
-val DarkCritical = Color(0xFFF87171)
-val DarkCriticalContainer = Color(0xFF4C1414)
+val WarningOrange = Color(0xFFB86207)            // Calibrated Clinical Amber
+val WarningOrangeContainer = Color(0xFFFEF4E2)
+val WarningOnContainer = Color(0xFF6E3504)
+
+val CriticalRed = Color(0xFFB92B2B)              // Crisp Clinical Crimson
+val CriticalRedContainer = Color(0xFFFCECEC)
+val CriticalOnContainer = Color(0xFF6E1616)
+
+// --- Dark Theme Tokens (Refined Clinical Emerald Slate) ---
+val DarkBackground = Color(0xFF0C1211)
+val DarkSurface = Color(0xFF131B19)
+val DarkSurfaceVariant = Color(0xFF1A2522)
+val DarkSurfaceHover = Color(0xFF212F2B)
+val DarkDivider = Color(0xFF263530)
+val DarkGreenPrimary = Color(0xFF5BC999)
+val DarkGreenOnPrimary = Color(0xFF052B1B)
+val DarkGreenContainer = Color(0xFF123F2D)
+val DarkGreenOnContainer = Color(0xFFCCF2E0)
+val DarkTextPrimary = Color(0xFFE8F0ED)
+val DarkTextSecondary = Color(0xFFA0B3AC)
+val DarkTextTertiary = Color(0xFF7B8E87)
+
+val DarkInfoBlue = Color(0xFF6CB8F0)
+val DarkInfoContainer = Color(0xFF12314A)
+val DarkInfoOnContainer = Color(0xFFD0EAFF)
+
+val DarkWarning = Color(0xFFF5B74C)
+val DarkWarningContainer = Color(0xFF3E2608)
+val DarkWarningOnContainer = Color(0xFFFFE5B4)
+
+val DarkCritical = Color(0xFFF27979)
+val DarkCriticalContainer = Color(0xFF441717)
+val DarkCriticalOnContainer = Color(0xFFFFD5D5)
 
 @Immutable
 data class PharmaExtendedColors(
@@ -54,37 +75,67 @@ data class PharmaExtendedColors(
     val critical: Color,
     val criticalContainer: Color,
     val onCriticalContainer: Color,
+    val info: Color,
+    val infoContainer: Color,
+    val onInfoContainer: Color,
     val divider: Color,
+    val borderStrong: Color,
     val cardSurface: Color,
-    val subtleSurface: Color
+    val elevatedSurface: Color,
+    val subtleSurface: Color,
+    val hoverSurface: Color,
+    val textTertiary: Color,
+    val chartBaseline: Color,
+    val chartLive: Color,
+    val chartAccent: Color
 )
 
 val LightPharmaExtendedColors = PharmaExtendedColors(
     warning = WarningOrange,
     warningContainer = WarningOrangeContainer,
     onWarningContainer = WarningOnContainer,
-    success = PharmaGreenDark,
-    successContainer = PharmaGreenContainer,
-    onSuccessContainer = PharmaGreenOnContainer,
+    success = SuccessGreen,
+    successContainer = SuccessGreenContainer,
+    onSuccessContainer = SuccessOnContainer,
     critical = CriticalRed,
     criticalContainer = CriticalRedContainer,
     onCriticalContainer = CriticalOnContainer,
+    info = InfoBlue,
+    infoContainer = InfoBlueContainer,
+    onInfoContainer = InfoOnContainer,
     divider = LightGrayDivider,
+    borderStrong = Color(0xFFC5D2CD),
     cardSurface = PureWhite,
-    subtleSurface = LightGraySurface
+    elevatedSurface = PureWhite,
+    subtleSurface = LightGraySurface,
+    hoverSurface = LightSurfaceHover,
+    textTertiary = TextTertiaryLight,
+    chartBaseline = Color(0xFF8AA8BE),
+    chartLive = PharmaGreenDark,
+    chartAccent = InfoBlue
 )
 
 val DarkPharmaExtendedColors = PharmaExtendedColors(
     warning = DarkWarning,
     warningContainer = DarkWarningContainer,
-    onWarningContainer = DarkWarning,
+    onWarningContainer = DarkWarningOnContainer,
     success = DarkGreenPrimary,
     successContainer = DarkGreenContainer,
     onSuccessContainer = DarkGreenOnContainer,
     critical = DarkCritical,
     criticalContainer = DarkCriticalContainer,
-    onCriticalContainer = DarkCritical,
+    onCriticalContainer = DarkCriticalOnContainer,
+    info = DarkInfoBlue,
+    infoContainer = DarkInfoContainer,
+    onInfoContainer = DarkInfoOnContainer,
     divider = DarkDivider,
+    borderStrong = Color(0xFF334741),
     cardSurface = DarkSurface,
-    subtleSurface = DarkSurfaceVariant
+    elevatedSurface = Color(0xFF17221F),
+    subtleSurface = DarkSurfaceVariant,
+    hoverSurface = DarkSurfaceHover,
+    textTertiary = DarkTextTertiary,
+    chartBaseline = Color(0xFF4F6F85),
+    chartLive = DarkGreenPrimary,
+    chartAccent = DarkInfoBlue
 )
