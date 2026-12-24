@@ -2,13 +2,17 @@ package com.example.ui.modules.finance
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -27,6 +31,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,9 +45,11 @@ import com.example.designsystem.theme.PharmaTheme
 import com.example.simulation.action.SimulationAction
 import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.engine.SimPeriodReport
+import com.example.simulation.engine.SimSupplierInvoicePaymentSummary
 import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimExpenseCategory
 import com.example.simulation.model.SimFinancialEntry
+import com.example.simulation.model.SimFinancialEntryType
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.StructuredFormSection
 
@@ -225,25 +232,89 @@ fun CollectCustomerDebtDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FinanceSupplierPayDialog(
     supplierName: String,
     outstandingIqd: Int,
     onDismiss: () -> Unit,
-    onSubmit: (Int, String) -> SimActionResult
+    onSubmit: (amountIqd: Int, note: String, targetInvoiceEntryId: String?) -> SimActionResult,
+    openInvoices: List<SimSupplierInvoicePaymentSummary> = emptyList(),
+    unallocatedPaymentsIqd: Int = 0,
+    poNumberById: Map<String, String> = emptyMap()
 ) {
     val extended = PharmaTheme.extendedColors
-    var amountText by rememberSaveable { mutableStateOf(outstandingIqd.toString()) }
-    var note by rememberSaveable { mutableStateOf("سداد نقدي تجريبي للمورد") }
-    var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    // Default is strictly null (general unallocated payment — never auto-allocated to an invoice).
+    var selectedInvoiceId by rememberSaveable(supplierName) { mutableStateOf<String?>(null) }
+    val selectedInvoice = remember(openInvoices, selectedInvoiceId) {
+        selectedInvoiceId?.let { id -> openInvoices.firstOrNull { it.invoiceEntryId == id } }
+    }
+    val maxAllowedIqd = if (selectedInvoice != null) {
+        minOf(selectedInvoice.remainingIqd, outstandingIqd)
+    } else {
+        outstandingIqd
+    }
+    var amountText by rememberSaveable(supplierName) { mutableStateOf(outstandingIqd.toString()) }
+    var note by rememberSaveable(supplierName) { mutableStateOf("سداد نقدي تجريبي للمورد") }
+    var localError by rememberSaveable(supplierName) { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = extended.cardSurface,
         title = { Text("سداد للمورد: $supplierName") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("المبلغ المستحق: ${SimulationCalculators.formatIqd(outstandingIqd)}", style = MaterialTheme.typography.bodySmall)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    if (selectedInvoice != null) {
+                        val poLabel = poNumberById[selectedInvoice.poId]?.let { " ($it)" }.orEmpty()
+                        "الفاتورة المختارة: ${selectedInvoice.invoiceEntryId}$poLabel — المتبقي: ${SimulationCalculators.formatIqd(selectedInvoice.remainingIqd)} (سقف الدفع: ${SimulationCalculators.formatIqd(maxAllowedIqd)})"
+                    } else {
+                        "المبلغ المستحق العام: ${SimulationCalculators.formatIqd(outstandingIqd)} (غير مخصّصة لفاتورة)"
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (unallocatedPaymentsIqd > 0) {
+                    Text(
+                        "دفعات سابقة غير مخصصة: ${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = extended.warning
+                    )
+                }
+                if (openInvoices.isNotEmpty()) {
+                    Text("اختيار فاتورة (اختياري):", style = MaterialTheme.typography.labelSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = selectedInvoiceId == null,
+                            onClick = {
+                                selectedInvoiceId = null
+                                amountText = outstandingIqd.toString()
+                                localError = null
+                            },
+                            label = { Text("حساب عام (غير مخصصة)", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("fin_sup_pay_invoice_general")
+                        )
+                        openInvoices.forEach { inv ->
+                            val poLabel = poNumberById[inv.poId] ?: inv.poId
+                            FilterChip(
+                                selected = selectedInvoiceId == inv.invoiceEntryId,
+                                onClick = {
+                                    selectedInvoiceId = inv.invoiceEntryId
+                                    amountText = minOf(inv.remainingIqd, outstandingIqd).toString()
+                                    localError = null
+                                },
+                                label = { Text("${inv.invoiceEntryId} ($poLabel)", style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("fin_sup_pay_invoice_${inv.invoiceEntryId}")
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter(Char::isDigit) },
@@ -267,8 +338,17 @@ fun FinanceSupplierPayDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val res = onSubmit(amountText.toIntOrNull() ?: 0, note)
-                    if (res is SimActionResult.Rejected) localError = res.reasonAr
+                    val amt = amountText.toIntOrNull()
+                    if (amt == null) {
+                        localError = "أدخل مبلغاً رقمياً صالحاً."
+                        return@Button
+                    }
+                    val res = onSubmit(amt, note, selectedInvoiceId)
+                    if (res is SimActionResult.Rejected) {
+                        localError = res.reasonAr
+                    } else {
+                        localError = null
+                    }
                 },
                 modifier = Modifier.heightIn(min = 48.dp).testTag("fin_sup_pay_confirm_button")
             ) { Text("تأكيد السداد") }
@@ -284,7 +364,8 @@ fun FinanceSupplierPayDialog(
 fun FinancialEntryPreviewSheet(
     entry: SimFinancialEntry,
     supplierName: String?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    invoiceSummary: SimSupplierInvoicePaymentSummary? = null
 ) {
     val extended = PharmaTheme.extendedColors
     ModalBottomSheet(
@@ -317,6 +398,18 @@ fun FinancialEntryPreviewSheet(
                 }
                 if (supplierName != null) {
                     FinanceSummaryRow("المورد", supplierName, MaterialTheme.colorScheme.onSurface)
+                }
+                if (entry.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH) {
+                    FinanceSummaryRow(
+                        "التخصيص",
+                        entry.linkedInvoiceEntryId?.let { "مخصصة للفاتورة $it" } ?: "غير مخصصة (حساب عام)",
+                        if (entry.linkedInvoiceEntryId != null) extended.success else extended.warning
+                    )
+                }
+                if (entry.type == SimFinancialEntryType.SUPPLIER_INVOICE && invoiceSummary != null) {
+                    FinanceSummaryRow("حالة السداد", invoiceSummary.status.labelAr, MaterialTheme.colorScheme.onSurface)
+                    FinanceSummaryRow("المدفوع المخصص", SimulationCalculators.formatIqd(invoiceSummary.paidAmountIqd), extended.success)
+                    FinanceSummaryRow("المتبقي", SimulationCalculators.formatIqd(invoiceSummary.remainingIqd), extended.warning)
                 }
                 FinanceSummaryRow("البيان", entry.note.ifBlank { "—" }, MaterialTheme.colorScheme.onSurfaceVariant)
             }

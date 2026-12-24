@@ -103,6 +103,13 @@ fun DigitalOfficeWorkspaceScreen(
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
 
+    androidx.activity.compose.BackHandler(enabled = selectedDocId != null && !showAddNoteDialog) {
+        selectedDocId = null
+    }
+    androidx.activity.compose.BackHandler(enabled = selectedDocId == null && selectedTab != DigitalOfficeTab.DOCUMENTS && !showAddNoteDialog) {
+        selectedTabName = DigitalOfficeTab.DOCUMENTS.name
+    }
+
     val allDocuments = remember(state) { SimulationR5Selectors.buildOfficeDocuments(state) }
     val stats = remember(allDocuments) { SimulationR5Selectors.documentStats(allDocuments) }
     val filteredDocs = remember(allDocuments, typeFilter, statusFilter, query, sortMode) {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SettingsBrightness
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
+import com.example.domain.model.MotionPreference
 import com.example.domain.model.ThemePreference
 import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.engine.SimulationSelectors
@@ -71,6 +74,7 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DemoDataIndicator
 import com.example.ui.components.EmptyState
 import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.navigation.WorkspaceEntityType
 import com.example.ui.navigation.WorkspaceModule
 
 private data class GlobalSearchResult(
@@ -78,7 +82,9 @@ private data class GlobalSearchResult(
     val title: String,
     val subtitle: String,
     val badge: String,
-    val targetModule: WorkspaceModule
+    val targetModule: WorkspaceModule,
+    val entityId: String,
+    val entityType: WorkspaceEntityType
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,7 +92,8 @@ private data class GlobalSearchResult(
 fun GlobalSearchSheet(
     state: SimulationState,
     onSelectModule: (WorkspaceModule) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSelectResult: (WorkspaceModule, String, WorkspaceEntityType) -> Unit = { module, _, _ -> onSelectModule(module) }
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -103,7 +110,9 @@ fun GlobalSearchSheet(
                         title = med.tradeName,
                         subtitle = "${med.genericName} • ${med.strength} • متاح: $stock",
                         badge = "دواء",
-                        targetModule = WorkspaceModule.MEDICINES
+                        targetModule = WorkspaceModule.MEDICINES,
+                        entityId = med.id,
+                        entityType = WorkspaceEntityType.MEDICINE
                     )
                 )
             }
@@ -114,7 +123,9 @@ fun GlobalSearchSheet(
                         title = "دفعة ${batch.batchNumber}",
                         subtitle = "انتهاء ${batch.expiryDateLabel} • ${batch.status.labelAr}",
                         badge = "دفعة",
-                        targetModule = WorkspaceModule.INVENTORY
+                        targetModule = WorkspaceModule.INVENTORY,
+                        entityId = batch.id,
+                        entityType = WorkspaceEntityType.BATCH
                     )
                 )
             }
@@ -125,7 +136,9 @@ fun GlobalSearchSheet(
                         title = sup.name,
                         subtitle = "${sup.city} • ${sup.categoryFocus}",
                         badge = "مورد",
-                        targetModule = WorkspaceModule.PURCHASING
+                        targetModule = WorkspaceModule.PURCHASING,
+                        entityId = sup.id,
+                        entityType = WorkspaceEntityType.SUPPLIER
                     )
                 )
             }
@@ -136,7 +149,9 @@ fun GlobalSearchSheet(
                         title = po.poNumber,
                         subtitle = "${po.status.labelAr} • ${SimulationCalculators.formatIqd(po.totalOrderedCostIqd)}",
                         badge = "طلب شراء",
-                        targetModule = WorkspaceModule.PURCHASING
+                        targetModule = WorkspaceModule.PURCHASING,
+                        entityId = po.id,
+                        entityType = WorkspaceEntityType.PURCHASE_ORDER
                     )
                 )
             }
@@ -147,7 +162,9 @@ fun GlobalSearchSheet(
                         title = inv.invoiceNumber,
                         subtitle = "${inv.status.labelAr} • ${SimulationCalculators.formatIqd(inv.netTotalIqd)}",
                         badge = "فاتورة",
-                        targetModule = WorkspaceModule.POS
+                        targetModule = WorkspaceModule.POS,
+                        entityId = inv.id,
+                        entityType = WorkspaceEntityType.INVOICE
                     )
                 )
             }
@@ -232,7 +249,7 @@ fun GlobalSearchSheet(
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp)
                                 .clickable {
-                                    onSelectModule(item.targetModule)
+                                    onSelectResult(item.targetModule, item.entityId, item.entityType)
                                     onDismiss()
                                 }
                                 .padding(vertical = 8.dp)
@@ -261,7 +278,8 @@ fun NotificationsPanelSheet(
     alerts: List<SimAlert>,
     onReviewAlert: (String) -> Unit,
     onOpenModule: (WorkspaceModule) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenAlertTarget: (WorkspaceModule, String?) -> Unit = { module, _ -> onOpenModule(module) }
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -374,7 +392,7 @@ fun NotificationsPanelSheet(
                                     }
                                     TextButton(
                                         onClick = {
-                                            onOpenModule(WorkspaceModule.fromId(alert.relatedSectionId))
+                                            onOpenAlertTarget(WorkspaceModule.fromId(alert.relatedSectionId), alert.referenceId)
                                             onDismiss()
                                         },
                                         modifier = Modifier.heightIn(min = 48.dp)
@@ -398,7 +416,9 @@ fun SimulationControlSheet(
     themePreference: ThemePreference,
     onSelectTheme: (ThemePreference) -> Unit,
     onRequestResetDemo: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    motionPreference: MotionPreference = MotionPreference.AUTO,
+    onSelectMotionPreference: (MotionPreference) -> Unit = {}
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -460,6 +480,47 @@ fun SimulationControlSheet(
                             selectedLabelColor = scheme.primary
                         ),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    )
+                }
+            }
+            HorizontalDivider(color = extended.divider)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("الحركة والمؤثرات البصرية", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+                Text(
+                    "تلقائي: يتبع إعدادات النظام • مخففة: يقلّل الحركات والمؤثرات غير الضرورية.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple(MotionPreference.AUTO, "تلقائي", Icons.Filled.Animation),
+                    Triple(MotionPreference.REDUCED, "مخففة", Icons.Filled.Speed)
+                ).forEach { (pref, label, icon) ->
+                    val selected = motionPreference == pref
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectMotionPreference(pref) },
+                        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                        shape = PharmaTheme.shapes.small,
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = extended.divider,
+                            selectedBorderColor = scheme.primary.copy(alpha = 0.35f)
+                        ),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = extended.successContainer,
+                            selectedLabelColor = scheme.primary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("motion_pref_${pref.name}")
                     )
                 }
             }

@@ -83,6 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.di.AppContainer
 import com.example.designsystem.theme.PharmaMotion
 import com.example.designsystem.theme.PharmaTheme
+import com.example.domain.model.MotionPreference
 import com.example.domain.model.ThemePreference
 import com.example.simulation.action.SimulationAction
 import com.example.simulation.calc.SimulationCalculators
@@ -104,8 +105,14 @@ import com.example.ui.modules.pos.PosWorkspaceScreen
 import com.example.ui.modules.prescriptions.PrescriptionsWorkspaceScreen
 import com.example.ui.modules.purchasing.PurchasingWorkspaceScreen
 import com.example.ui.modules.staffshifts.StaffShiftsWorkspaceScreen
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import com.example.ui.navigation.WorkspaceEntityType
 import com.example.ui.navigation.WorkspaceGroup
 import com.example.ui.navigation.WorkspaceModule
+import com.example.ui.navigation.WorkspaceNavRequest
+import com.example.ui.navigation.WorkspaceNavRequestSaver
 import kotlinx.coroutines.launch
 
 /**
@@ -122,7 +129,9 @@ fun WorkspaceShell(
     appContainer: AppContainer,
     themePreference: ThemePreference,
     onSelectTheme: (ThemePreference) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    motionPreference: MotionPreference = MotionPreference.AUTO,
+    onSelectMotionPreference: (MotionPreference) -> Unit = {}
 ) {
     val store = appContainer.simulationStore
     val simState by store.state.collectAsStateWithLifecycle()
@@ -141,6 +150,25 @@ fun WorkspaceShell(
 
     var selectedModuleId by rememberSaveable { mutableStateOf(WorkspaceModule.ADMIN.id) }
     val currentModule = remember(selectedModuleId) { WorkspaceModule.fromId(selectedModuleId) }
+
+    val stringListSaver = remember {
+        listSaver<List<String>, String>(save = { it }, restore = { it })
+    }
+    val stringMapSaver = remember {
+        listSaver<Map<String, String>, String>(
+            save = { map -> map.entries.flatMap { listOf(it.key, it.value) } },
+            restore = { flat -> flat.chunked(2).mapNotNull { if (it.size == 2) it[0] to it[1] else null }.toMap() }
+        )
+    }
+
+    var moduleBackStack by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
+    var invoiceCustomerRefs by rememberSaveable(stateSaver = stringMapSaver) { mutableStateOf(emptyMap()) }
+    var navRequestSeq by rememberSaveable { mutableLongStateOf(0L) }
+    var pendingNavRequest by rememberSaveable(stateSaver = WorkspaceNavRequestSaver) {
+        mutableStateOf(null)
+    }
+
+    val saveableStateHolder = rememberSaveableStateHolder()
 
     var sidebarExpanded by rememberSaveable { mutableStateOf(true) }
     var showSearchSheet by rememberSaveable { mutableStateOf(false) }
@@ -161,15 +189,58 @@ fun WorkspaceShell(
         }
     }
 
-    // Back always returns to dashboard from any secondary module
-    BackHandler(enabled = currentModule != WorkspaceModule.ADMIN) {
-        selectedModuleId = WorkspaceModule.ADMIN.id
-    }
-
     val navigateTo: (WorkspaceModule) -> Unit = { target ->
-        selectedModuleId = target.id
+        if (target.id != selectedModuleId) {
+            moduleBackStack = (moduleBackStack + selectedModuleId).takeLast(12)
+            selectedModuleId = target.id
+        }
         if (drawerState.isOpen) {
             scope.launch { drawerState.close() }
+        }
+    }
+
+    val navigateWithEntity: (WorkspaceModule, String?, WorkspaceEntityType?, String?, WorkspaceModule?) -> Unit =
+        { target, entityId, entityType, tabHint, sourceModule ->
+            if (!entityId.isNullOrBlank()) {
+                val nextSeq = navRequestSeq + 1L
+                navRequestSeq = nextSeq
+                pendingNavRequest = WorkspaceNavRequest(
+                    requestId = nextSeq,
+                    module = target,
+                    entityId = entityId,
+                    entityType = entityType,
+                    tabHint = tabHint,
+                    sourceModule = sourceModule
+                )
+            }
+            navigateTo(target)
+        }
+
+    val returnToSource: (WorkspaceModule) -> Unit = { source ->
+        if (moduleBackStack.lastOrNull() == source.id) {
+            selectedModuleId = source.id
+            moduleBackStack = moduleBackStack.dropLast(1)
+        } else {
+            navigateTo(source)
+        }
+    }
+
+    val consumeNavRequest: (Long) -> Unit = { consumedId ->
+        if (pendingNavRequest?.requestId == consumedId) {
+            pendingNavRequest = null
+        }
+    }
+
+    // Back respects drawer -> module backstack -> ADMIN dashboard (detail & secondary tabs handled inside modules)
+    BackHandler(enabled = drawerState.isOpen) {
+        scope.launch { drawerState.close() }
+    }
+    BackHandler(enabled = !drawerState.isOpen && (moduleBackStack.isNotEmpty() || currentModule != WorkspaceModule.ADMIN)) {
+        if (moduleBackStack.isNotEmpty()) {
+            selectedModuleId = moduleBackStack.last()
+            moduleBackStack = moduleBackStack.dropLast(1)
+        } else {
+            selectedModuleId = WorkspaceModule.ADMIN.id
         }
     }
 
@@ -230,62 +301,153 @@ fun WorkspaceShell(
                     },
                     label = "workspace_module_transition"
                 ) { activeModule ->
-                    when (activeModule) {
-                        WorkspaceModule.ADMIN -> AdminWorkspaceScreen(
-                            state = simState,
-                            onOpenModule = navigateTo,
-                            onReviewAlert = reviewAlert,
-                            onUnreviewAlert = unreviewAlert,
-                            onRequestResetDemo = { showResetConfirm = true }
-                        )
-                        WorkspaceModule.MEDICINES -> MedicinesWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction,
-                            onOpenInventory = { navigateTo(WorkspaceModule.INVENTORY) },
-                            onQuickAddToPos = { medId ->
-                                val res = dispatchAction(
-                                    SimulationAction.AddToCart("ui_med_to_pos_${medId}_${System.nanoTime()}", medId, 1)
-                                )
-                                if (res is com.example.simulation.model.SimActionResult.Accepted) {
-                                    navigateTo(WorkspaceModule.POS)
-                                }
-                            }
-                        )
-                        WorkspaceModule.INVENTORY -> InventoryWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction
-                        )
-                        WorkspaceModule.POS -> PosWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction
-                        )
-                        WorkspaceModule.PURCHASING -> PurchasingWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction,
-                            onOpenInventory = { navigateTo(WorkspaceModule.INVENTORY) }
-                        )
-                        WorkspaceModule.PRESCRIPTIONS -> PrescriptionsWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction,
-                            onOpenPosWithCart = { navigateTo(WorkspaceModule.POS) }
-                        )
-                        WorkspaceModule.FINANCE -> FinanceWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction
-                        )
-                        WorkspaceModule.STAFF_SHIFTS -> StaffShiftsWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction
-                        )
-                        WorkspaceModule.DIGITAL_OFFICE -> DigitalOfficeWorkspaceScreen(
-                            state = simState,
-                            onDispatch = dispatchAction,
-                            onOpenModule = navigateTo
-                        )
-                        WorkspaceModule.ANALYTICS -> AnalyticsWorkspaceScreen(
-                            state = simState,
-                            onOpenModule = navigateTo
-                        )
+                    saveableStateHolder.SaveableStateProvider(key = activeModule.id) {
+                        val activeRequest = pendingNavRequest?.takeIf { it.module == activeModule }
+                        when (activeModule) {
+                            WorkspaceModule.ADMIN -> AdminWorkspaceScreen(
+                                state = simState,
+                                onOpenModule = navigateTo,
+                                onReviewAlert = reviewAlert,
+                                onUnreviewAlert = unreviewAlert,
+                                onRequestResetDemo = { showResetConfirm = true }
+                            )
+                            WorkspaceModule.MEDICINES -> MedicinesWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction,
+                                onOpenInventory = { navigateTo(WorkspaceModule.INVENTORY) },
+                                onQuickAddToPos = { medId ->
+                                    val res = dispatchAction(
+                                        SimulationAction.AddToCart("ui_med_to_pos_${medId}_${System.nanoTime()}", medId, 1)
+                                    )
+                                    if (res is com.example.simulation.model.SimActionResult.Accepted) {
+                                        navigateTo(WorkspaceModule.POS)
+                                    }
+                                },
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onOpenInventoryForMedicine = { medId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.INVENTORY,
+                                        medId,
+                                        WorkspaceEntityType.MEDICINE,
+                                        null,
+                                        WorkspaceModule.MEDICINES
+                                    )
+                                },
+                                onOpenPosForMedicine = { medId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.POS,
+                                        medId,
+                                        WorkspaceEntityType.MEDICINE,
+                                        null,
+                                        WorkspaceModule.MEDICINES
+                                    )
+                                },
+                                onReturnToModule = returnToSource
+                            )
+                            WorkspaceModule.INVENTORY -> InventoryWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction,
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onOpenMedicine = { medId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.MEDICINES,
+                                        medId,
+                                        WorkspaceEntityType.MEDICINE,
+                                        null,
+                                        WorkspaceModule.INVENTORY
+                                    )
+                                },
+                                onOpenPosForMedicine = { medId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.POS,
+                                        medId,
+                                        WorkspaceEntityType.MEDICINE,
+                                        null,
+                                        WorkspaceModule.INVENTORY
+                                    )
+                                },
+                                onReturnToModule = returnToSource
+                            )
+                            WorkspaceModule.POS -> PosWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction,
+                                invoiceCustomerRefs = invoiceCustomerRefs,
+                                onAssignInvoiceCustomer = { invId, name ->
+                                    invoiceCustomerRefs = invoiceCustomerRefs + (invId to name)
+                                },
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onOpenMedicine = { medId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.MEDICINES,
+                                        medId,
+                                        WorkspaceEntityType.MEDICINE,
+                                        null,
+                                        WorkspaceModule.POS
+                                    )
+                                },
+                                onOpenInventoryForMedicine = { medId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.INVENTORY,
+                                        medId,
+                                        WorkspaceEntityType.MEDICINE,
+                                        null,
+                                        WorkspaceModule.POS
+                                    )
+                                },
+                                onOpenInventoryBatch = { batchId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.INVENTORY,
+                                        batchId,
+                                        WorkspaceEntityType.BATCH,
+                                        null,
+                                        WorkspaceModule.POS
+                                    )
+                                },
+                                onReturnToModule = returnToSource
+                            )
+                            WorkspaceModule.PURCHASING -> PurchasingWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction,
+                                onOpenInventory = { navigateTo(WorkspaceModule.INVENTORY) },
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onOpenInventoryBatch = { batchId ->
+                                    navigateWithEntity(
+                                        WorkspaceModule.INVENTORY,
+                                        batchId,
+                                        WorkspaceEntityType.BATCH,
+                                        null,
+                                        WorkspaceModule.PURCHASING
+                                    )
+                                },
+                                onReturnToModule = returnToSource
+                            )
+                            WorkspaceModule.PRESCRIPTIONS -> PrescriptionsWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction,
+                                onOpenPosWithCart = { navigateTo(WorkspaceModule.POS) }
+                            )
+                            WorkspaceModule.FINANCE -> FinanceWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction
+                            )
+                            WorkspaceModule.STAFF_SHIFTS -> StaffShiftsWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction
+                            )
+                            WorkspaceModule.DIGITAL_OFFICE -> DigitalOfficeWorkspaceScreen(
+                                state = simState,
+                                onDispatch = dispatchAction,
+                                onOpenModule = navigateTo
+                            )
+                            WorkspaceModule.ANALYTICS -> AnalyticsWorkspaceScreen(
+                                state = simState,
+                                onOpenModule = navigateTo
+                            )
+                        }
                     }
                 }
             }
@@ -384,7 +546,10 @@ fun WorkspaceShell(
         GlobalSearchSheet(
             state = simState,
             onSelectModule = navigateTo,
-            onDismiss = { showSearchSheet = false }
+            onDismiss = { showSearchSheet = false },
+            onSelectResult = { target, entityId, entityType ->
+                navigateWithEntity(target, entityId, entityType, null, null)
+            }
         )
     }
 
@@ -393,7 +558,20 @@ fun WorkspaceShell(
             alerts = alerts,
             onReviewAlert = reviewAlert,
             onOpenModule = navigateTo,
-            onDismiss = { showAlertsSheet = false }
+            onDismiss = { showAlertsSheet = false },
+            onOpenAlertTarget = { target, refId ->
+                val inferredType = when {
+                    refId == null -> null
+                    refId.startsWith("bat_") -> WorkspaceEntityType.BATCH
+                    refId.startsWith("po_") -> WorkspaceEntityType.PURCHASE_ORDER
+                    refId.startsWith("grn_") -> WorkspaceEntityType.GOODS_RECEIPT
+                    refId.startsWith("ret_") -> WorkspaceEntityType.SALE_RETURN
+                    refId.startsWith("med_") -> WorkspaceEntityType.MEDICINE
+                    refId.startsWith("inv_") -> WorkspaceEntityType.INVOICE
+                    else -> null
+                }
+                navigateWithEntity(target, refId, inferredType, null, null)
+            }
         )
     }
 
@@ -402,7 +580,9 @@ fun WorkspaceShell(
             themePreference = themePreference,
             onSelectTheme = onSelectTheme,
             onRequestResetDemo = { showResetConfirm = true },
-            onDismiss = { showControlSheet = false }
+            onDismiss = { showControlSheet = false },
+            motionPreference = motionPreference,
+            onSelectMotionPreference = onSelectMotionPreference
         )
     }
 
@@ -415,6 +595,9 @@ fun WorkspaceShell(
             onConfirm = {
                 showResetConfirm = false
                 store.resetDemo("ui_reset_${System.nanoTime()}")
+                invoiceCustomerRefs = emptyMap()
+                moduleBackStack = emptyList()
+                pendingNavRequest = null
                 selectedModuleId = WorkspaceModule.ADMIN.id
             },
             onDismiss = { showResetConfirm = false },

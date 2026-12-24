@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.showcase.ShowcaseDemoDataSource
 import com.example.designsystem.theme.PharmaceuticalEcosystemTheme
+import com.example.domain.model.MotionPreference
 import com.example.domain.model.ShowcasePreferences
 import com.example.domain.model.ThemePreference
 import com.example.domain.repository.ShowcasePreferencesRepository
@@ -52,6 +53,10 @@ class ShowcaseRobolectricTest {
 
         override suspend fun setThemePreference(preference: ThemePreference) {
             state.update { it.copy(themePreference = preference) }
+        }
+
+        override suspend fun setMotionPreference(preference: MotionPreference) {
+            state.update { it.copy(motionPreference = preference) }
         }
 
         override suspend fun setLastVisitedRoute(route: String) {

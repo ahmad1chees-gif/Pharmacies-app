@@ -444,9 +444,69 @@ internal object SimulationTradeHandlers {
             return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "مبلغ السداد يجب أن يكون موجباً.")
         }
         val outstanding = SimulationSelectors.supplierOutstandingIqd(state, supplier.id)
-        if (action.amountIqd > outstanding) {
-            return SimulationReducer.reject(state, action.eventId, SimErrorCode.NEGATIVE_RESULT_PREVENTED, "مبلغ السداد يتجاوز المستحق للمورد ($outstanding).")
+
+        val targetInvoiceId = action.targetInvoiceEntryId
+        val resolvedLinkedInvoiceId: String?
+        val summarySuffix: String
+        val defaultNote: String
+
+        if (targetInvoiceId != null) {
+            val invoiceEntry = state.financialEntries.firstOrNull { it.id == targetInvoiceId }
+                ?: return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.ENTITY_NOT_FOUND,
+                    "فاتورة المورد المستهدفة ($targetInvoiceId) غير موجودة."
+                )
+            if (invoiceEntry.type != SimFinancialEntryType.SUPPLIER_INVOICE) {
+                return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.INVALID_STATE_TRANSITION,
+                    "القيد المحدد ($targetInvoiceId) ليس من نوع فاتورة مورد (SUPPLIER_INVOICE)."
+                )
+            }
+            if (invoiceEntry.supplierId != supplier.id) {
+                return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.INVALID_PAYMENT_ALLOCATION,
+                    "الفاتورة المحددة لا تتبع المورد ${supplier.name}."
+                )
+            }
+            val invoiceSummary = SimulationSelectors.supplierInvoicePaymentSummary(state, invoiceEntry.id)
+                ?: return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.ENTITY_NOT_FOUND,
+                    "تعذر احتساب ملخص الفاتورة ($targetInvoiceId)."
+                )
+            val maxAllowed = minOf(invoiceSummary.remainingIqd, outstanding)
+            if (action.amountIqd > maxAllowed) {
+                val reason = if (action.amountIqd > invoiceSummary.remainingIqd) {
+                    "مبلغ السداد (${SimulationCalculators.formatIqd(action.amountIqd)}) يتجاوز المتبقي من الفاتورة ${invoiceEntry.id} (${SimulationCalculators.formatIqd(invoiceSummary.remainingIqd)})."
+                } else {
+                    "مبلغ السداد (${SimulationCalculators.formatIqd(action.amountIqd)}) يتجاوز إجمالي المستحق للمورد (${SimulationCalculators.formatIqd(outstanding)}) نظراً لوجود دفعات سابقة غير مخصصة."
+                }
+                return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.NEGATIVE_RESULT_PREVENTED,
+                    reason
+                )
+            }
+            resolvedLinkedInvoiceId = invoiceEntry.id
+            summarySuffix = " (مخصصة للفاتورة ${invoiceEntry.id})"
+            defaultNote = "سداد نقدي للمورد ${supplier.name} — فاتورة ${invoiceEntry.id}"
+        } else {
+            if (action.amountIqd > outstanding) {
+                return SimulationReducer.reject(state, action.eventId, SimErrorCode.NEGATIVE_RESULT_PREVENTED, "مبلغ السداد يتجاوز المستحق للمورد ($outstanding).")
+            }
+            resolvedLinkedInvoiceId = null
+            summarySuffix = " (دفعة عامة غير مخصصة)"
+            defaultNote = "سداد نقدي للمورد ${supplier.name}"
         }
+
         val seq = state.nextSequence
         val entry = SimFinancialEntry(
             id = "fin_$seq",
@@ -456,7 +516,8 @@ internal object SimulationTradeHandlers {
             referenceId = supplier.id,
             supplierId = supplier.id,
             shiftId = state.activeShiftId,
-            note = action.note.ifBlank { "سداد نقدي للمورد ${supplier.name}" }
+            note = action.note.ifBlank { defaultNote },
+            linkedInvoiceEntryId = resolvedLinkedInvoiceId
         )
         return SimulationReducer.accept(
             state.copy(
@@ -466,7 +527,7 @@ internal object SimulationTradeHandlers {
             ),
             action.eventId,
             "RecordSupplierPayment",
-            "تم تسجيل سداد ${SimulationCalculators.formatIqd(action.amountIqd)} للمورد ${supplier.name}.",
+            "تم تسجيل سداد ${SimulationCalculators.formatIqd(action.amountIqd)} للمورد ${supplier.name}$summarySuffix.",
             supplier.id
         )
     }

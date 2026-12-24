@@ -8,8 +8,19 @@ import com.example.simulation.model.SimBatchStatus
 import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimPurchaseOrderStatus
 import com.example.simulation.model.SimSaleLineBatchPick
+import com.example.simulation.model.SimSupplierInvoicePaymentStatus
 import com.example.simulation.model.SimulationState
 import com.example.simulation.seed.SimulationSeedData
+
+data class SimSupplierInvoicePaymentSummary(
+    val invoiceEntryId: String,
+    val poId: String,
+    val supplierId: String,
+    val invoiceAmountIqd: Int,
+    val paidAmountIqd: Int,
+    val remainingIqd: Int,
+    val status: SimSupplierInvoicePaymentStatus
+)
 
 data class SimStockBuckets(
     val available: Int,
@@ -135,6 +146,55 @@ object SimulationSelectors {
             .sumOf { it.amountIqd }
         return (invoiced - paid).coerceAtLeast(0)
     }
+
+    fun supplierInvoicePaymentSummary(
+        state: SimulationState,
+        invoiceEntryId: String
+    ): SimSupplierInvoicePaymentSummary? {
+        val invoice = state.financialEntries.firstOrNull {
+            it.id == invoiceEntryId && it.type == SimFinancialEntryType.SUPPLIER_INVOICE
+        } ?: return null
+        val supId = invoice.supplierId ?: return null
+        val paid = state.financialEntries
+            .filter {
+                it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH &&
+                    it.linkedInvoiceEntryId == invoice.id &&
+                    it.supplierId == supId
+            }
+            .sumOf { it.amountIqd }
+        val remaining = (invoice.amountIqd - paid).coerceAtLeast(0)
+        val status = when {
+            paid <= 0 && invoice.amountIqd > 0 -> SimSupplierInvoicePaymentStatus.UNPAID
+            paid >= invoice.amountIqd -> SimSupplierInvoicePaymentStatus.PAID
+            else -> SimSupplierInvoicePaymentStatus.PARTIALLY_PAID
+        }
+        return SimSupplierInvoicePaymentSummary(
+            invoiceEntryId = invoice.id,
+            poId = invoice.referenceId,
+            supplierId = supId,
+            invoiceAmountIqd = invoice.amountIqd,
+            paidAmountIqd = paid,
+            remainingIqd = remaining,
+            status = status
+        )
+    }
+
+    fun supplierInvoicePaymentSummaries(
+        state: SimulationState,
+        supplierId: String
+    ): List<SimSupplierInvoicePaymentSummary> =
+        state.financialEntries
+            .filter { it.type == SimFinancialEntryType.SUPPLIER_INVOICE && it.supplierId == supplierId }
+            .mapNotNull { supplierInvoicePaymentSummary(state, it.id) }
+
+    fun unallocatedSupplierPaymentsIqd(state: SimulationState, supplierId: String): Int =
+        state.financialEntries
+            .filter {
+                it.supplierId == supplierId &&
+                    it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH &&
+                    it.linkedInvoiceEntryId == null
+            }
+            .sumOf { it.amountIqd }
 
     fun totalPayablesIqd(state: SimulationState): Int =
         state.suppliers.sumOf { supplierOutstandingIqd(state, it.id) }
@@ -343,6 +403,36 @@ object SimulationSelectors {
             val linked = state.prescriptions.firstOrNull { it.id == rxId }
             if (linked == null || linked.status != com.example.simulation.model.SimPrescriptionStatus.APPROVED) {
                 violations.add("Cart linkedPrescriptionId $rxId does not reference an APPROVED prescription")
+            }
+        }
+        val finById = state.financialEntries.associateBy { it.id }
+        for (entry in state.financialEntries) {
+            val linkedId = entry.linkedInvoiceEntryId
+            if (linkedId != null) {
+                if (entry.type != SimFinancialEntryType.SUPPLIER_PAYMENT_CASH) {
+                    violations.add("Financial entry ${entry.id} has linkedInvoiceEntryId but is not SUPPLIER_PAYMENT_CASH")
+                } else {
+                    val target = finById[linkedId]
+                    when {
+                        target == null ->
+                            violations.add("Supplier payment ${entry.id} references missing invoice entry $linkedId")
+                        target.type != SimFinancialEntryType.SUPPLIER_INVOICE ->
+                            violations.add("Supplier payment ${entry.id} references non-invoice entry $linkedId")
+                        target.supplierId != entry.supplierId ->
+                            violations.add("Supplier payment ${entry.id} supplierId mismatch with invoice $linkedId")
+                    }
+                }
+            }
+            if (entry.type == SimFinancialEntryType.SUPPLIER_INVOICE) {
+                val allocatedPaid = state.financialEntries
+                    .filter {
+                        it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH &&
+                            it.linkedInvoiceEntryId == entry.id
+                    }
+                    .sumOf { it.amountIqd }
+                if (allocatedPaid > entry.amountIqd) {
+                    violations.add("Supplier invoice ${entry.id} allocated payments ($allocatedPaid) exceed invoice amount (${entry.amountIqd})")
+                }
             }
         }
         return violations

@@ -41,9 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +67,15 @@ private data class DraftRxLine(
     val dosage: String
 )
 
+private val DraftRxLinesSaver = listSaver<List<DraftRxLine>, String>(
+    save = { list -> list.flatMap { listOf(it.medicineId, it.quantityText, it.dosage) } },
+    restore = { flat ->
+        flat.chunked(3).mapNotNull { chunk ->
+            if (chunk.size == 3) DraftRxLine(chunk[0], chunk[1], chunk[2]) else null
+        }
+    }
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreatePrescriptionSheet(
@@ -87,7 +96,7 @@ fun CreatePrescriptionSheet(
     var dosageText by rememberSaveable { mutableStateOf("قرص مرتين يومياً بعد الأكل") }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val draftLines = remember { mutableStateListOf<DraftRxLine>() }
+    var draftLines by rememberSaveable(stateSaver = DraftRxLinesSaver) { mutableStateOf(emptyList()) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -181,7 +190,7 @@ fun CreatePrescriptionSheet(
                     } else if (draftLines.any { it.medicineId == selectedMedId }) {
                         localError = "الصنف مضاف مسبقاً للوصفة."
                     } else {
-                        draftLines.add(DraftRxLine(selectedMedId, qty.toString(), dosageText))
+                        draftLines = draftLines + DraftRxLine(selectedMedId, qty.toString(), dosageText)
                         localError = null
                     }
                 },
@@ -204,7 +213,7 @@ fun CreatePrescriptionSheet(
                             Text("$medName × ${line.quantityText}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                             Text(line.dosage, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { draftLines.removeAt(idx) }) {
+                        IconButton(onClick = { draftLines = draftLines.filterIndexed { i, _ -> i != idx } }) {
                             Icon(Icons.Filled.Delete, contentDescription = "حذف السطر", tint = extended.critical, modifier = Modifier.size(18.dp))
                         }
                     }

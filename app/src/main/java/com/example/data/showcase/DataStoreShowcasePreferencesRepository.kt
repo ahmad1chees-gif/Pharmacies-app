@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.MotionPreference
 import com.example.domain.model.ShowcasePreferences
 import com.example.domain.model.ThemePreference
 import com.example.domain.repository.ShowcasePreferencesRepository
@@ -43,6 +44,7 @@ class DataStoreShowcasePreferencesRepository(
             .map { prefs ->
                 ShowcasePreferences(
                     themePreference = ThemePreference.fromStorageKey(prefs[KEY_THEME_PREFERENCE]),
+                    motionPreference = MotionPreference.fromStorageKey(prefs[KEY_MOTION_PREFERENCE]),
                     lastVisitedRoute = prefs[KEY_LAST_VISITED_ROUTE].orEmpty(),
                     exploredSectionIds = prefs[KEY_EXPLORED_SECTION_IDS].orEmpty()
                 )
@@ -51,6 +53,12 @@ class DataStoreShowcasePreferencesRepository(
     override suspend fun setThemePreference(preference: ThemePreference) {
         context.showcasePreferencesDataStore.edit { prefs ->
             prefs[KEY_THEME_PREFERENCE] = preference.storageKey
+        }
+    }
+
+    override suspend fun setMotionPreference(preference: MotionPreference) {
+        context.showcasePreferencesDataStore.edit { prefs ->
+            prefs[KEY_MOTION_PREFERENCE] = preference.storageKey
         }
     }
 
@@ -76,6 +84,7 @@ class DataStoreShowcasePreferencesRepository(
 
     companion object {
         private val KEY_THEME_PREFERENCE = stringPreferencesKey("theme_preference")
+        private val KEY_MOTION_PREFERENCE = stringPreferencesKey("motion_preference")
         private val KEY_LAST_VISITED_ROUTE = stringPreferencesKey("last_visited_route")
         private val KEY_EXPLORED_SECTION_IDS = stringSetPreferencesKey("explored_section_ids")
     }

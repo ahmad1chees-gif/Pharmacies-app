@@ -30,6 +30,16 @@ enum class ThemePreference(val storageKey: String) {
     }
 }
 
+enum class MotionPreference(val storageKey: String) {
+    AUTO("auto"),
+    REDUCED("reduced");
+
+    companion object {
+        fun fromStorageKey(value: String?): MotionPreference =
+            entries.firstOrNull { it.storageKey == value } ?: AUTO
+    }
+}
+
 enum class BenefitCategory(val id: String) {
     ALL("all"),
     OPERATIONS("operations"),
@@ -110,6 +120,7 @@ data class RoadmapPhaseItem(
 
 data class ShowcasePreferences(
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
+    val motionPreference: MotionPreference = MotionPreference.AUTO,
     val lastVisitedRoute: String = "",
     val exploredSectionIds: Set<String> = emptySet()
 )

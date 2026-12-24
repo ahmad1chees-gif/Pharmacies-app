@@ -274,6 +274,12 @@ enum class SimFinancialEntryType(val labelAr: String) {
     CUSTOMER_COLLECTION_CASH("تحصيل نقدي من ذمة عميل")
 }
 
+enum class SimSupplierInvoicePaymentStatus(val labelAr: String) {
+    UNPAID("غير مدفوعة"),
+    PARTIALLY_PAID("مدفوعة جزئياً"),
+    PAID("مدفوعة بالكامل")
+}
+
 data class SimFinancialEntry(
     val id: String,
     val eventId: String,
@@ -283,7 +289,8 @@ data class SimFinancialEntry(
     val supplierId: String? = null,
     val shiftId: String? = null,
     val isLiveToday: Boolean = true,
-    val note: String = ""
+    val note: String = "",
+    val linkedInvoiceEntryId: String? = null
 )
 
 enum class SimShiftStatus(val labelAr: String) {

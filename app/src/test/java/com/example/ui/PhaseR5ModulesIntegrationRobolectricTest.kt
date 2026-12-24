@@ -64,7 +64,7 @@ class PhaseR5ModulesIntegrationRobolectricTest {
         // Search for PO-2026-105 and open preview (exclude the search TextField itself)
         composeTestRule.onNodeWithTag("office_search_input").performTextInput("PO-2026-105")
         composeTestRule.waitForIdle()
-        val poRowMatcher = hasText("PO-2026-105") and !hasSetTextAction()
+        val poRowMatcher = hasText("PO-2026-105", substring = true) and !hasSetTextAction()
         composeTestRule.onNodeWithTag("office_lazy_column").performScrollToNode(poRowMatcher)
         composeTestRule.onNode(poRowMatcher).performClick()
         composeTestRule.waitForIdle()

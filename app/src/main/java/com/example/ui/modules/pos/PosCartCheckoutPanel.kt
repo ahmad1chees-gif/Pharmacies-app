@@ -1,24 +1,47 @@
 package com.example.ui.modules.pos
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
@@ -34,18 +57,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.designsystem.theme.PharmaMotion
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
 import com.example.simulation.action.SimulationAction
@@ -59,23 +87,47 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ConfirmationDialog
 import com.example.ui.components.EmptyState
+import com.example.ui.components.PharmaCountPill
 import com.example.ui.components.PharmaInlineBanner
 
 /**
  * Persistent cart, discount, tender selection (CASH/CARD/SPLIT/CREDIT), and checkout panel
  * shared between Expanded split POS view and Compact/Medium bottom sheet.
+ * All discount and payment options use FlowRow so cashiers see every option without horizontal scrolling.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PosCartCheckoutPanel(
     state: SimulationState,
     onDispatch: (SimulationAction) -> SimActionResult,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAssignInvoiceCustomer: (String, String) -> Unit = { _, _ -> },
+    onOpenMedicine: (String) -> Unit = {},
+    onOpenInventoryForMedicine: (String) -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
+    val reducedMotion = PharmaTheme.reducedMotion
 
     val cartTotals = remember(state.activeCart, state.medicines, state.cartDiscountPercent) {
         SimulationSelectors.cartTotals(state)
+    }
+
+    // Subtle pulse on the cart counter pill when items are added or changed
+    val badgeScale = remember { Animatable(1f) }
+    LaunchedEffect(cartTotals.itemCount, reducedMotion) {
+        if (reducedMotion || cartTotals.itemCount == 0) {
+            badgeScale.snapTo(1f)
+        } else {
+            badgeScale.snapTo(1.18f)
+            badgeScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = PharmaMotion.SPRING_STIFFNESS_MED_LOW
+                )
+            )
+        }
     }
 
     var paymentModeName by rememberSaveable { mutableStateOf(SimPaymentMode.CASH.name) }
@@ -84,385 +136,634 @@ fun PosCartCheckoutPanel(
     var splitCashText by rememberSaveable { mutableStateOf("") }
     var splitCardText by rememberSaveable { mutableStateOf("") }
     var splitCreditText by rememberSaveable { mutableStateOf("0") }
+    var lastSplitNetTotal by rememberSaveable { mutableIntStateOf(0) }
+    var creditCustomerName by rememberSaveable { mutableStateOf("") }
     var showClearConfirm by rememberSaveable { mutableStateOf(false) }
 
     val splitCash = splitCashText.toIntOrNull() ?: 0
     val splitCard = splitCardText.toIntOrNull() ?: 0
     val splitCredit = splitCreditText.toIntOrNull() ?: 0
     val splitSum = splitCash + splitCard + splitCredit
-    val splitValid = paymentMode != SimPaymentMode.SPLIT || (splitSum == cartTotals.netTotalIqd && cartTotals.netTotalIqd > 0)
+    val splitDiff = cartTotals.netTotalIqd - splitSum
+    val splitValid = paymentMode != SimPaymentMode.SPLIT || (splitDiff == 0 && cartTotals.netTotalIqd > 0)
+
+    // Sync split distribution when cart net total or discount changes (without overwriting manual edits while total is unchanged).
+    LaunchedEffect(paymentMode, cartTotals.netTotalIqd) {
+        if (paymentMode != SimPaymentMode.SPLIT) return@LaunchedEffect
+        val newTotal = cartTotals.netTotalIqd
+        if (newTotal <= 0) {
+            splitCashText = "0"
+            splitCardText = "0"
+            splitCreditText = "0"
+            lastSplitNetTotal = 0
+            return@LaunchedEffect
+        }
+        if (lastSplitNetTotal != newTotal) {
+            val prevCash = splitCashText.toIntOrNull() ?: 0
+            val prevCard = splitCardText.toIntOrNull() ?: 0
+            val prevCredit = splitCreditText.toIntOrNull() ?: 0
+            val prevSum = prevCash + prevCard + prevCredit
+            val wasUninitialized = splitCashText.isEmpty() && splitCardText.isEmpty()
+            val wasBalanced = lastSplitNetTotal > 0 && prevSum == lastSplitNetTotal
+            if (wasUninitialized || wasBalanced) {
+                if (!wasUninitialized && prevCash + prevCredit <= newTotal) {
+                    val nextCard = newTotal - prevCash - prevCredit
+                    splitCashText = prevCash.toString()
+                    splitCardText = nextCard.toString()
+                    splitCreditText = prevCredit.toString()
+                } else {
+                    val half = newTotal / 2
+                    splitCashText = half.toString()
+                    splitCardText = (newTotal - half).toString()
+                    splitCreditText = "0"
+                }
+            }
+            lastSplitNetTotal = newTotal
+        }
+    }
+
+    val requiresCustomerContext = paymentMode == SimPaymentMode.CREDIT ||
+        (paymentMode == SimPaymentMode.SPLIT && splitCredit > 0)
+    val trimmedCustomerName = creditCustomerName.trim()
+    val customerContextValid = !requiresCustomerContext || trimmedCustomerName.isNotEmpty()
+    val canCompleteSale = state.activeCart.isNotEmpty() && splitValid && customerContextValid && state.activeShiftId != null
+
+    val ctaInteraction = remember { MutableInteractionSource() }
+    val ctaPressed by ctaInteraction.collectIsPressedAsState()
+    val ctaScale by animateFloatAsState(
+        targetValue = if (ctaPressed && canCompleteSale && !reducedMotion) PharmaMotion.PRESS_SCALE else 1f,
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else PharmaMotion.PRESS_MS),
+        label = "pos_cta_press_scale"
+    )
 
     Surface(
         modifier = modifier.testTag("pos_cart_panel"),
         shape = PharmaTheme.shapes.medium,
         color = extended.cardSurface,
         border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
-        tonalElevation = PharmaTheme.elevation.card
+        tonalElevation = PharmaTheme.elevation.focal,
+        shadowElevation = PharmaTheme.elevation.focal
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Subtle emerald top accent strip framing the checkout terminal dock
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(scheme.primary)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .then(
+                        if (reducedMotion) Modifier
+                        else Modifier.animateContentSize(tween(PharmaMotion.STANDARD_MS))
+                    )
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
-                    Text("سلة المبيعات (${cartTotals.itemCount})", style = MaterialTheme.typography.titleSmall)
-                }
-                if (state.activeCart.isNotEmpty()) {
-                    TextButton(
-                        onClick = { showClearConfirm = true },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("تفريغ السلة", color = extended.critical)
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(PharmaTheme.shapes.small)
+                                .background(scheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.ShoppingCart,
+                                contentDescription = null,
+                                tint = scheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            "سلة المبيعات",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        PharmaCountPill(
+                            text = cartTotals.itemCount.toString(),
+                            selected = cartTotals.itemCount > 0,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = badgeScale.value
+                                scaleY = badgeScale.value
+                            }
+                        )
+                    }
+                    if (state.activeCart.isNotEmpty()) {
+                        TextButton(
+                            onClick = { showClearConfirm = true },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("تفريغ السلة", color = extended.critical)
+                        }
                     }
                 }
-            }
-            HorizontalDivider(color = extended.divider)
+                HorizontalDivider(color = extended.divider)
 
-            val linkedRx = remember(state.prescriptions, state.linkedPrescriptionId) {
-                state.linkedPrescriptionId?.let { id -> state.prescriptions.firstOrNull { it.id == id } }
-            }
-            if (linkedRx != null) {
-                PharmaInlineBanner(
-                    message = "مرتبطة بالوصفة ${linkedRx.rxNumber} — ستتحول إلى مصروفة عند إتمام البيع",
-                    tone = BusinessStatusTone.SUCCESS,
-                    modifier = Modifier.testTag("pos_linked_rx_banner")
-                )
-            }
+                val linkedRx = remember(state.prescriptions, state.linkedPrescriptionId) {
+                    state.linkedPrescriptionId?.let { id -> state.prescriptions.firstOrNull { it.id == id } }
+                }
+                if (linkedRx != null) {
+                    PharmaInlineBanner(
+                        message = "مرتبطة بالوصفة ${linkedRx.rxNumber} — ستتحول إلى مصروفة عند إتمام البيع",
+                        tone = BusinessStatusTone.SUCCESS,
+                        modifier = Modifier.testTag("pos_linked_rx_banner")
+                    )
+                }
 
-            if (state.activeCart.isEmpty()) {
-                EmptyState(
-                    title = "السلة فارغة",
-                    message = "أضف أدوية من القائمة لبدء عملية بيع تجريبية.",
-                    icon = Icons.Filled.ShoppingCart,
-                    modifier = Modifier.padding(vertical = 18.dp)
-                )
-            } else {
-                state.activeCart.forEach { line ->
-                    val med = state.medicines.firstOrNull { it.id == line.medicineId } ?: return@forEach
-                    val sellable = SimulationSelectors.sellableStockFor(state, med.id)
-                    Surface(
+                if (state.activeCart.isEmpty()) {
+                    EmptyState(
+                        title = "السلة فارغة",
+                        message = "أضف أدوية من القائمة لبدء عملية بيع تجريبية.",
+                        icon = Icons.Filled.ShoppingCart,
+                        modifier = Modifier.padding(vertical = 22.dp)
+                    )
+                } else {
+                    // Cart lines with emerald Start-edge accent and tactile steppers
+                    state.activeCart.forEach { line ->
+                        val med = state.medicines.firstOrNull { it.id == line.medicineId } ?: return@forEach
+                        val sellable = SimulationSelectors.sellableStockFor(state, med.id)
+                        val lineTotalText = SimulationCalculators.formatIqd(med.salePriceIqd * line.quantity)
+                        Surface(
+                            shape = PharmaTheme.shapes.small,
+                            color = extended.subtleSurface.copy(alpha = 0.50f),
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("pos_cart_line_${med.id}")
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.dp)
+                                        .heightIn(min = 56.dp)
+                                        .background(scheme.primary.copy(alpha = 0.72f))
+                                )
+                                BoxWithConstraints(modifier = Modifier.weight(1f)) {
+                                    if (maxWidth < 410.dp) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = med.tradeName,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${SimulationCalculators.formatIqd(med.salePriceIqd)} للعلبة • متاح $sellable",
+                                                style = PharmaNumericStyles.tableCell,
+                                                color = scheme.onSurfaceVariant
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                CartStepperGroup(
+                                                    medId = med.id,
+                                                    quantity = line.quantity,
+                                                    reducedMotion = reducedMotion,
+                                                    onDec = {
+                                                        onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_dec_${med.id}_${System.nanoTime()}", med.id, line.quantity - 1))
+                                                    },
+                                                    onInc = {
+                                                        onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_inc_${med.id}_${System.nanoTime()}", med.id, line.quantity + 1))
+                                                    }
+                                                )
+                                                Spacer(modifier = Modifier.weight(1f))
+                                                Text(
+                                                    text = lineTotalText,
+                                                    style = PharmaNumericStyles.tableAmount,
+                                                    color = scheme.primary
+                                                )
+                                                IconButton(
+                                                    onClick = { onOpenMedicine(med.id) },
+                                                    modifier = Modifier.testTag("pos_cart_med_${med.id}")
+                                                ) {
+                                                    Icon(Icons.Filled.Medication, contentDescription = "تفاصيل الدواء", tint = scheme.primary, modifier = Modifier.size(18.dp))
+                                                }
+                                                IconButton(
+                                                    onClick = { onOpenInventoryForMedicine(med.id) },
+                                                    modifier = Modifier.testTag("pos_cart_inv_${med.id}")
+                                                ) {
+                                                    Icon(Icons.Filled.Inventory2, contentDescription = "دفعات المخزون", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        onDispatch(SimulationAction.RemoveFromCart("ui_pos_rm_${med.id}_${System.nanoTime()}", med.id))
+                                                    },
+                                                    modifier = Modifier.testTag("pos_cart_rm_${med.id}")
+                                                ) {
+                                                    Icon(Icons.Filled.Delete, contentDescription = "حذف من السلة", tint = extended.critical, modifier = Modifier.size(18.dp))
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = med.tradeName,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "$lineTotalText • متاح $sellable",
+                                                    style = PharmaNumericStyles.tableCell,
+                                                    color = scheme.onSurfaceVariant
+                                                )
+                                            }
+                                            CartStepperGroup(
+                                                medId = med.id,
+                                                quantity = line.quantity,
+                                                reducedMotion = reducedMotion,
+                                                onDec = {
+                                                    onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_dec_${med.id}_${System.nanoTime()}", med.id, line.quantity - 1))
+                                                },
+                                                onInc = {
+                                                    onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_inc_${med.id}_${System.nanoTime()}", med.id, line.quantity + 1))
+                                                }
+                                            )
+                                            IconButton(
+                                                onClick = { onOpenMedicine(med.id) },
+                                                modifier = Modifier.testTag("pos_cart_med_${med.id}")
+                                            ) {
+                                                Icon(Icons.Filled.Medication, contentDescription = "تفاصيل الدواء", tint = scheme.primary, modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(
+                                                onClick = { onOpenInventoryForMedicine(med.id) },
+                                                modifier = Modifier.testTag("pos_cart_inv_${med.id}")
+                                            ) {
+                                                Icon(Icons.Filled.Inventory2, contentDescription = "دفعات المخزون", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    onDispatch(SimulationAction.RemoveFromCart("ui_pos_rm_${med.id}_${System.nanoTime()}", med.id))
+                                                },
+                                                modifier = Modifier.testTag("pos_cart_rm_${med.id}")
+                                            ) {
+                                                Icon(Icons.Filled.Delete, contentDescription = "حذف من السلة", tint = extended.critical, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Discount selector — FlowRow keeps all 5 percentages visible at once
+                    HorizontalDivider(color = extended.divider)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Filled.LocalOffer, contentDescription = null, tint = extended.warning, modifier = Modifier.size(16.dp))
+                        Text("الخصم التجريبي (%)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(0, 5, 10, 15, 20).forEach { pct ->
+                            val selected = state.cartDiscountPercent == pct
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    onDispatch(SimulationAction.SetCartDiscount("ui_pos_disc_${pct}_${System.nanoTime()}", pct))
+                                },
+                                label = {
+                                    Text(
+                                        "$pct%",
+                                        style = PharmaNumericStyles.badge,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = scheme.primaryContainer,
+                                    selectedLabelColor = scheme.primary
+                                ),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+
+                    // Totals summary box
+                    PosCartSummaryTotalBox(
+                        subtotalIqd = cartTotals.subtotalIqd,
+                        discountPercent = state.cartDiscountPercent,
+                        discountIqd = cartTotals.discountIqd,
+                        netTotalIqd = cartTotals.netTotalIqd
+                    )
+
+                    // Payment mode selector — FlowRow keeps all 4 tender modes visible at once with semantic icons
+                    HorizontalDivider(color = extended.divider)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Filled.Payments, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                        Text("طريقة الدفع (توضيحية)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SimPaymentMode.entries.forEach { mode ->
+                            val selected = paymentMode == mode
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    paymentModeName = mode.name
+                                    if (mode == SimPaymentMode.SPLIT) {
+                                        val half = cartTotals.netTotalIqd / 2
+                                        splitCashText = half.toString()
+                                        splitCardText = (cartTotals.netTotalIqd - half).toString()
+                                        splitCreditText = "0"
+                                        lastSplitNetTotal = cartTotals.netTotalIqd
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = paymentModeIcon(mode),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(mode.labelAr, maxLines = 1) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = extended.successContainer,
+                                    selectedLabelColor = scheme.primary,
+                                    selectedLeadingIconColor = scheme.primary
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("pos_pay_${mode.name}")
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = paymentMode == SimPaymentMode.SPLIT,
+                        enter = fadeIn(tween(if (reducedMotion) 0 else PharmaMotion.FAST_MS)),
+                        exit = fadeOut(tween(if (reducedMotion) 0 else PharmaMotion.PRESS_MS))
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Live visual proportion bar for Cash / Card / Credit
+                            if (cartTotals.netTotalIqd > 0) {
+                                PosSplitAllocationBar(
+                                    netTotalIqd = cartTotals.netTotalIqd,
+                                    cashIqd = splitCash,
+                                    cardIqd = splitCard,
+                                    creditIqd = splitCredit
+                                )
+                            }
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                if (maxWidth < 520.dp) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = splitCashText,
+                                            onValueChange = { splitCashText = it.filter(Char::isDigit) },
+                                            label = { Text("نقدي (IQD)") },
+                                            supportingText = { Text(SimulationCalculators.formatIqd(splitCash), style = PharmaNumericStyles.badge) },
+                                            singleLine = true,
+                                            textStyle = PharmaNumericStyles.tableAmount,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.fillMaxWidth().testTag("pos_split_cash_input")
+                                        )
+                                        OutlinedTextField(
+                                            value = splitCardText,
+                                            onValueChange = { splitCardText = it.filter(Char::isDigit) },
+                                            label = { Text("بطاقة (IQD)") },
+                                            supportingText = { Text(SimulationCalculators.formatIqd(splitCard), style = PharmaNumericStyles.badge) },
+                                            singleLine = true,
+                                            textStyle = PharmaNumericStyles.tableAmount,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.fillMaxWidth().testTag("pos_split_card_input")
+                                        )
+                                        OutlinedTextField(
+                                            value = splitCreditText,
+                                            onValueChange = { splitCreditText = it.filter(Char::isDigit) },
+                                            label = { Text("ذمم (IQD)") },
+                                            supportingText = { Text(SimulationCalculators.formatIqd(splitCredit), style = PharmaNumericStyles.badge) },
+                                            singleLine = true,
+                                            textStyle = PharmaNumericStyles.tableAmount,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.fillMaxWidth().testTag("pos_split_credit_input")
+                                        )
+                                    }
+                                } else {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = splitCashText,
+                                            onValueChange = { splitCashText = it.filter(Char::isDigit) },
+                                            label = { Text("نقدي") },
+                                            supportingText = { Text(SimulationCalculators.formatIqd(splitCash), style = PharmaNumericStyles.badge, maxLines = 1) },
+                                            singleLine = true,
+                                            textStyle = PharmaNumericStyles.tableAmount,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f).testTag("pos_split_cash_input")
+                                        )
+                                        OutlinedTextField(
+                                            value = splitCardText,
+                                            onValueChange = { splitCardText = it.filter(Char::isDigit) },
+                                            label = { Text("بطاقة") },
+                                            supportingText = { Text(SimulationCalculators.formatIqd(splitCard), style = PharmaNumericStyles.badge, maxLines = 1) },
+                                            singleLine = true,
+                                            textStyle = PharmaNumericStyles.tableAmount,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f).testTag("pos_split_card_input")
+                                        )
+                                        OutlinedTextField(
+                                            value = splitCreditText,
+                                            onValueChange = { splitCreditText = it.filter(Char::isDigit) },
+                                            label = { Text("ذمم") },
+                                            supportingText = { Text(SimulationCalculators.formatIqd(splitCredit), style = PharmaNumericStyles.badge, maxLines = 1) },
+                                            singleLine = true,
+                                            textStyle = PharmaNumericStyles.tableAmount,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f).testTag("pos_split_credit_input")
+                                        )
+                                    }
+                                }
+                            }
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                if (maxWidth < 380.dp) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        BusinessStatusChip(
+                                            label = "المجموع: ${SimulationCalculators.formatIqd(splitSum)}",
+                                            tone = if (splitValid) BusinessStatusTone.SUCCESS else BusinessStatusTone.CRITICAL
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                val safeCash = splitCash.coerceIn(0, cartTotals.netTotalIqd)
+                                                val safeCredit = splitCredit.coerceIn(0, cartTotals.netTotalIqd - safeCash)
+                                                val safeCard = (cartTotals.netTotalIqd - safeCash - safeCredit).coerceAtLeast(0)
+                                                splitCashText = safeCash.toString()
+                                                splitCreditText = safeCredit.toString()
+                                                splitCardText = safeCard.toString()
+                                                lastSplitNetTotal = cartTotals.netTotalIqd
+                                            },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pos_split_autobalance_button")
+                                        ) { Text("توازن تلقائي") }
+                                    }
+                                } else {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        BusinessStatusChip(
+                                            label = "المجموع: ${SimulationCalculators.formatIqd(splitSum)}",
+                                            tone = if (splitValid) BusinessStatusTone.SUCCESS else BusinessStatusTone.CRITICAL
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                val safeCash = splitCash.coerceIn(0, cartTotals.netTotalIqd)
+                                                val safeCredit = splitCredit.coerceIn(0, cartTotals.netTotalIqd - safeCash)
+                                                val safeCard = (cartTotals.netTotalIqd - safeCash - safeCredit).coerceAtLeast(0)
+                                                splitCashText = safeCash.toString()
+                                                splitCreditText = safeCredit.toString()
+                                                splitCardText = safeCard.toString()
+                                                lastSplitNetTotal = cartTotals.netTotalIqd
+                                            },
+                                            modifier = Modifier.heightIn(min = 48.dp).testTag("pos_split_autobalance_button")
+                                        ) { Text("توازن تلقائي") }
+                                    }
+                                }
+                            }
+                            if (cartTotals.netTotalIqd > 0) {
+                                val diffMessage = when {
+                                    splitDiff > 0 -> "المتبقي للتوزيع: ${SimulationCalculators.formatIqd(splitDiff)} — يجب موازنة الإجمالي قبل البيع."
+                                    splitDiff < 0 -> "مبلغ زائد عن الصافي: ${SimulationCalculators.formatIqd(-splitDiff)} — عدّل القيم أو اضغط توازن تلقائي."
+                                    else -> "التوزيع متوازن ومطابق لصافي الفاتورة."
+                                }
+                                val diffTone = when {
+                                    splitDiff > 0 -> BusinessStatusTone.WARNING
+                                    splitDiff < 0 -> BusinessStatusTone.CRITICAL
+                                    else -> BusinessStatusTone.SUCCESS
+                                }
+                                PharmaInlineBanner(
+                                    message = diffMessage,
+                                    tone = diffTone,
+                                    modifier = Modifier.testTag("pos_split_diff_banner")
+                                )
+                            }
+                        }
+                    }
+
+                    if (requiresCustomerContext) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                value = creditCustomerName,
+                                onValueChange = { creditCustomerName = it },
+                                label = { Text("اسم العميل أو مرجع الذمة (مطلوب)") },
+                                placeholder = { Text("مثال: صيدلية الشفاء / حساب ذمم 1") },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.PersonOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                supportingText = {
+                                    Text(
+                                        if (trimmedCustomerName.isEmpty()) {
+                                            "مطلوب لإتمام البيع الآجل كمرجع عرض محلي على الفاتورة (تبقى الذمم تجميعية في السجل المالي)."
+                                        } else {
+                                            "سيظهر هذا المرجع بوضوح في الفاتورة والإيصال."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                isError = trimmedCustomerName.isEmpty(),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pos_credit_customer_input")
+                            )
+                            if (trimmedCustomerName.isEmpty()) {
+                                PharmaInlineBanner(
+                                    message = "يرجى إدخال اسم العميل أو مرجع الذمة قبل إتمام البيع الآجل.",
+                                    tone = BusinessStatusTone.WARNING,
+                                    modifier = Modifier.testTag("pos_credit_customer_error")
+                                )
+                            }
+                        }
+                    }
+
+                    if (!canCompleteSale && state.activeCart.isNotEmpty() && state.activeShiftId != null) {
+                        val hint = when {
+                            !splitValid && splitDiff > 0 -> "لا يمكن إتمام البيع: متبقٍ ${SimulationCalculators.formatIqd(splitDiff)} غير موزّع."
+                            !splitValid && splitDiff < 0 -> "لا يمكن إتمام البيع: التوزيع يتجاوز الصافي بمقدار ${SimulationCalculators.formatIqd(-splitDiff)}."
+                            !customerContextValid -> "لا يمكن إتمام البيع الآجل قبل إدخال اسم العميل أو مرجع الذمة."
+                            else -> "تحقق من بيانات الدفع قبل الإتمام."
+                        }
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.critical,
+                            modifier = Modifier.testTag("pos_checkout_validation_hint")
+                        )
+                    }
+
+                    Spacer(Modifier.size(2.dp))
+                    Button(
+                        onClick = {
+                            val alloc = if (paymentMode == SimPaymentMode.SPLIT) {
+                                SimPaymentAllocation(cashIqd = splitCash, cardIqd = splitCard, creditIqd = splitCredit)
+                            } else null
+                            val customerRefSnapshot = if (requiresCustomerContext) trimmedCustomerName else ""
+                            val res = onDispatch(
+                                SimulationAction.CompleteSale(
+                                    eventId = "ui_pos_sale_${System.nanoTime()}",
+                                    paymentMode = paymentMode,
+                                    customAllocation = alloc
+                                )
+                            )
+                            if (res is SimActionResult.Accepted) {
+                                if (customerRefSnapshot.isNotEmpty() && res.referenceId != null) {
+                                    onAssignInvoiceCustomer(res.referenceId, customerRefSnapshot)
+                                }
+                                creditCustomerName = ""
+                                lastSplitNetTotal = 0
+                            }
+                        },
+                        enabled = canCompleteSale,
+                        interactionSource = ctaInteraction,
                         shape = PharmaTheme.shapes.small,
-                        color = extended.subtleSurface.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, extended.divider),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("pos_cart_line_${med.id}")
+                            .heightIn(min = 52.dp)
+                            .graphicsLayer {
+                                scaleX = ctaScale
+                                scaleY = ctaScale
+                            }
+                            .testTag("pos_complete_sale_button")
                     ) {
-                        val lineTotalText = SimulationCalculators.formatIqd(med.salePriceIqd * line.quantity)
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            if (maxWidth < 420.dp) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = med.tradeName,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${SimulationCalculators.formatIqd(med.salePriceIqd)} للعلبة • متاح $sellable",
-                                        style = PharmaNumericStyles.tableCell,
-                                        color = scheme.onSurfaceVariant
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_dec_${med.id}_${System.nanoTime()}", med.id, line.quantity - 1))
-                                            },
-                                            modifier = Modifier.testTag("pos_cart_dec_${med.id}")
-                                        ) {
-                                            Icon(Icons.Filled.Remove, contentDescription = "إنقاص الكمية", modifier = Modifier.size(18.dp))
-                                        }
-                                        Text(
-                                            text = line.quantity.toString(),
-                                            style = PharmaNumericStyles.tableAmount,
-                                            modifier = Modifier.padding(horizontal = 4.dp)
-                                        )
-                                        IconButton(
-                                            onClick = {
-                                                onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_inc_${med.id}_${System.nanoTime()}", med.id, line.quantity + 1))
-                                            },
-                                            modifier = Modifier.testTag("pos_cart_inc_${med.id}")
-                                        ) {
-                                            Icon(Icons.Filled.Add, contentDescription = "زيادة الكمية", modifier = Modifier.size(18.dp))
-                                        }
-                                        Spacer(modifier = Modifier.weight(1f))
-                                        Text(
-                                            text = lineTotalText,
-                                            style = PharmaNumericStyles.tableAmount,
-                                            color = scheme.primary
-                                        )
-                                        IconButton(
-                                            onClick = {
-                                                onDispatch(SimulationAction.RemoveFromCart("ui_pos_rm_${med.id}_${System.nanoTime()}", med.id))
-                                            },
-                                            modifier = Modifier.testTag("pos_cart_rm_${med.id}")
-                                        ) {
-                                            Icon(Icons.Filled.Delete, contentDescription = "حذف من السلة", tint = extended.critical, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
-                            } else {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = med.tradeName,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "$lineTotalText • متاح $sellable",
-                                            style = PharmaNumericStyles.tableCell,
-                                            color = scheme.onSurfaceVariant
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_dec_${med.id}_${System.nanoTime()}", med.id, line.quantity - 1))
-                                        },
-                                        modifier = Modifier.testTag("pos_cart_dec_${med.id}")
-                                    ) {
-                                        Icon(Icons.Filled.Remove, contentDescription = "إنقاص الكمية", modifier = Modifier.size(16.dp))
-                                    }
-                                    Text(line.quantity.toString(), style = PharmaNumericStyles.tableAmount)
-                                    IconButton(
-                                        onClick = {
-                                            onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_inc_${med.id}_${System.nanoTime()}", med.id, line.quantity + 1))
-                                        },
-                                        modifier = Modifier.testTag("pos_cart_inc_${med.id}")
-                                    ) {
-                                        Icon(Icons.Filled.Add, contentDescription = "زيادة الكمية", modifier = Modifier.size(16.dp))
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            onDispatch(SimulationAction.RemoveFromCart("ui_pos_rm_${med.id}_${System.nanoTime()}", med.id))
-                                        },
-                                        modifier = Modifier.testTag("pos_cart_rm_${med.id}")
-                                    ) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "حذف من السلة", tint = extended.critical, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Discount selector
-                HorizontalDivider(color = extended.divider)
-                Text("الخصم التجريبي (%)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf(0, 5, 10, 15, 20), key = { it }) { pct ->
-                        FilterChip(
-                            selected = state.cartDiscountPercent == pct,
-                            onClick = {
-                                onDispatch(SimulationAction.SetCartDiscount("ui_pos_disc_${pct}_${System.nanoTime()}", pct))
-                            },
-                            label = { Text("$pct%") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = scheme.primaryContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp)
+                        Icon(
+                            imageVector = if (state.activeShiftId == null) Icons.Filled.Lock else Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (state.activeShiftId == null) "افتح وردية أولاً لإتمام البيع"
+                            else "إتمام البيع التجريبي (${SimulationCalculators.formatIqd(cartTotals.netTotalIqd)})",
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
-
-                // Totals
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("المجموع الفرعي", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    Text(SimulationCalculators.formatIqd(cartTotals.subtotalIqd), style = PharmaNumericStyles.tableAmount)
-                }
-                if (cartTotals.discountIqd > 0) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("الخصم (${state.cartDiscountPercent}%)", style = MaterialTheme.typography.bodySmall, color = extended.warning)
-                        Text("-${SimulationCalculators.formatIqd(cartTotals.discountIqd)}", style = PharmaNumericStyles.tableAmount, color = extended.warning)
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("الصافي المستحق", style = MaterialTheme.typography.titleSmall)
-                    Text(SimulationCalculators.formatIqd(cartTotals.netTotalIqd), style = PharmaNumericStyles.kpiValue, color = scheme.primary, modifier = Modifier.testTag("pos_net_total"))
-                }
-
-                // Payment mode
-                HorizontalDivider(color = extended.divider)
-                Text("طريقة الدفع (توضيحية)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SimPaymentMode.entries, key = { it.name }) { mode ->
-                        FilterChip(
-                            selected = paymentMode == mode,
-                            onClick = {
-                                paymentModeName = mode.name
-                                if (mode == SimPaymentMode.SPLIT) {
-                                    val half = cartTotals.netTotalIqd / 2
-                                    splitCashText = half.toString()
-                                    splitCardText = (cartTotals.netTotalIqd - half).toString()
-                                    splitCreditText = "0"
-                                }
-                            },
-                            label = { Text(mode.labelAr, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = extended.successContainer,
-                                selectedLabelColor = scheme.primary
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("pos_pay_${mode.name}")
-                        )
-                    }
-                }
-
-                if (paymentMode == SimPaymentMode.SPLIT) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            if (maxWidth < 520.dp) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(
-                                        value = splitCashText,
-                                        onValueChange = { splitCashText = it.filter(Char::isDigit) },
-                                        label = { Text("نقدي (IQD)") },
-                                        supportingText = { Text(SimulationCalculators.formatIqd(splitCash), style = PharmaNumericStyles.badge) },
-                                        singleLine = true,
-                                        textStyle = PharmaNumericStyles.tableAmount,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.fillMaxWidth().testTag("pos_split_cash_input")
-                                    )
-                                    OutlinedTextField(
-                                        value = splitCardText,
-                                        onValueChange = { splitCardText = it.filter(Char::isDigit) },
-                                        label = { Text("بطاقة (IQD)") },
-                                        supportingText = { Text(SimulationCalculators.formatIqd(splitCard), style = PharmaNumericStyles.badge) },
-                                        singleLine = true,
-                                        textStyle = PharmaNumericStyles.tableAmount,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.fillMaxWidth().testTag("pos_split_card_input")
-                                    )
-                                    OutlinedTextField(
-                                        value = splitCreditText,
-                                        onValueChange = { splitCreditText = it.filter(Char::isDigit) },
-                                        label = { Text("ذمم (IQD)") },
-                                        supportingText = { Text(SimulationCalculators.formatIqd(splitCredit), style = PharmaNumericStyles.badge) },
-                                        singleLine = true,
-                                        textStyle = PharmaNumericStyles.tableAmount,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.fillMaxWidth().testTag("pos_split_credit_input")
-                                    )
-                                }
-                            } else {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(
-                                        value = splitCashText,
-                                        onValueChange = { splitCashText = it.filter(Char::isDigit) },
-                                        label = { Text("نقدي") },
-                                        supportingText = { Text(SimulationCalculators.formatIqd(splitCash), style = PharmaNumericStyles.badge, maxLines = 1) },
-                                        singleLine = true,
-                                        textStyle = PharmaNumericStyles.tableAmount,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f).testTag("pos_split_cash_input")
-                                    )
-                                    OutlinedTextField(
-                                        value = splitCardText,
-                                        onValueChange = { splitCardText = it.filter(Char::isDigit) },
-                                        label = { Text("بطاقة") },
-                                        supportingText = { Text(SimulationCalculators.formatIqd(splitCard), style = PharmaNumericStyles.badge, maxLines = 1) },
-                                        singleLine = true,
-                                        textStyle = PharmaNumericStyles.tableAmount,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f).testTag("pos_split_card_input")
-                                    )
-                                    OutlinedTextField(
-                                        value = splitCreditText,
-                                        onValueChange = { splitCreditText = it.filter(Char::isDigit) },
-                                        label = { Text("ذمم") },
-                                        supportingText = { Text(SimulationCalculators.formatIqd(splitCredit), style = PharmaNumericStyles.badge, maxLines = 1) },
-                                        singleLine = true,
-                                        textStyle = PharmaNumericStyles.tableAmount,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f).testTag("pos_split_credit_input")
-                                    )
-                                }
-                            }
-                        }
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            if (maxWidth < 380.dp) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    BusinessStatusChip(
-                                        label = "المجموع: ${SimulationCalculators.formatIqd(splitSum)}",
-                                        tone = if (splitValid) BusinessStatusTone.SUCCESS else BusinessStatusTone.CRITICAL
-                                    )
-                                    OutlinedButton(
-                                        onClick = {
-                                            val rem = (cartTotals.netTotalIqd - splitCash - splitCredit).coerceAtLeast(0)
-                                            splitCardText = rem.toString()
-                                        },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    ) { Text("توازن تلقائي") }
-                                }
-                            } else {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    BusinessStatusChip(
-                                        label = "المجموع: ${SimulationCalculators.formatIqd(splitSum)}",
-                                        tone = if (splitValid) BusinessStatusTone.SUCCESS else BusinessStatusTone.CRITICAL
-                                    )
-                                    OutlinedButton(
-                                        onClick = {
-                                            val rem = (cartTotals.netTotalIqd - splitCash - splitCredit).coerceAtLeast(0)
-                                            splitCardText = rem.toString()
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) { Text("توازن تلقائي") }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.size(2.dp))
-                Button(
-                    onClick = {
-                        val alloc = if (paymentMode == SimPaymentMode.SPLIT) {
-                            SimPaymentAllocation(cashIqd = splitCash, cardIqd = splitCard, creditIqd = splitCredit)
-                        } else null
-                        onDispatch(
-                            SimulationAction.CompleteSale(
-                                eventId = "ui_pos_sale_${System.nanoTime()}",
-                                paymentMode = paymentMode,
-                                customAllocation = alloc
-                            )
-                        )
-                    },
-                    enabled = state.activeCart.isNotEmpty() && splitValid && state.activeShiftId != null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("pos_complete_sale_button")
-                ) {
-                    Text(
-                        if (state.activeShiftId == null) "افتح وردية أولاً لإتمام البيع"
-                        else "إتمام البيع التجريبي (${SimulationCalculators.formatIqd(cartTotals.netTotalIqd)})"
-                    )
                 }
             }
         }
@@ -480,5 +781,60 @@ fun PosCartCheckoutPanel(
             },
             onDismiss = { showClearConfirm = false }
         )
+    }
+}
+
+@Composable
+private fun CartStepperGroup(
+    medId: String,
+    quantity: Int,
+    reducedMotion: Boolean,
+    onDec: () -> Unit,
+    onInc: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    Surface(
+        shape = PharmaTheme.shapes.small,
+        color = extended.cardSurface,
+        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+        tonalElevation = PharmaTheme.elevation.flat
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = onDec,
+                modifier = Modifier.testTag("pos_cart_dec_$medId")
+            ) {
+                Icon(Icons.Filled.Remove, contentDescription = "إنقاص الكمية", modifier = Modifier.size(18.dp))
+            }
+            if (!reducedMotion) {
+                AnimatedContent(
+                    targetState = quantity,
+                    transitionSpec = {
+                        fadeIn(tween(PharmaMotion.FAST_MS)) togetherWith fadeOut(tween(PharmaMotion.PRESS_MS))
+                    },
+                    label = "cart_qty_anim"
+                ) { qty ->
+                    Text(
+                        text = qty.toString(),
+                        style = PharmaNumericStyles.tableAmount,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = quantity.toString(),
+                    style = PharmaNumericStyles.tableAmount,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+            IconButton(
+                onClick = onInc,
+                modifier = Modifier.testTag("pos_cart_inc_$medId")
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = "زيادة الكمية", modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }

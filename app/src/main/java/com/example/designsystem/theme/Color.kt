@@ -86,8 +86,19 @@ data class PharmaExtendedColors(
     val hoverSurface: Color,
     val textTertiary: Color,
     val chartBaseline: Color,
+    val chartBaselineTop: Color,
     val chartLive: Color,
-    val chartAccent: Color
+    val chartLiveTop: Color,
+    val chartSelectionHalo: Color,
+    val chartAccent: Color,
+    val heroStart: Color,
+    val heroEnd: Color,
+    val heroGlow: Color,
+    val heroBorder: Color,
+    val heroOnSurface: Color,
+    val heroOnSurfaceMuted: Color,
+    val ambientGlow: Color,
+    val specularBorder: Color
 )
 
 val LightPharmaExtendedColors = PharmaExtendedColors(
@@ -110,9 +121,20 @@ val LightPharmaExtendedColors = PharmaExtendedColors(
     subtleSurface = LightGraySurface,
     hoverSurface = LightSurfaceHover,
     textTertiary = TextTertiaryLight,
-    chartBaseline = Color(0xFF8AA8BE),
+    chartBaseline = Color(0xFF7D9DB5),
+    chartBaselineTop = Color(0xFF9FBBD0),
     chartLive = PharmaGreenDark,
-    chartAccent = InfoBlue
+    chartLiveTop = Color(0xFF1E8A66),
+    chartSelectionHalo = Color(0x1F0B5D42),
+    chartAccent = InfoBlue,
+    heroStart = Color(0xFF0C6849),
+    heroEnd = Color(0xFF073E2C),
+    heroGlow = Color(0x3828A97C),
+    heroBorder = Color(0x2EFFFFFF),
+    heroOnSurface = PureWhite,
+    heroOnSurfaceMuted = Color(0xD1E6F5EE),
+    ambientGlow = Color(0x120B5D42),
+    specularBorder = Color(0x99FFFFFF)
 )
 
 val DarkPharmaExtendedColors = PharmaExtendedColors(
@@ -135,7 +157,18 @@ val DarkPharmaExtendedColors = PharmaExtendedColors(
     subtleSurface = DarkSurfaceVariant,
     hoverSurface = DarkSurfaceHover,
     textTertiary = DarkTextTertiary,
-    chartBaseline = Color(0xFF4F6F85),
+    chartBaseline = Color(0xFF47667B),
+    chartBaselineTop = Color(0xFF6A8EA7),
     chartLive = DarkGreenPrimary,
-    chartAccent = DarkInfoBlue
+    chartLiveTop = Color(0xFF83E4BA),
+    chartSelectionHalo = Color(0x265BC999),
+    chartAccent = DarkInfoBlue,
+    heroStart = Color(0xFF11402E),
+    heroEnd = Color(0xFF0A241A),
+    heroGlow = Color(0x335BC999),
+    heroBorder = Color(0x3D5BC999),
+    heroOnSurface = DarkTextPrimary,
+    heroOnSurfaceMuted = Color(0xCCB9D8CB),
+    ambientGlow = Color(0x175BC999),
+    specularBorder = Color(0x265BC999)
 )

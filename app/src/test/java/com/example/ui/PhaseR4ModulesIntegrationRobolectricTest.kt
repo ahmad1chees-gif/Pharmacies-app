@@ -65,11 +65,11 @@ class PhaseR4ModulesIntegrationRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("workspace_module_sec_06").assertIsDisplayed()
 
-        // Select approved prescription rx_503 from list
+        // Select approved prescription rx_503 from list (substring matches compact side-by-side master row)
         composeTestRule.onNodeWithTag("rx_lazy_column")
-            .performScrollToNode(hasText("RX-2026-503"))
+            .performScrollToNode(hasText("RX-2026-503", substring = true))
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("RX-2026-503").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("RX-2026-503", substring = true).performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Send approved prescription to POS (navigates to Module 04)

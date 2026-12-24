@@ -126,7 +126,8 @@ sealed interface SimulationAction {
         override val eventId: String,
         val supplierId: String,
         val amountIqd: Int,
-        val note: String = ""
+        val note: String = "",
+        val targetInvoiceEntryId: String? = null
     ) : SimulationAction
 
     data class CollectCustomerDebt(

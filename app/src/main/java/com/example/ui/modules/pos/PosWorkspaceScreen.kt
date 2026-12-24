@@ -1,40 +1,56 @@
 package com.example.ui.modules.pos
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,10 +58,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.designsystem.theme.PharmaMotion
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
 import com.example.simulation.action.SimulationAction
@@ -56,7 +76,9 @@ import com.example.simulation.model.SimMedicineCategory
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.DocumentPreviewSurface
+import com.example.ui.components.PharmaCountPill
 import com.example.ui.components.PharmaDataTable
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
@@ -64,6 +86,9 @@ import com.example.ui.components.PharmaTabItem
 import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.TableToolbar
+import com.example.ui.navigation.WorkspaceEntityType
+import com.example.ui.navigation.WorkspaceModule
+import com.example.ui.navigation.WorkspaceNavRequest
 
 private enum class PosTab(val labelAr: String, val testTag: String) {
     SELL("نقطة البيع (POS)", "pos_tab_sell"),
@@ -71,48 +96,116 @@ private enum class PosTab(val labelAr: String, val testTag: String) {
 }
 
 /**
- * Operational Module 04 (Sales & Point of Sale) for Phase R3.
- * - Expanded (>= 840.dp): True split catalog + persistent cart & checkout panel side-by-side.
- * - Compact / Medium: Catalog with persistent bottom cart summary bar opening the cart sheet.
+ * Operational Module 04 (Sales & Point of Sale) — upgraded in Phase G3-A.
+ * - Wide (>= 720.dp): True split catalog + persistent checkout dock side-by-side.
+ * - Compact / Medium: Catalog with elevated persistent bottom cart summary bar opening the cart sheet.
  * Zero real payment processing; strictly in-memory via [SimulationAction].
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PosWorkspaceScreen(
     state: SimulationState,
     onDispatch: (SimulationAction) -> SimActionResult,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    invoiceCustomerRefs: Map<String, String> = emptyMap(),
+    onAssignInvoiceCustomer: (String, String) -> Unit = { _, _ -> },
+    navRequest: WorkspaceNavRequest? = null,
+    onConsumeNavRequest: (Long) -> Unit = {},
+    onOpenMedicine: (String) -> Unit = {},
+    onOpenInventoryForMedicine: (String) -> Unit = {},
+    onOpenInventoryBatch: (String) -> Unit = {},
+    onReturnToModule: (WorkspaceModule) -> Unit = {}
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
+    val reducedMotion = PharmaTheme.reducedMotion
 
     var selectedTabName by rememberSaveable { mutableStateOf(PosTab.SELL.name) }
     val selectedTab = PosTab.entries.firstOrNull { it.name == selectedTabName } ?: PosTab.SELL
 
     var query by rememberSaveable { mutableStateOf("") }
     var categoryKey by rememberSaveable { mutableStateOf("ALL") }
+    var focusedMedicineId by rememberSaveable { mutableStateOf<String?>(null) }
+    var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
     var showMobileCartSheet by rememberSaveable { mutableStateOf(false) }
     var issuedInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(navRequest?.requestId) {
+        if (navRequest != null) {
+            originModuleId = navRequest.sourceModule?.id
+            when (navRequest.entityType) {
+                WorkspaceEntityType.INVOICE -> {
+                    selectedTabName = PosTab.INVOICES.name
+                    val targetId = navRequest.entityId
+                    if (!targetId.isNullOrBlank() && state.invoices.any { it.id == targetId }) {
+                        pendingInvoiceId = targetId
+                    } else {
+                        feedbackMessage = "الفاتورة المطلوبة (${targetId.orEmpty()}) غير موجودة حالياً."
+                        feedbackIsError = true
+                    }
+                }
+                WorkspaceEntityType.MEDICINE -> {
+                    selectedTabName = PosTab.SELL.name
+                    val targetId = navRequest.entityId
+                    val targetMed = targetId?.let { id -> state.medicines.firstOrNull { it.id == id } }
+                    if (targetMed != null) {
+                        focusedMedicineId = targetMed.id
+                        if (categoryKey != "ALL" && targetMed.category.name != categoryKey) {
+                            categoryKey = "ALL"
+                        }
+                    } else {
+                        feedbackMessage = "الدواء المطلوب (${targetId.orEmpty()}) غير موجود حالياً."
+                        feedbackIsError = true
+                    }
+                }
+                else -> Unit
+            }
+            onConsumeNavRequest(navRequest.requestId)
+        }
+    }
+
+    val originModule = remember(originModuleId) {
+        originModuleId?.let { id -> WorkspaceModule.entries.firstOrNull { it.id == id } }
+    }
+    val focusedMedicine = remember(state.medicines, focusedMedicineId) {
+        focusedMedicineId?.let { id -> state.medicines.firstOrNull { it.id == id } }
+    }
+
+    BackHandler(enabled = selectedTab != PosTab.SELL && !showMobileCartSheet && issuedInvoiceId == null) {
+        selectedTabName = PosTab.SELL.name
+    }
+
+    val activeShift = remember(state.shifts, state.activeShiftId) {
+        state.activeShiftId?.let { id -> state.shifts.firstOrNull { it.id == id } }
+    }
     val cartTotals = remember(state.activeCart, state.medicines, state.cartDiscountPercent) {
         SimulationSelectors.cartTotals(state)
+    }
+    val cartQtyByMed = remember(state.activeCart) {
+        state.activeCart.associate { it.medicineId to it.quantity }
     }
     val stockByMed = remember(state.medicines, state.batches) {
         state.medicines.associate { it.id to SimulationSelectors.sellableStockFor(state, it.id) }
     }
-    val filteredProducts = remember(state.medicines, query, categoryKey) {
-        val q = query.trim().lowercase()
-        state.medicines.filter { med ->
-            val matchQuery = q.isEmpty() ||
-                med.tradeName.lowercase().contains(q) ||
-                med.genericName.lowercase().contains(q) ||
-                med.strength.lowercase().contains(q)
-            val matchCat = categoryKey == "ALL" || med.category.name == categoryKey
-            matchQuery && matchCat
+    val filteredProducts = remember(state.medicines, query, categoryKey, focusedMedicineId) {
+        if (focusedMedicineId != null) {
+            val focused = state.medicines.firstOrNull { it.id == focusedMedicineId }
+            if (focused != null) listOf(focused) else emptyList()
+        } else {
+            val q = query.trim().lowercase()
+            state.medicines.filter { med ->
+                val matchQuery = q.isEmpty() ||
+                    med.tradeName.lowercase().contains(q) ||
+                    med.genericName.lowercase().contains(q) ||
+                    med.strength.lowercase().contains(q)
+                val matchCat = categoryKey == "ALL" || med.category.name == categoryKey
+                matchQuery && matchCat
+            }
         }
     }
 
@@ -135,217 +228,446 @@ fun PosWorkspaceScreen(
         result
     }
 
-    Column(
+    val ambientWash = remember(extended) {
+        Brush.verticalGradient(
+            colors = listOf(extended.ambientGlow, Color.Transparent)
+        )
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("workspace_module_sec_04")
     ) {
-        PharmaPageHeader(
-            title = "نقطة البيع والفواتير",
-            subtitle = "صرف سريع من الدفعات المؤهلة FEFO مع سلة مستمرة وإدارة المرتجعات",
-            icon = Icons.Filled.PointOfSale,
-            statusBadge = { BusinessStatusChip("تجريبي • بدون دفع حقيقي", BusinessStatusTone.WARNING) }
+        // Subtle ambient emerald depth wash consistent with Dashboard (zero bitmaps)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .background(ambientWash)
         )
 
-        PharmaTabStrip(
-            tabs = PosTab.entries.map { tab ->
-                PharmaTabItem(
-                    id = tab.name,
-                    label = tab.labelAr,
-                    testTag = tab.testTag,
-                    count = if (tab == PosTab.INVOICES) state.invoices.size else null
-                )
-            },
-            selectedTabId = selectedTab.name,
-            onSelectTab = { selectedTabName = it }
-        )
-
-        if (feedbackMessage != null) {
-            PharmaInlineBanner(
-                message = feedbackMessage.orEmpty(),
-                tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
-                onDismiss = { feedbackMessage = null },
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .testTag("pos_feedback_banner")
+        Column(modifier = Modifier.fillMaxSize()) {
+            PharmaPageHeader(
+                title = "نقطة البيع والفواتير",
+                subtitle = "صرف سريع من الدفعات المؤهلة FEFO مع سلة مستمرة وإدارة المرتجعات",
+                icon = Icons.Filled.PointOfSale,
+                statusBadge = { BusinessStatusChip("تجريبي • بدون دفع حقيقي", BusinessStatusTone.WARNING) }
             )
-        }
 
-        when (selectedTab) {
-            PosTab.SELL -> {
-                BoxWithConstraints(
+            PharmaTabStrip(
+                tabs = PosTab.entries.map { tab ->
+                    PharmaTabItem(
+                        id = tab.name,
+                        label = tab.labelAr,
+                        testTag = tab.testTag,
+                        count = if (tab == PosTab.INVOICES) state.invoices.size else null
+                    )
+                },
+                selectedTabId = selectedTab.name,
+                onSelectTab = { selectedTabName = it }
+            )
+
+            if (originModule != null) {
+                ContextualOriginBar(
+                    sourceModule = originModule,
+                    onReturn = {
+                        originModuleId = null
+                        onReturnToModule(originModule)
+                    },
+                    onDismiss = { originModuleId = null },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = feedbackMessage != null,
+                enter = fadeIn(tween(if (reducedMotion) 0 else PharmaMotion.FAST_MS)),
+                exit = fadeOut(tween(if (reducedMotion) 0 else PharmaMotion.ALERT_EXIT_MS))
+            ) {
+                PharmaInlineBanner(
+                    message = feedbackMessage.orEmpty(),
+                    tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
+                    onDismiss = { feedbackMessage = null },
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .widthIn(max = spacing.maxWorkspaceWidth)
-                        .align(Alignment.CenterHorizontally)
-                ) {
-                    val isWide = maxWidth >= 720.dp
-                    val catalogContent: @Composable (Modifier) -> Unit = { mod ->
-                        LazyColumn(
-                            modifier = mod,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            item {
-                                Surface(
-                                    shape = PharmaTheme.shapes.medium,
-                                    color = extended.cardSurface,
-                                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
-                                    tonalElevation = PharmaTheme.elevation.card
-                                ) {
-                                    TableToolbar(
-                                        searchQuery = query,
-                                        onSearchChange = { query = it },
-                                        searchPlaceholder = "بحث عن دواء للإضافة للسلة...",
-                                        resultCountText = "${filteredProducts.size} صنف",
-                                        filterOptions = listOf("ALL" to "الكل") + SimMedicineCategory.entries.map { it.name to it.labelAr },
-                                        selectedFilterKey = categoryKey,
-                                        onSelectFilter = { categoryKey = it },
-                                        searchTag = "pos_search_input"
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("pos_feedback_banner")
+                )
+            }
+
+            when (selectedTab) {
+                PosTab.SELL -> {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .widthIn(max = spacing.maxWorkspaceWidth)
+                            .align(Alignment.CenterHorizontally)
+                    ) {
+                        val isWide = maxWidth >= 720.dp
+                        val catalogContent: @Composable (Modifier) -> Unit = { mod ->
+                            LazyColumn(
+                                modifier = mod,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                item(key = "pos_shift_strip") {
+                                    PosShiftStatusStrip(
+                                        activeShift = activeShift,
+                                        invoiceCount = state.invoices.size,
+                                        cartItemCount = cartTotals.itemCount
+                                    )
+                                }
+                                item(key = "pos_toolbar") {
+                                    Surface(
+                                        shape = PharmaTheme.shapes.medium,
+                                        color = extended.cardSurface,
+                                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                                        tonalElevation = PharmaTheme.elevation.focal
+                                    ) {
+                                        TableToolbar(
+                                            searchQuery = query,
+                                            onSearchChange = {
+                                                query = it
+                                                if (focusedMedicineId != null) focusedMedicineId = null
+                                            },
+                                            searchPlaceholder = "بحث عن دواء للإضافة للسلة...",
+                                            resultCountText = "${filteredProducts.size} صنف",
+                                            filterOptions = listOf("ALL" to "الكل") + SimMedicineCategory.entries.map { it.name to it.labelAr },
+                                            selectedFilterKey = categoryKey,
+                                            onSelectFilter = {
+                                                categoryKey = it
+                                                if (focusedMedicineId != null) focusedMedicineId = null
+                                            },
+                                            searchTag = "pos_search_input"
+                                        )
+                                    }
+                                }
+                                if (focusedMedicine != null) {
+                                    item(key = "pos_focused_med_banner") {
+                                        val focusedAvail = stockByMed[focusedMedicine.id] ?: 0
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            FilterChip(
+                                                selected = true,
+                                                onClick = { focusedMedicineId = null },
+                                                label = {
+                                                    Text(
+                                                        text = "التركيز على: ${focusedMedicine.tradeName} (متاح: $focusedAvail)",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                trailingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Close,
+                                                        contentDescription = "إزالة التركيز",
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = scheme.primaryContainer,
+                                                    selectedLabelColor = scheme.primary,
+                                                    selectedTrailingIconColor = scheme.primary
+                                                ),
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("pos_focused_med_chip")
+                                            )
+                                        }
+                                    }
+                                }
+                                item(key = "pos_catalog_table") {
+                                    PharmaDataTable(
+                                        items = filteredProducts,
+                                        keyOf = { it.id },
+                                        selectedKey = focusedMedicineId,
+                                        columns = listOf(
+                                            PharmaTableColumn("المنتج", weight = 1.9f) { med ->
+                                                val inCart = cartQtyByMed[med.id] ?: 0
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Text(
+                                                            med.tradeName,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false)
+                                                        )
+                                                        if (inCart > 0) {
+                                                            PharmaCountPill(text = "×$inCart", selected = true)
+                                                        }
+                                                    }
+                                                    Text(
+                                                        "${med.genericName} • ${med.strength}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = scheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        IconButton(
+                                                            onClick = { onOpenMedicine(med.id) },
+                                                            modifier = Modifier.testTag("pos_med_info_${med.id}")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.Medication,
+                                                                contentDescription = "تفاصيل الدواء ${med.tradeName}",
+                                                                tint = scheme.primary,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                        IconButton(
+                                                            onClick = { onOpenInventoryForMedicine(med.id) },
+                                                            modifier = Modifier.testTag("pos_med_inv_${med.id}")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.Inventory2,
+                                                                contentDescription = "دفعات المخزون لـ ${med.tradeName}",
+                                                                tint = scheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            PharmaTableColumn("السعر", weight = 0.9f, alignEnd = true) { med ->
+                                                Text(SimulationCalculators.formatIqd(med.salePriceIqd), style = PharmaNumericStyles.tableAmount)
+                                            },
+                                            PharmaTableColumn("متاح", weight = 0.75f, alignEnd = true) { med ->
+                                                val avail = stockByMed[med.id] ?: 0
+                                                BusinessStatusChip(
+                                                    avail.toString(),
+                                                    when {
+                                                        avail == 0 -> BusinessStatusTone.CRITICAL
+                                                        avail <= med.reorderLevelPacks -> BusinessStatusTone.WARNING
+                                                        else -> BusinessStatusTone.SUCCESS
+                                                    }
+                                                )
+                                            },
+                                            PharmaTableColumn("إضافة", weight = 0.95f, alignEnd = true) { med ->
+                                                val avail = stockByMed[med.id] ?: 0
+                                                val inCart = cartQtyByMed[med.id] ?: 0
+                                                PosAddButton(
+                                                    medicineName = med.tradeName,
+                                                    availableStock = avail,
+                                                    inCartQuantity = inCart,
+                                                    showLabel = false,
+                                                    testTag = "pos_add_${med.id}",
+                                                    onClick = {
+                                                        dispatchWithFeedback(
+                                                            SimulationAction.AddToCart("ui_pos_add_${med.id}_${System.nanoTime()}", med.id, 1)
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        ),
+                                        compactRowContent = { med ->
+                                            val avail = stockByMed[med.id] ?: 0
+                                            val inCart = cartQtyByMed[med.id] ?: 0
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(
+                                                        med.tradeName,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        "${med.genericName} • ${med.strength}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = scheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        "${SimulationCalculators.formatIqd(med.salePriceIqd)} • متاح للبيع: $avail",
+                                                        style = PharmaNumericStyles.tableCell,
+                                                        color = if (avail > 0) scheme.primary else extended.critical
+                                                    )
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        IconButton(
+                                                            onClick = { onOpenMedicine(med.id) },
+                                                            modifier = Modifier.testTag("pos_med_info_${med.id}")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.Medication,
+                                                                contentDescription = "تفاصيل الدواء ${med.tradeName}",
+                                                                tint = scheme.primary,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                        IconButton(
+                                                            onClick = { onOpenInventoryForMedicine(med.id) },
+                                                            modifier = Modifier.testTag("pos_med_inv_${med.id}")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.Inventory2,
+                                                                contentDescription = "دفعات المخزون لـ ${med.tradeName}",
+                                                                tint = scheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                PosAddButton(
+                                                    medicineName = med.tradeName,
+                                                    availableStock = avail,
+                                                    inCartQuantity = inCart,
+                                                    showLabel = true,
+                                                    testTag = "pos_add_${med.id}",
+                                                    onClick = {
+                                                        dispatchWithFeedback(
+                                                            SimulationAction.AddToCart("ui_pos_add_${med.id}_${System.nanoTime()}", med.id, 1)
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
                                     )
                                 }
                             }
-                            item {
-                                PharmaDataTable(
-                                    items = filteredProducts,
-                                    keyOf = { it.id },
-                                    columns = listOf(
-                                        PharmaTableColumn("المنتج", weight = 1.9f) { med ->
-                                            Column {
-                                                Text(med.tradeName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text("${med.genericName} • ${med.strength}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-                                            }
-                                        },
-                                        PharmaTableColumn("السعر", weight = 0.9f, alignEnd = true) { med ->
-                                            Text(SimulationCalculators.formatIqd(med.salePriceIqd), style = PharmaNumericStyles.tableAmount)
-                                        },
-                                        PharmaTableColumn("متاح", weight = 0.8f, alignEnd = true) { med ->
-                                            val avail = stockByMed[med.id] ?: 0
-                                            BusinessStatusChip(
-                                                avail.toString(),
-                                                when {
-                                                    avail == 0 -> BusinessStatusTone.CRITICAL
-                                                    avail <= med.reorderLevelPacks -> BusinessStatusTone.WARNING
-                                                    else -> BusinessStatusTone.SUCCESS
-                                                }
-                                            )
-                                        },
-                                        PharmaTableColumn("إضافة", weight = 0.9f, alignEnd = true) { med ->
-                                            val avail = stockByMed[med.id] ?: 0
-                                            Button(
-                                                onClick = {
-                                                    dispatchWithFeedback(
-                                                        SimulationAction.AddToCart("ui_pos_add_${med.id}_${System.nanoTime()}", med.id, 1)
-                                                    )
-                                                },
-                                                enabled = avail > 0,
-                                                contentPadding = PaddingValues(horizontal = 10.dp),
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("pos_add_${med.id}")
-                                            ) {
-                                                Icon(Icons.Filled.AddShoppingCart, contentDescription = "إضافة ${med.tradeName}", modifier = Modifier.size(16.dp))
-                                            }
-                                        }
-                                    ),
-                                    compactRowContent = { med ->
-                                        val avail = stockByMed[med.id] ?: 0
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(med.tradeName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text("${SimulationCalculators.formatIqd(med.salePriceIqd)} • متاح للبيع: $avail", style = PharmaNumericStyles.tableCell, color = if (avail > 0) scheme.onSurfaceVariant else extended.critical)
-                                            }
-                                            Button(
-                                                onClick = {
-                                                    dispatchWithFeedback(
-                                                        SimulationAction.AddToCart("ui_pos_add_${med.id}_${System.nanoTime()}", med.id, 1)
-                                                    )
-                                                },
-                                                enabled = avail > 0,
-                                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("pos_add_${med.id}")
-                                            ) {
-                                                Icon(Icons.Filled.AddShoppingCart, contentDescription = "إضافة ${med.tradeName}", modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.size(4.dp))
-                                                Text("أضف")
-                                            }
-                                        }
-                                    }
-                                )
-                            }
                         }
-                    }
 
-                    if (isWide) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(0.dp)
-                        ) {
-                            catalogContent(Modifier.weight(0.56f).fillMaxSize())
-                            Box(
-                                modifier = Modifier
-                                    .weight(0.44f)
-                                    .fillMaxSize()
-                                    .background(extended.subtleSurface.copy(alpha = 0.45f))
-                                    .padding(12.dp)
+                        if (isWide) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.spacedBy(0.dp)
                             ) {
-                                PosCartCheckoutPanel(
-                                    state = state,
-                                    onDispatch = dispatchWithFeedback,
-                                    modifier = Modifier.fillMaxSize()
+                                catalogContent(Modifier.weight(0.56f).fillMaxSize())
+                                VerticalDivider(
+                                    modifier = Modifier.fillMaxHeight(),
+                                    thickness = PharmaTheme.elevation.hairlineWidth,
+                                    color = extended.divider
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(0.44f)
+                                        .fillMaxSize()
+                                        .background(extended.subtleSurface.copy(alpha = 0.45f))
+                                        .padding(14.dp)
+                                ) {
+                                    PosCartCheckoutPanel(
+                                        state = state,
+                                        onDispatch = dispatchWithFeedback,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onAssignInvoiceCustomer = onAssignInvoiceCustomer,
+                                        onOpenMedicine = onOpenMedicine,
+                                        onOpenInventoryForMedicine = onOpenInventoryForMedicine
+                                    )
+                                }
                             }
-                        }
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            catalogContent(Modifier.weight(1f).fillMaxWidth())
-                            // Persistent mobile cart summary bar so cart is never lost
-                            Surface(
-                                color = extended.cardSurface,
-                                tonalElevation = 0.dp,
-                                border = BorderStroke(1.dp, extended.divider),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pos_mobile_cart_bar")
-                            ) {
-                                Row(
+                        } else {
+                            val mobileBtnInteraction = remember { MutableInteractionSource() }
+                            val mobileBtnPressed by mobileBtnInteraction.collectIsPressedAsState()
+                            val mobileBtnScale by animateFloatAsState(
+                                targetValue = if (mobileBtnPressed && !reducedMotion) PharmaMotion.PRESS_SCALE else 1f,
+                                animationSpec = tween(durationMillis = if (reducedMotion) 0 else PharmaMotion.PRESS_MS),
+                                label = "pos_mobile_cart_btn_scale"
+                            )
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                catalogContent(Modifier.weight(1f).fillMaxWidth())
+                                // Elevated persistent mobile cart summary bar
+                                Surface(
+                                    color = extended.elevatedSurface,
+                                    tonalElevation = PharmaTheme.elevation.focal,
+                                    shadowElevation = PharmaTheme.elevation.floating,
+                                    border = BorderStroke(
+                                        PharmaTheme.elevation.hairlineWidth,
+                                        if (cartTotals.itemCount > 0) scheme.primary.copy(alpha = 0.28f) else extended.divider
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .testTag("pos_mobile_cart_bar")
                                 ) {
-                                    Column {
-                                        Text("السلة: ${cartTotals.itemCount} أصناف", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                        Text(SimulationCalculators.formatIqd(cartTotals.netTotalIqd), style = PharmaNumericStyles.kpiValue, color = scheme.primary)
-                                    }
-                                    Button(
-                                        onClick = { showMobileCartSheet = true },
-                                        modifier = Modifier.heightIn(min = 48.dp).testTag("pos_open_cart_button")
-                                    ) {
-                                        Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.size(6.dp))
-                                        Text("عرض السلة والدفع")
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (cartTotals.itemCount > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(2.dp)
+                                                    .background(scheme.primary)
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Text("السلة", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                                    PharmaCountPill(
+                                                        text = "${cartTotals.itemCount} أصناف",
+                                                        selected = cartTotals.itemCount > 0
+                                                    )
+                                                }
+                                                Text(
+                                                    SimulationCalculators.formatIqd(cartTotals.netTotalIqd),
+                                                    style = PharmaNumericStyles.kpiValue,
+                                                    color = scheme.primary
+                                                )
+                                            }
+                                            Button(
+                                                onClick = { showMobileCartSheet = true },
+                                                interactionSource = mobileBtnInteraction,
+                                                shape = PharmaTheme.shapes.small,
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .graphicsLayer {
+                                                        scaleX = mobileBtnScale
+                                                        scaleY = mobileBtnScale
+                                                    }
+                                                    .testTag("pos_open_cart_button")
+                                            ) {
+                                                Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("عرض السلة والدفع", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-            PosTab.INVOICES -> {
-                PosInvoicesReturnsSection(
-                    state = state,
-                    onDispatch = dispatchWithFeedback,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .widthIn(max = spacing.maxWorkspaceWidth)
-                        .align(Alignment.CenterHorizontally)
-                )
+                PosTab.INVOICES -> {
+                    PosInvoicesReturnsSection(
+                        state = state,
+                        onDispatch = dispatchWithFeedback,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .widthIn(max = spacing.maxWorkspaceWidth)
+                            .align(Alignment.CenterHorizontally),
+                        invoiceCustomerRefs = invoiceCustomerRefs,
+                        initialSelectedInvoiceId = pendingInvoiceId,
+                        onConsumeSelectedInvoice = { pendingInvoiceId = null },
+                        onOpenInventoryBatch = onOpenInventoryBatch,
+                        onOpenMedicine = onOpenMedicine
+                    )
+                }
             }
         }
     }
@@ -366,7 +688,10 @@ fun PosWorkspaceScreen(
                 PosCartCheckoutPanel(
                     state = state,
                     onDispatch = dispatchWithFeedback,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    onAssignInvoiceCustomer = onAssignInvoiceCustomer,
+                    onOpenMedicine = onOpenMedicine,
+                    onOpenInventoryForMedicine = onOpenInventoryForMedicine
                 )
             }
         }
@@ -387,11 +712,21 @@ fun PosWorkspaceScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 28.dp)
                     .testTag("pos_issued_receipt_sheet"),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("إيصال البيع التجريبي", style = MaterialTheme.typography.titleMedium)
-                    IconButton(onClick = { issuedInvoiceId = null }) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PosReceiptHeaderSuccess(
+                        invoiceNumber = issuedInvoice.invoiceNumber,
+                        paymentLabel = issuedInvoice.paymentMode.labelAr,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { issuedInvoiceId = null }) {
+                        Icon(Icons.Filled.Close, contentDescription = "إغلاق")
+                    }
                 }
                 DocumentPreviewSurface(
                     documentType = "فاتورة بيع افتراضية",
@@ -401,7 +736,11 @@ fun PosWorkspaceScreen(
                 ) {
                     issuedInvoice.lines.forEach { line ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${line.medicineName} × ${line.quantity}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text(
+                                "${line.medicineName} × ${line.quantity}",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
                             Text(SimulationCalculators.formatIqd(line.lineSubtotalIqd), style = PharmaNumericStyles.tableAmount)
                         }
                     }
@@ -411,20 +750,43 @@ fun PosWorkspaceScreen(
                         Text(SimulationCalculators.formatIqd(issuedInvoice.discountIqd), style = PharmaNumericStyles.tableCell)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("صافي الفاتورة (${issuedInvoice.paymentMode.labelAr})", style = MaterialTheme.typography.titleSmall)
+                        Text("صافي الفاتورة (${issuedInvoice.paymentMode.labelAr})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(SimulationCalculators.formatIqd(issuedInvoice.netTotalIqd), style = PharmaNumericStyles.kpiValue, color = scheme.primary)
                     }
-                    Text(
-                        "التوزيع: نقد ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cashIqd)} • بطاقة ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cardIqd)} • ذمم ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.creditIqd)}",
-                        style = PharmaNumericStyles.tableCell,
-                        color = scheme.onSurfaceVariant
-                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        BusinessStatusChip("نقد: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cashIqd)}", BusinessStatusTone.SUCCESS)
+                        BusinessStatusChip("بطاقة: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cardIqd)}", BusinessStatusTone.INFO)
+                        BusinessStatusChip("ذمم: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.creditIqd)}", BusinessStatusTone.WARNING)
+                    }
+                    val issuedCustomerRef = invoiceCustomerRefs[issuedInvoice.id]
+                    if (!issuedCustomerRef.isNullOrBlank()) {
+                        Text(
+                            "العميل / مرجع الذمة: $issuedCustomerRef",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.primary,
+                            modifier = Modifier.testTag("pos_receipt_customer_ref")
+                        )
+                    }
                     if (issuedInvoice.linkedPrescriptionNumber != null) {
                         PharmaInlineBanner(
                             message = "صرف مرتبط بالوصفة: ${issuedInvoice.linkedPrescriptionNumber}",
                             tone = BusinessStatusTone.SUCCESS
                         )
                     }
+                }
+                OutlinedButton(
+                    onClick = { issuedInvoiceId = null },
+                    shape = PharmaTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("pos_receipt_new_sale_button")
+                ) {
+                    Text("إصدار فاتورة جديدة", fontWeight = FontWeight.Bold)
                 }
             }
         }

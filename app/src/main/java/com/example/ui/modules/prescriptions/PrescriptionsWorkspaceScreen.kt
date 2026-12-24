@@ -106,6 +106,13 @@ fun PrescriptionsWorkspaceScreen(
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
 
+    androidx.activity.compose.BackHandler(enabled = selectedRxId != null && !showCreateSheet && rejectTargetRxId == null) {
+        selectedRxId = null
+    }
+    androidx.activity.compose.BackHandler(enabled = selectedRxId == null && selectedTab != RxTab.QUEUE && !showCreateSheet && rejectTargetRxId == null) {
+        selectedTabName = RxTab.QUEUE.name
+    }
+
     val stats = remember(state.prescriptions) { SimulationR4Selectors.prescriptionStats(state) }
     val medById = remember(state.medicines) { state.medicines.associateBy { it.id } }
 

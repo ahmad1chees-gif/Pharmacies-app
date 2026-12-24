@@ -1,12 +1,17 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,10 +38,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +56,7 @@ import com.example.designsystem.theme.PharmaTheme
 
 /**
  * Adaptive Master-Detail container:
- * - On wide screens (>= 840.dp): places master list and detail pane side-by-side.
+ * - On wide content panes (>= 720.dp, incl. 1024dp tablets with open 244dp sidebar): places master list and detail pane side-by-side.
  * - On narrower screens: transitions smoothly between master list and detail pane.
  */
 @Composable
@@ -61,7 +69,7 @@ fun MasterDetailPane(
     detailWeight: Float = 0.42f
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        if (maxWidth >= 840.dp) {
+        if (maxWidth >= 720.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -104,8 +112,9 @@ fun DocumentPreviewSurface(
         modifier = modifier.fillMaxWidth(),
         shape = PharmaTheme.shapes.medium,
         color = extended.cardSurface,
-        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.borderStrong.copy(alpha = 0.7f)),
-        tonalElevation = PharmaTheme.elevation.card
+        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.borderStrong.copy(alpha = 0.72f)),
+        tonalElevation = PharmaTheme.elevation.focal,
+        shadowElevation = PharmaTheme.elevation.floating
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Signature emerald brand bar for vouchers/documents
@@ -291,7 +300,8 @@ fun ConfirmationDialog(
 
 /**
  * Unified KPI card shared across Dashboard, Analytics, and operational modules.
- * Displays a restrained accent rail, optional icon/drill-down indicator, crisp tabular value, and status line.
+ * Displays a restrained accent rail or icon badge, crisp tabular value (optionally animated),
+ * status line, optional bottom micro-visualization slot, and subtle press feedback.
  */
 @Composable
 fun KpiStripCell(
@@ -302,10 +312,26 @@ fun KpiStripCell(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     showInfoHint: Boolean = false,
+    animateValue: Boolean = false,
+    bottomContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
+    val reducedMotion = PharmaTheme.reducedMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && onClick != null && !reducedMotion) PharmaMotion.PRESS_SCALE else 1f,
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else PharmaMotion.PRESS_MS),
+        label = "kpi_press_scale"
+    )
+    val borderColor = if (isPressed && onClick != null) {
+        accentColor.copy(alpha = 0.40f)
+    } else {
+        extended.divider
+    }
+
     val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier
@@ -321,8 +347,8 @@ fun KpiStripCell(
                 if (icon != null) {
                     Box(
                         modifier = Modifier
-                            .size(22.dp)
-                            .clip(PharmaTheme.shapes.extraSmall)
+                            .size(26.dp)
+                            .clip(PharmaTheme.shapes.small)
                             .background(accentColor.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -330,7 +356,7 @@ fun KpiStripCell(
                             imageVector = icon,
                             contentDescription = null,
                             tint = accentColor,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 } else {
@@ -358,13 +384,32 @@ fun KpiStripCell(
                 }
             }
             Spacer(modifier = Modifier.height(1.dp))
-            Text(
-                text = value,
-                style = PharmaNumericStyles.kpiValue,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (animateValue && !reducedMotion) {
+                AnimatedContent(
+                    targetState = value,
+                    transitionSpec = {
+                        (fadeIn(tween(PharmaMotion.FAST_MS)) + slideInVertically(tween(PharmaMotion.FAST_MS)) { it / 4 }) togetherWith
+                            (fadeOut(tween(PharmaMotion.PRESS_MS)) + slideOutVertically(tween(PharmaMotion.PRESS_MS)) { -it / 4 })
+                    },
+                    label = "kpi_value_roll"
+                ) { displayValue ->
+                    Text(
+                        text = displayValue,
+                        style = PharmaNumericStyles.kpiValue,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Text(
+                    text = value,
+                    style = PharmaNumericStyles.kpiValue,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Text(
                 text = supportingText,
                 style = MaterialTheme.typography.labelSmall,
@@ -373,20 +418,34 @@ fun KpiStripCell(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (bottomContent != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                bottomContent()
+            }
         }
     }
+
+    val scaledModifier = modifier
+        .heightIn(min = 84.dp)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            modifier = modifier.heightIn(min = 84.dp),
+            interactionSource = interactionSource,
+            modifier = scaledModifier,
             shape = PharmaTheme.shapes.medium,
             color = extended.cardSurface,
-            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
-            tonalElevation = PharmaTheme.elevation.card
+            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, borderColor),
+            tonalElevation = PharmaTheme.elevation.focal,
+            shadowElevation = PharmaTheme.elevation.focal
         ) { body() }
     } else {
         Surface(
-            modifier = modifier.heightIn(min = 84.dp),
+            modifier = scaledModifier,
             shape = PharmaTheme.shapes.medium,
             color = extended.cardSurface,
             border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),

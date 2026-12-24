@@ -37,13 +37,22 @@ class MainActivity : ComponentActivity() {
                 ThemePreference.DARK -> true
             }
 
-            PharmaceuticalEcosystemTheme(darkTheme = darkTheme) {
+            PharmaceuticalEcosystemTheme(
+                darkTheme = darkTheme,
+                motionPreference = prefs.motionPreference
+            ) {
                 WorkspaceShell(
                     appContainer = appContainer,
                     themePreference = prefs.themePreference,
                     onSelectTheme = { nextTheme ->
                         scope.launch {
                             appContainer.showcasePreferencesRepository.setThemePreference(nextTheme)
+                        }
+                    },
+                    motionPreference = prefs.motionPreference,
+                    onSelectMotionPreference = { nextMotion ->
+                        scope.launch {
+                            appContainer.showcasePreferencesRepository.setMotionPreference(nextMotion)
                         }
                     }
                 )

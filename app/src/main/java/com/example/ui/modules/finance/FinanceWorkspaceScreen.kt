@@ -442,6 +442,7 @@ fun FinanceWorkspaceScreen(
                             HorizontalDivider(color = extended.divider)
                             state.suppliers.forEach { sup ->
                                 val outstanding = SimulationSelectors.supplierOutstandingIqd(state, sup.id)
+                                val unallocated = SimulationSelectors.unallocatedSupplierPaymentsIqd(state, sup.id)
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -450,6 +451,14 @@ fun FinanceWorkspaceScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(sup.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("المستحق: ${SimulationCalculators.formatIqd(outstanding)}", style = PharmaNumericStyles.tableCell, color = if (outstanding > 0) extended.critical else scheme.onSurfaceVariant)
+                                        if (unallocated > 0) {
+                                            Text(
+                                                "دفعات غير مخصصة: ${SimulationCalculators.formatIqd(unallocated)}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = extended.warning,
+                                                modifier = Modifier.testTag("fin_sup_unallocated_${sup.id}")
+                                            )
+                                        }
                                     }
                                     OutlinedButton(
                                         onClick = { paySupplierId = sup.id },
@@ -499,17 +508,29 @@ fun FinanceWorkspaceScreen(
     }
     if (paySupplier != null) {
         val outstanding = SimulationSelectors.supplierOutstandingIqd(state, paySupplier.id)
+        val unallocated = SimulationSelectors.unallocatedSupplierPaymentsIqd(state, paySupplier.id)
+        val openInvoices = remember(state.financialEntries, paySupplier.id) {
+            SimulationSelectors.supplierInvoicePaymentSummaries(state, paySupplier.id)
+                .filter { it.remainingIqd > 0 }
+        }
+        val poNumberById = remember(state.purchaseOrders) {
+            state.purchaseOrders.associate { it.id to it.poNumber }
+        }
         FinanceSupplierPayDialog(
             supplierName = paySupplier.name,
             outstandingIqd = outstanding,
+            openInvoices = openInvoices,
+            unallocatedPaymentsIqd = unallocated,
+            poNumberById = poNumberById,
             onDismiss = { paySupplierId = null },
-            onSubmit = { amount, note ->
+            onSubmit = { amount, note, targetInvoiceEntryId ->
                 val res = dispatchWithFeedback(
                     SimulationAction.RecordSupplierPayment(
                         eventId = "ui_fin_pay_${paySupplier.id}_${System.nanoTime()}",
                         supplierId = paySupplier.id,
                         amountIqd = amount,
-                        note = note
+                        note = note,
+                        targetInvoiceEntryId = targetInvoiceEntryId
                     )
                 )
                 if (res is SimActionResult.Accepted) paySupplierId = null
@@ -522,10 +543,16 @@ fun FinanceWorkspaceScreen(
         previewEntryId?.let { id -> state.financialEntries.firstOrNull { it.id == id } }
     }
     if (previewEntry != null) {
+        val previewInvoiceSummary = remember(state.financialEntries, previewEntry.id, previewEntry.type) {
+            if (previewEntry.type == SimFinancialEntryType.SUPPLIER_INVOICE) {
+                SimulationSelectors.supplierInvoicePaymentSummary(state, previewEntry.id)
+            } else null
+        }
         FinancialEntryPreviewSheet(
             entry = previewEntry,
             supplierName = previewEntry.supplierId?.let { supplierNameById[it] },
-            onDismiss = { previewEntryId = null }
+            onDismiss = { previewEntryId = null },
+            invoiceSummary = previewInvoiceSummary
         )
     }
 }
