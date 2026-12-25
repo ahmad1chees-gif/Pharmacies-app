@@ -488,7 +488,10 @@ private fun BatchesSection(
                     onRowClick = { selectedBatchId = it.id },
                     columns = listOf(
                         PharmaTableColumn("الدفعة / الصنف", weight = 1.75f) { b ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(
+                                modifier = Modifier.testTag("inv_batch_row_${b.batchNumber}"),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(b.batchNumber, style = PharmaNumericStyles.tableAmount)
                                 Text(
                                     medNameById[b.medicineId] ?: b.medicineId,

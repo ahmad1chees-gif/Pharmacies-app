@@ -149,11 +149,16 @@ class PhaseV3PrecisionPolishRobolectricTest {
         val medId = app.appContainer.simulationStore.state.value.medicines.first().id
         mountShell()
 
-        // Single Reset Demo trigger on Expanded dashboard
-        composeTestRule.onNodeWithTag("ws_topbar_reset_button").assertIsDisplayed()
+        // Reset Demo removed from Expanded top bar and confined inside SimulationControlSheet (Decision 3)
+        composeTestRule.onAllNodesWithTag("ws_topbar_reset_button").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("ws_sidebar_reset_button").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("ws_drawer_reset_button").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("dash_reset_demo_button").assertCountEquals(0)
+        composeTestRule.onNodeWithTag("ws_demo_badge").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("control_sheet_reset_demo_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("demo_control_sheet").performTouchInput { swipeUp() }
+        composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("ws_nav_sec_04").performScrollTo().performClick()
         composeTestRule.waitForIdle()

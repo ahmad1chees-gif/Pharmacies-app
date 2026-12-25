@@ -11,7 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -177,7 +177,7 @@ class PhaseG3F12SupplierPaymentRobolectricTest {
 
         composeTestRule.onNodeWithTag("fin_tab_reports").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("fin_lazy_column").performScrollToIndex(3)
+        composeTestRule.onNodeWithTag("fin_lazy_column").performScrollToNode(hasText("ذمم الموردين (AP) وذمم العملاء (AR)"))
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("fin_pay_sup_sup_03").performScrollTo().performClick()
         composeTestRule.waitForIdle()

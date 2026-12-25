@@ -116,12 +116,34 @@ fun PrescriptionsWorkspaceScreen(
     val stats = remember(state.prescriptions) { SimulationR4Selectors.prescriptionStats(state) }
     val medById = remember(state.medicines) { state.medicines.associateBy { it.id } }
 
+    val activeQueueStatuses = remember {
+        listOf(
+            SimPrescriptionStatus.NEW,
+            SimPrescriptionStatus.UNDER_REVIEW,
+            SimPrescriptionStatus.APPROVED
+        )
+    }
+    val historyStatuses = remember {
+        listOf(
+            SimPrescriptionStatus.DISPENSED,
+            SimPrescriptionStatus.REJECTED
+        )
+    }
+    val tabStatusOptions = remember(selectedTab) {
+        when (selectedTab) {
+            RxTab.QUEUE -> activeQueueStatuses
+            RxTab.HISTORY -> historyStatuses
+            RxTab.SERVICES -> emptyList()
+        }
+    }
+
     val filteredPrescriptions = remember(state.prescriptions, query, statusFilter, selectedTab) {
         val q = query.trim().lowercase()
         state.prescriptions.filter { rx ->
             val matchTab = when (selectedTab) {
+                RxTab.QUEUE -> rx.status != SimPrescriptionStatus.DISPENSED && rx.status != SimPrescriptionStatus.REJECTED
                 RxTab.HISTORY -> rx.status == SimPrescriptionStatus.DISPENSED || rx.status == SimPrescriptionStatus.REJECTED
-                else -> true
+                RxTab.SERVICES -> false
             }
             val matchStatus = statusFilter == "ALL" || rx.status.name == statusFilter
             val matchQuery = q.isEmpty() ||
@@ -176,17 +198,40 @@ fun PrescriptionsWorkspaceScreen(
             }
         )
 
+        val activeQueueCount = stats.newCount + stats.underReviewCount + stats.approvedCount
+        val historyCount = stats.dispensedCount + stats.rejectedCount
         PharmaTabStrip(
             tabs = RxTab.entries.map { tab ->
                 PharmaTabItem(
                     id = tab.name,
                     label = tab.labelAr,
                     testTag = tab.testTag,
-                    count = if (tab == RxTab.QUEUE) stats.totalCount else null
+                    count = when (tab) {
+                        RxTab.QUEUE -> activeQueueCount
+                        RxTab.HISTORY -> historyCount
+                        RxTab.SERVICES -> null
+                    }
                 )
             },
             selectedTabId = selectedTab.name,
-            onSelectTab = { selectedTabName = it }
+            onSelectTab = { newTabId ->
+                selectedTabName = newTabId
+                val nextTab = RxTab.entries.firstOrNull { it.name == newTabId } ?: RxTab.QUEUE
+                val validStatuses = when (nextTab) {
+                    RxTab.QUEUE -> activeQueueStatuses
+                    RxTab.HISTORY -> historyStatuses
+                    RxTab.SERVICES -> emptyList()
+                }
+                if (statusFilter != "ALL" && validStatuses.none { it.name == statusFilter }) {
+                    statusFilter = "ALL"
+                }
+                val selectedStatus = selectedRxId?.let { id ->
+                    state.prescriptions.firstOrNull { it.id == id }?.status
+                }
+                if (selectedStatus != null && validStatuses.none { it == selectedStatus }) {
+                    selectedRxId = null
+                }
+            }
         )
 
         if (feedbackMessage != null) {
@@ -210,35 +255,38 @@ fun PrescriptionsWorkspaceScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Fictional medical disclaimer banner
-            item {
-                PharmaInlineBanner(
-                    message = "بيانات مرضى وأطباء افتراضية بالكامل للعرض التجريبي. اعتماد الوصفة لا يخصم المخزون؛ الخصم يتم فقط عبر نقطة البيع POS.",
-                    tone = BusinessStatusTone.WARNING
-                )
-            }
-
-            // Responsive KPI Grid (no forced horizontal scroll on tablets)
-            item {
-                PharmaResponsiveKpiGrid(
-                    compactColumns = 2,
-                    mediumColumns = 3,
-                    expandedColumns = 5,
-                    items = listOf(
-                        { m -> KpiStripCell("جديدة", stats.newCount.toString(), "بانتظار المراجعة", scheme.primary, m) },
-                        { m -> KpiStripCell("قيد المراجعة", stats.underReviewCount.toString(), "تدقيق الصيدلي", extended.warning, m) },
-                        { m -> KpiStripCell("معتمدة", stats.approvedCount.toString(), "جاهزة لـ POS", scheme.secondary, m) },
-                        { m -> KpiStripCell("مصروفة", stats.dispensedCount.toString(), "مرتبطة بفاتورة", scheme.primary, m) },
-                        { m -> KpiStripCell("مرفوضة", stats.rejectedCount.toString(), "مسجلة السبب", extended.critical, m) }
-                    )
-                )
-            }
-
             when (selectedTab) {
                 RxTab.SERVICES -> {
                     item { PharmacyServicesCatalogSection() }
                 }
                 RxTab.QUEUE, RxTab.HISTORY -> {
+                    if (selectedTab == RxTab.QUEUE) {
+                        // Fictional medical disclaimer banner (shown on default queue tab only)
+                        item {
+                            PharmaInlineBanner(
+                                message = "بيانات مرضى وأطباء افتراضية بالكامل للعرض التجريبي. اعتماد الوصفة لا يخصم المخزون؛ الخصم يتم فقط عبر نقطة البيع POS.",
+                                tone = BusinessStatusTone.WARNING,
+                                modifier = Modifier.testTag("rx_disclaimer_banner")
+                            )
+                        }
+
+                        // Responsive KPI Grid (shown on default queue tab only)
+                        item {
+                            PharmaResponsiveKpiGrid(
+                                compactColumns = 2,
+                                mediumColumns = 3,
+                                expandedColumns = 5,
+                                items = listOf(
+                                    { m -> KpiStripCell("جديدة", stats.newCount.toString(), "بانتظار المراجعة", scheme.primary, m) },
+                                    { m -> KpiStripCell("قيد المراجعة", stats.underReviewCount.toString(), "تدقيق الصيدلي", extended.warning, m) },
+                                    { m -> KpiStripCell("معتمدة", stats.approvedCount.toString(), "جاهزة لـ POS", scheme.secondary, m) },
+                                    { m -> KpiStripCell("مصروفة", stats.dispensedCount.toString(), "مرتبطة بفاتورة", scheme.primary, m) },
+                                    { m -> KpiStripCell("مرفوضة", stats.rejectedCount.toString(), "مسجلة السبب", extended.critical, m) }
+                                ),
+                                modifier = Modifier.testTag("rx_kpi_grid")
+                            )
+                        }
+                    }
                     item {
                         Surface(
                             shape = PharmaTheme.shapes.medium,
@@ -251,7 +299,7 @@ fun PrescriptionsWorkspaceScreen(
                                 onSearchChange = { query = it },
                                 searchPlaceholder = "بحث برقم الوصفة، المريض الافتراضي، أو الطبيب...",
                                 resultCountText = "${filteredPrescriptions.size} وصفة",
-                                filterOptions = listOf("ALL" to "الكل") + SimPrescriptionStatus.entries.map { it.name to it.labelAr },
+                                filterOptions = listOf("ALL" to "الكل") + tabStatusOptions.map { it.name to it.labelAr },
                                 selectedFilterKey = statusFilter,
                                 onSelectFilter = { statusFilter = it },
                                 searchTag = "rx_search_input"
@@ -265,8 +313,12 @@ fun PrescriptionsWorkspaceScreen(
                                 PharmaDataTable(
                                     items = filteredPrescriptions,
                                     keyOf = { it.id },
-                                    emptyTitle = "لا توجد وصفات مطابقة",
-                                    emptyMessage = "عدّل المرشحات أو سجّل وصفة افتراضية جديدة.",
+                                    emptyTitle = if (selectedTab == RxTab.QUEUE) "لا توجد وصفات معلّقة حالياً" else "لا توجد وصفات في السجل",
+                                    emptyMessage = if (selectedTab == RxTab.QUEUE) {
+                                        "عدّل المرشحات أو سجّل وصفة افتراضية جديدة. الوصفات المصروفة والمرفوضة تظهر في تبويب السجل."
+                                    } else {
+                                        "ستظهر هنا الوصفات المصروفة أو المرفوضة بعد إتمام إجراءاتها."
+                                    },
                                     onRowClick = { rx -> selectedRxId = rx.id },
                                     columns = listOf(
                                         PharmaTableColumn("الوصفة", weight = 1.2f) { rx ->

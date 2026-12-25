@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -61,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -189,14 +189,26 @@ fun WorkspaceShell(
         }
     }
 
-    val navigateTo: (WorkspaceModule) -> Unit = { target ->
+    val switchToModule: (WorkspaceModule, Boolean) -> Unit = { target, clearPendingRequest ->
+        if (clearPendingRequest) {
+            pendingNavRequest = null
+        }
         if (target.id != selectedModuleId) {
-            moduleBackStack = (moduleBackStack + selectedModuleId).takeLast(12)
+            val updatedStack = if (moduleBackStack.lastOrNull() == selectedModuleId) {
+                moduleBackStack
+            } else {
+                moduleBackStack + selectedModuleId
+            }
+            moduleBackStack = updatedStack.takeLast(12)
             selectedModuleId = target.id
         }
         if (drawerState.isOpen) {
             scope.launch { drawerState.close() }
         }
+    }
+
+    val navigateTo: (WorkspaceModule) -> Unit = { target ->
+        switchToModule(target, true)
     }
 
     val navigateWithEntity: (WorkspaceModule, String?, WorkspaceEntityType?, String?, WorkspaceModule?) -> Unit =
@@ -212,16 +224,23 @@ fun WorkspaceShell(
                     tabHint = tabHint,
                     sourceModule = sourceModule
                 )
+                switchToModule(target, false)
+            } else {
+                switchToModule(target, true)
             }
-            navigateTo(target)
         }
 
     val returnToSource: (WorkspaceModule) -> Unit = { source ->
-        if (moduleBackStack.lastOrNull() == source.id) {
+        pendingNavRequest = null
+        val sourceIdx = moduleBackStack.lastIndexOf(source.id)
+        if (sourceIdx >= 0) {
+            moduleBackStack = moduleBackStack.take(sourceIdx)
             selectedModuleId = source.id
-            moduleBackStack = moduleBackStack.dropLast(1)
-        } else {
-            navigateTo(source)
+        } else if (source.id != selectedModuleId) {
+            selectedModuleId = source.id
+        }
+        if (drawerState.isOpen) {
+            scope.launch { drawerState.close() }
         }
     }
 
@@ -475,8 +494,8 @@ fun WorkspaceShell(
                         },
                         onOpenSearch = { showSearchSheet = true },
                         onOpenAlerts = { showAlertsSheet = true },
-                        onOpenDemoControls = { showControlSheet = true },
-                        onRequestResetDemo = { showResetConfirm = true }
+                        onOpenShifts = { navigateTo(WorkspaceModule.STAFF_SHIFTS) },
+                        onOpenDemoControls = { showControlSheet = true }
                     )
                 },
                 bottomBar = {
@@ -617,8 +636,8 @@ private fun WorkspaceTopUtilityBar(
     onLeadingAction: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAlerts: () -> Unit,
-    onOpenDemoControls: () -> Unit,
-    onRequestResetDemo: () -> Unit
+    onOpenShifts: () -> Unit,
+    onOpenDemoControls: () -> Unit
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -663,7 +682,7 @@ private fun WorkspaceTopUtilityBar(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${currentModule.navOrderLabel} • ${currentModule.shortTitleAr}",
+                        text = currentModule.shortTitleAr,
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -673,10 +692,14 @@ private fun WorkspaceTopUtilityBar(
 
                 if (showShiftChip) {
                     Surface(
+                        onClick = onOpenShifts,
                         shape = CircleShape,
                         color = extended.successContainer.copy(alpha = 0.75f),
                         border = BorderStroke(1.dp, extended.success.copy(alpha = 0.22f)),
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .padding(horizontal = 4.dp)
+                            .testTag("ws_topbar_shift_chip")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -725,19 +748,6 @@ private fun WorkspaceTopUtilityBar(
                         }
                     ) {
                         Icon(Icons.Filled.Notifications, contentDescription = "التنبيهات")
-                    }
-                }
-
-                if (isExpanded) {
-                    IconButton(
-                        onClick = onRequestResetDemo,
-                        modifier = Modifier.testTag("ws_topbar_reset_button")
-                    ) {
-                        Icon(
-                            Icons.Filled.Refresh,
-                            contentDescription = "إعادة ضبط المحاكاة",
-                            tint = extended.critical
-                        )
                     }
                 }
 
@@ -801,10 +811,23 @@ private fun WorkspaceBottomBar(
                         modifier = Modifier.testTag("ws_bar_${module.id}")
                     )
                 }
+                val hasHiddenActions = WorkspaceModule.entries.any { module ->
+                    module !in WorkspaceModule.compactPrimaryDestinations && badgeCountFor(module) > 0
+                }
                 NavigationBarItem(
                     selected = currentModule !in WorkspaceModule.compactPrimaryDestinations,
                     onClick = onOpenAllModules,
-                    icon = { Icon(Icons.Filled.Apps, contentDescription = "كل الأقسام") },
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (hasHiddenActions) {
+                                    Badge(modifier = Modifier.testTag("ws_bar_more_dot"))
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Filled.Apps, contentDescription = "كل الأقسام")
+                        }
+                    },
                     label = { Text("الأقسام", maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -871,10 +894,23 @@ private fun WorkspaceMediumRail(
             )
         }
         Spacer(Modifier.height(8.dp))
+        val hasHiddenActions = WorkspaceModule.entries.any { module ->
+            module !in WorkspaceModule.mediumRailDestinations && badgeCountFor(module) > 0
+        }
         NavigationRailItem(
             selected = currentModule !in WorkspaceModule.mediumRailDestinations,
             onClick = onOpenAllModules,
-            icon = { Icon(Icons.Filled.Apps, contentDescription = "كل الأقسام") },
+            icon = {
+                BadgedBox(
+                    badge = {
+                        if (hasHiddenActions) {
+                            Badge(modifier = Modifier.testTag("ws_rail_more_dot"))
+                        }
+                    }
+                ) {
+                    Icon(Icons.Filled.Apps, contentDescription = "كل الأقسام")
+                }
+            },
             label = { Text("الكل", style = MaterialTheme.typography.labelSmall, maxLines = 1) },
             colors = NavigationRailItemDefaults.colors(
                 selectedIconColor = MaterialTheme.colorScheme.primary,

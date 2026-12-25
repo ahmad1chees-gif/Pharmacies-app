@@ -123,8 +123,10 @@ class WorkspaceShellRobolectricTest {
                 .fetchSemanticsNodes().isNotEmpty()
         )
 
-        // Reset Demo through confirmation dialog
-        composeTestRule.onNodeWithTag("ws_topbar_reset_button").performClick()
+        // Reset Demo through SimulationControlSheet + confirmation dialog (Decision 3)
+        composeTestRule.onNodeWithTag("ws_demo_badge").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("control_sheet_reset_demo_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("ws_reset_confirm_button").performClick()
         composeTestRule.waitForIdle()

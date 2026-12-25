@@ -100,7 +100,8 @@ fun WorkspaceDashboardScreen(
     state: SimulationState,
     onOpenModule: (WorkspaceModule) -> Unit,
     onReviewAlert: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showHeader: Boolean = true
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
@@ -157,18 +158,20 @@ fun WorkspaceDashboardScreen(
             // Header + grouped quick actions
             item(key = "dash_header") {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PharmaPageHeader(
-                        title = "صيدلية النخيل النموذجية",
-                        subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
-                        icon = Icons.Filled.Dashboard,
-                        statusBadge = {
-                            BusinessStatusChip(
-                                label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
-                                tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
-                            )
-                        },
-                        contentPadding = PaddingValues(vertical = 4.dp)
-                    )
+                    if (showHeader) {
+                        PharmaPageHeader(
+                            title = "صيدلية النخيل النموذجية",
+                            subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
+                            icon = Icons.Filled.Dashboard,
+                            statusBadge = {
+                                BusinessStatusChip(
+                                    label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
+                                    tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
+                                )
+                            },
+                            contentPadding = PaddingValues(vertical = 4.dp)
+                        )
+                    }
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

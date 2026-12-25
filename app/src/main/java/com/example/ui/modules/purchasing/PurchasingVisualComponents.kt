@@ -593,7 +593,8 @@ fun GrnDocumentCard(
 fun SupplierLedgerEntryRow(
     entry: SimFinancialEntry,
     modifier: Modifier = Modifier,
-    invoiceStatus: SimSupplierInvoicePaymentStatus? = null
+    invoiceStatus: SimSupplierInvoicePaymentStatus? = null,
+    linkedPoNumber: String? = null
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -607,11 +608,14 @@ fun SupplierLedgerEntryRow(
         else -> BusinessStatusTone.CRITICAL
     }
     val subtitleText = if (isPayment) {
-        val allocLabel = entry.linkedInvoiceEntryId?.let { "مخصصة للفاتورة $it" } ?: "دفعة عامة غير مخصصة"
+        val allocLabel = entry.linkedInvoiceEntryId?.let { invId ->
+            "مخصصة للفاتورة ${linkedPoNumber ?: invId}"
+        } ?: "دفعة عامة غير مخصصة"
         if (entry.note.isBlank()) allocLabel else "$allocLabel • ${entry.note}"
     } else {
         val statusPrefix = invoiceStatus?.labelAr?.let { "$it • " }.orEmpty()
-        "$statusPrefix${entry.id} • ${entry.note.ifBlank { entry.referenceId }}"
+        val refLabel = linkedPoNumber ?: entry.id
+        "$statusPrefix$refLabel • ${entry.note.ifBlank { entry.referenceId }}"
     }
 
     Surface(
@@ -632,7 +636,7 @@ fun SupplierLedgerEntryRow(
             Icon(imageVector = icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = if (isPayment) "سداد نقدي" else "فاتورة مورد (${entry.id})",
+                    text = if (isPayment) "سداد نقدي" else "فاتورة مورد (${linkedPoNumber ?: entry.id})",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface

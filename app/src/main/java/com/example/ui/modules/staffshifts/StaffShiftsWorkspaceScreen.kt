@@ -1,5 +1,6 @@
 package com.example.ui.modules.staffshifts
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,6 +102,18 @@ fun StaffShiftsWorkspaceScreen(
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
 
+    val noOverlayOpen = !showOpenDialog && !showBlindCloseDialog && reportShiftId == null
+    BackHandler(enabled = selectedTab == ShiftTab.STAFF && selectedStaffId != null && noOverlayOpen) {
+        selectedStaffId = null
+    }
+    BackHandler(
+        enabled = selectedTab != ShiftTab.ACTIVE &&
+            !(selectedTab == ShiftTab.STAFF && selectedStaffId != null) &&
+            noOverlayOpen
+    ) {
+        selectedTabName = ShiftTab.ACTIVE.name
+    }
+
     val activeShift = remember(state.shifts, state.activeShiftId) {
         state.activeShiftId?.let { id -> state.shifts.firstOrNull { it.id == id } }
     }
@@ -170,63 +183,63 @@ fun StaffShiftsWorkspaceScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Operational boundary notice
-            item {
-                PharmaInlineBanner(
-                    message = "بيانات موظفين وورديات افتراضية للمحاكاة فقط — لا يوجد نظام حضور وانصراف أو مصادقة أو رواتب إنتاجية.",
-                    tone = BusinessStatusTone.WARNING
-                )
-            }
-
-            // Responsive KPI Grid (no forced horizontal scroll on tablets)
-            item {
-                PharmaResponsiveKpiGrid(
-                    compactColumns = 2,
-                    mediumColumns = 4,
-                    expandedColumns = 4,
-                    items = listOf(
-                        { m ->
-                            KpiStripCell(
-                                label = "حالة الوردية",
-                                value = activeShift?.shiftCode ?: "مغلقة",
-                                supportingText = activeShift?.labelAr ?: "يمكن فتح وردية جديدة",
-                                accentColor = if (activeShift != null) scheme.primary else extended.warning,
-                                modifier = m.testTag("shift_kpi_status")
-                            )
-                        },
-                        { m ->
-                            KpiStripCell(
-                                label = "الرصيد الافتتاحي",
-                                value = SimulationCalculators.formatIqd(activeShiftReport?.openingCashIqd ?: 0),
-                                supportingText = activeShift?.pharmacistName ?: "—",
-                                accentColor = scheme.onSurfaceVariant,
-                                modifier = m
-                            )
-                        },
-                        { m ->
-                            KpiStripCell(
-                                label = "النقد المتوقع حالياً",
-                                value = SimulationCalculators.formatIqd(activeShiftReport?.expectedCashIqd ?: 0),
-                                supportingText = "مبيعات + تحصيل - صرف",
-                                accentColor = scheme.secondary,
-                                modifier = m.testTag("shift_kpi_expected")
-                            )
-                        },
-                        { m ->
-                            KpiStripCell(
-                                label = "الورديات المغلقة",
-                                value = closedShifts.size.toString(),
-                                supportingText = "متاحة لمعاينة التقرير",
-                                accentColor = scheme.primary,
-                                modifier = m
-                            )
-                        }
-                    )
-                )
-            }
-
             when (selectedTab) {
                 ShiftTab.ACTIVE -> {
+                    // Operational boundary notice (shown on Active Shift tab only)
+                    item {
+                        PharmaInlineBanner(
+                            message = "بيانات موظفين وورديات افتراضية للمحاكاة فقط — لا يوجد نظام حضور وانصراف أو مصادقة أو رواتب إنتاجية.",
+                            tone = BusinessStatusTone.WARNING,
+                            modifier = Modifier.testTag("shift_boundary_banner")
+                        )
+                    }
+
+                    // Responsive KPI Grid (shown on Active Shift tab only to preserve table space on phones)
+                    item {
+                        PharmaResponsiveKpiGrid(
+                            compactColumns = 2,
+                            mediumColumns = 4,
+                            expandedColumns = 4,
+                            items = listOf(
+                                { m ->
+                                    KpiStripCell(
+                                        label = "حالة الوردية",
+                                        value = activeShift?.shiftCode ?: "مغلقة",
+                                        supportingText = activeShift?.labelAr ?: "يمكن فتح وردية جديدة",
+                                        accentColor = if (activeShift != null) scheme.primary else extended.warning,
+                                        modifier = m.testTag("shift_kpi_status")
+                                    )
+                                },
+                                { m ->
+                                    KpiStripCell(
+                                        label = "الرصيد الافتتاحي",
+                                        value = SimulationCalculators.formatIqd(activeShiftReport?.openingCashIqd ?: 0),
+                                        supportingText = activeShift?.pharmacistName ?: "—",
+                                        accentColor = scheme.onSurfaceVariant,
+                                        modifier = m
+                                    )
+                                },
+                                { m ->
+                                    KpiStripCell(
+                                        label = "النقد المتوقع حالياً",
+                                        value = SimulationCalculators.formatIqd(activeShiftReport?.expectedCashIqd ?: 0),
+                                        supportingText = "مبيعات + تحصيل - صرف",
+                                        accentColor = scheme.secondary,
+                                        modifier = m.testTag("shift_kpi_expected")
+                                    )
+                                },
+                                { m ->
+                                    KpiStripCell(
+                                        label = "الورديات المغلقة",
+                                        value = closedShifts.size.toString(),
+                                        supportingText = "متاحة لمعاينة التقرير",
+                                        accentColor = scheme.primary,
+                                        modifier = m
+                                    )
+                                }
+                            )
+                        )
+                    }
                     item {
                         if (activeShift != null && activeShiftReport != null) {
                             StructuredFormSection(

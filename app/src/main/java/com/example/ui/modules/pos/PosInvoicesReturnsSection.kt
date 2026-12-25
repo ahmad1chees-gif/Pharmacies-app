@@ -43,9 +43,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,6 +90,12 @@ fun PosInvoicesReturnsSection(
     var selectedInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedReturnId by rememberSaveable { mutableStateOf<String?>(null) }
     var statusFilterKey by rememberSaveable { mutableStateOf("ALL") }
+    var returnDraftQtyMap by rememberSaveable(selectedInvoiceId, stateSaver = ReturnQtyMapSaver) {
+        mutableStateOf(emptyMap())
+    }
+    var returnDraftReason by rememberSaveable(selectedInvoiceId) {
+        mutableStateOf("مرتجع تجريبي من الفاتورة الأصلية")
+    }
 
     LaunchedEffect(initialSelectedInvoiceId) {
         if (initialSelectedInvoiceId != null) {
@@ -295,6 +301,10 @@ fun PosInvoicesReturnsSection(
             InvoiceReturnSheetContent(
                 invoice = selectedInvoice,
                 customerRef = invoiceCustomerRefs[selectedInvoice.id],
+                qtyMap = returnDraftQtyMap,
+                onQtyMapChange = { returnDraftQtyMap = it },
+                reason = returnDraftReason,
+                onReasonChange = { returnDraftReason = it },
                 onDismiss = { selectedInvoiceId = null },
                 onOpenInventoryBatch = { batchId ->
                     selectedInvoiceId = null
@@ -468,6 +478,10 @@ private fun ReturnDetailSheetContent(
 private fun InvoiceReturnSheetContent(
     invoice: SimSaleInvoice,
     customerRef: String?,
+    qtyMap: Map<String, Int>,
+    onQtyMapChange: (Map<String, Int>) -> Unit,
+    reason: String,
+    onReasonChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onSubmitReturn: (List<ReturnLineRequest>, String) -> Unit,
     onOpenInventoryBatch: (String) -> Unit = {},
@@ -475,14 +489,8 @@ private fun InvoiceReturnSheetContent(
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
-    val qtyMap = remember(invoice.id) {
-        mutableStateMapOf<String, Int>().apply {
-            invoice.lines.forEach { put(it.medicineId, 0) }
-        }
-    }
-    var reason by rememberSaveable(invoice.id) { mutableStateOf("مرتجع تجريبي من الفاتورة الأصلية") }
     val selectedLines = invoice.lines.mapNotNull { line ->
-        val q = qtyMap[line.medicineId] ?: 0
+        val q = (qtyMap[line.medicineId] ?: 0).coerceIn(0, line.returnableQuantity)
         if (q > 0) ReturnLineRequest(line.medicineId, q) else null
     }
     val selectedTotalPacks = selectedLines.sumOf { it.quantity }
@@ -534,7 +542,7 @@ private fun InvoiceReturnSheetContent(
             }
             HorizontalDivider(color = extended.divider)
             invoice.lines.forEach { line ->
-                val chosen = qtyMap[line.medicineId] ?: 0
+                val chosen = (qtyMap[line.medicineId] ?: 0).coerceIn(0, line.returnableQuantity)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -561,8 +569,13 @@ private fun InvoiceReturnSheetContent(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
-                                    onClick = { if (chosen > 0) qtyMap[line.medicineId] = chosen - 1 },
-                                    enabled = chosen > 0
+                                    onClick = {
+                                        if (chosen > 0) {
+                                            onQtyMapChange(qtyMap.toMutableMap().apply { put(line.medicineId, chosen - 1) })
+                                        }
+                                    },
+                                    enabled = chosen > 0,
+                                    modifier = Modifier.testTag("ret_dec_${line.medicineId}")
                                 ) { Icon(Icons.Filled.Remove, contentDescription = "تقليل", modifier = Modifier.size(16.dp)) }
                                 Text(
                                     chosen.toString(),
@@ -571,7 +584,11 @@ private fun InvoiceReturnSheetContent(
                                     modifier = Modifier.padding(horizontal = 4.dp)
                                 )
                                 IconButton(
-                                    onClick = { if (chosen < line.returnableQuantity) qtyMap[line.medicineId] = chosen + 1 },
+                                    onClick = {
+                                        if (chosen < line.returnableQuantity) {
+                                            onQtyMapChange(qtyMap.toMutableMap().apply { put(line.medicineId, chosen + 1) })
+                                        }
+                                    },
                                     enabled = chosen < line.returnableQuantity,
                                     modifier = Modifier.testTag("ret_inc_${line.medicineId}")
                                 ) { Icon(Icons.Filled.Add, contentDescription = "زيادة", modifier = Modifier.size(16.dp)) }
@@ -614,7 +631,7 @@ private fun InvoiceReturnSheetContent(
         if (invoice.remainingRefundableIqd > 0) {
             OutlinedTextField(
                 value = reason,
-                onValueChange = { reason = it },
+                onValueChange = onReasonChange,
                 label = { Text("سبب المرتجع") },
                 supportingText = {
                     Text(
@@ -649,3 +666,13 @@ private fun invoiceTone(status: SimSaleInvoiceStatus): BusinessStatusTone = when
     SimSaleInvoiceStatus.PARTIALLY_RETURNED -> BusinessStatusTone.WARNING
     SimSaleInvoiceStatus.FULLY_RETURNED -> BusinessStatusTone.CRITICAL
 }
+
+private val ReturnQtyMapSaver = listSaver<Map<String, Int>, String>(
+    save = { map -> map.entries.flatMap { listOf(it.key, it.value.toString()) } },
+    restore = { flat ->
+        flat.chunked(2).mapNotNull { chunk ->
+            val qty = chunk.getOrNull(1)?.toIntOrNull()
+            if (chunk.size == 2 && qty != null) chunk[0] to qty.coerceAtLeast(0) else null
+        }.toMap()
+    }
+)

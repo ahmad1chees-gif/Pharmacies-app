@@ -110,6 +110,7 @@ fun PurchasingWorkspaceScreen(
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
     var pendingPoId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingGrnId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSupplierId by rememberSaveable { mutableStateOf<String?>(null) }
     var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(navRequest?.requestId) {
@@ -138,6 +139,16 @@ fun PurchasingWorkspaceScreen(
                 }
                 WorkspaceEntityType.SUPPLIER -> {
                     selectedTabName = PurchasingTab.SUPPLIERS.name
+                    val targetSupId = navRequest.entityId
+                    if (!targetSupId.isNullOrBlank()) {
+                        val exists = state.suppliers.any { it.id == targetSupId }
+                        if (exists) {
+                            pendingSupplierId = targetSupId
+                        } else {
+                            feedbackMessage = "المورد المطلوب ($targetSupId) غير موجود حالياً."
+                            feedbackIsError = true
+                        }
+                    }
                 }
                 else -> Unit
             }
@@ -339,7 +350,9 @@ fun PurchasingWorkspaceScreen(
                                 onOpenPo = { poId ->
                                     pendingPoId = poId
                                     selectedTabName = PurchasingTab.ORDERS.name
-                                }
+                                },
+                                initialSelectedSupplierId = pendingSupplierId,
+                                onConsumeSupplierId = { pendingSupplierId = null }
                             )
                         }
                     }

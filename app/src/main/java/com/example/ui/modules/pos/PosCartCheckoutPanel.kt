@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -182,11 +183,20 @@ fun PosCartCheckoutPanel(
         }
     }
 
+    val missingMedicineIds = remember(state.activeCart, state.medicines) {
+        val medIds = state.medicines.mapTo(mutableSetOf()) { it.id }
+        state.activeCart.mapNotNull { line -> line.medicineId.takeIf { it !in medIds } }
+    }
+    val hasMissingCartItem = missingMedicineIds.isNotEmpty()
     val requiresCustomerContext = paymentMode == SimPaymentMode.CREDIT ||
         (paymentMode == SimPaymentMode.SPLIT && splitCredit > 0)
     val trimmedCustomerName = creditCustomerName.trim()
     val customerContextValid = !requiresCustomerContext || trimmedCustomerName.isNotEmpty()
-    val canCompleteSale = state.activeCart.isNotEmpty() && splitValid && customerContextValid && state.activeShiftId != null
+    val canCompleteSale = state.activeCart.isNotEmpty() &&
+        !hasMissingCartItem &&
+        splitValid &&
+        customerContextValid &&
+        state.activeShiftId != null
 
     val ctaInteraction = remember { MutableInteractionSource() }
     val ctaPressed by ctaInteraction.collectIsPressedAsState()
@@ -293,7 +303,70 @@ fun PosCartCheckoutPanel(
                 } else {
                     // Cart lines with emerald Start-edge accent and tactile steppers
                     state.activeCart.forEach { line ->
-                        val med = state.medicines.firstOrNull { it.id == line.medicineId } ?: return@forEach
+                        val med = state.medicines.firstOrNull { it.id == line.medicineId }
+                        if (med == null) {
+                            Surface(
+                                shape = PharmaTheme.shapes.small,
+                                color = extended.criticalContainer.copy(alpha = 0.55f),
+                                border = BorderStroke(
+                                    PharmaTheme.elevation.hairlineWidth,
+                                    extended.critical.copy(alpha = 0.55f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pos_cart_missing_line_${line.medicineId}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.WarningAmber,
+                                        contentDescription = null,
+                                        tint = extended.critical,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "صنف مفقود غير متاح (${line.medicineId})",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = extended.onCriticalContainer
+                                        )
+                                        Text(
+                                            text = "الكمية المسجلة: ${line.quantity} • أزل هذا الصنف قبل إتمام البيع.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = extended.onCriticalContainer.copy(alpha = 0.85f)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onDispatch(
+                                                SimulationAction.RemoveFromCart(
+                                                    eventId = "ui_pos_rm_missing_${line.medicineId}_${System.nanoTime()}",
+                                                    medicineId = line.medicineId
+                                                )
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("pos_cart_rm_missing_${line.medicineId}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = "إزالة الصنف المفقود من السلة",
+                                            tint = extended.critical,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            return@forEach
+                        }
                         val sellable = SimulationSelectors.sellableStockFor(state, med.id)
                         val lineTotalText = SimulationCalculators.formatIqd(med.salePriceIqd * line.quantity)
                         Surface(
@@ -705,6 +778,7 @@ fun PosCartCheckoutPanel(
 
                     if (!canCompleteSale && state.activeCart.isNotEmpty() && state.activeShiftId != null) {
                         val hint = when {
+                            hasMissingCartItem -> "لا يمكن إتمام البيع: توجد أصناف مفقودة في السلة يجب إزالتها أولاً."
                             !splitValid && splitDiff > 0 -> "لا يمكن إتمام البيع: متبقٍ ${SimulationCalculators.formatIqd(splitDiff)} غير موزّع."
                             !splitValid && splitDiff < 0 -> "لا يمكن إتمام البيع: التوزيع يتجاوز الصافي بمقدار ${SimulationCalculators.formatIqd(-splitDiff)}."
                             !customerContextValid -> "لا يمكن إتمام البيع الآجل قبل إدخال اسم العميل أو مرجع الذمة."

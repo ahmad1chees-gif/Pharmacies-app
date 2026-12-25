@@ -1,5 +1,6 @@
 package com.example.ui.modules.analytics
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -93,6 +94,14 @@ fun AnalyticsWorkspaceScreen(
     val selectedTab = AnalyticsTab.entries.firstOrNull { it.name == selectedTabName } ?: AnalyticsTab.OVERVIEW
     var activeMetricDetail by remember { mutableStateOf<AnalyticsMetricDetail?>(null) }
     var activeReportMode by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(
+        enabled = selectedTab != AnalyticsTab.OVERVIEW &&
+            activeMetricDetail == null &&
+            activeReportMode == null
+    ) {
+        selectedTabName = AnalyticsTab.OVERVIEW.name
+    }
 
     val bundle = remember(state) { SimulationR5Selectors.buildAnalyticsBundle(state) }
 

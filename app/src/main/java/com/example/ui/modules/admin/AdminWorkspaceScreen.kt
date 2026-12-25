@@ -1,5 +1,6 @@
 package com.example.ui.modules.admin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +53,7 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaDataTable
 import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTabItem
 import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
@@ -83,16 +86,37 @@ fun AdminWorkspaceScreen(
     val selectedTab = AdminTab.entries.firstOrNull { it.name == selectedTabName } ?: AdminTab.DASHBOARD
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
+    val activeShift = remember(state.shifts, state.activeShiftId) {
+        state.shifts.firstOrNull { it.id == state.activeShiftId }
+    }
+
+    BackHandler(enabled = selectedTab != AdminTab.DASHBOARD) {
+        selectedTabName = AdminTab.DASHBOARD.name
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .testTag("workspace_module_sec_01")
     ) {
+        PharmaPageHeader(
+            title = "صيدلية النخيل النموذجية",
+            subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
+            icon = Icons.Filled.Dashboard,
+            statusBadge = {
+                BusinessStatusChip(
+                    label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
+                    tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
+                )
+            },
+            modifier = Modifier.testTag("admin_pinned_page_header")
+        )
+
         PharmaTabStrip(
             tabs = AdminTab.entries.map { PharmaTabItem(id = it.name, label = it.labelAr, testTag = it.testTag) },
             selectedTabId = selectedTab.name,
-            onSelectTab = { selectedTabName = it }
+            onSelectTab = { selectedTabName = it },
+            modifier = Modifier.testTag("admin_pinned_tab_strip")
         )
 
         Box(
@@ -103,7 +127,8 @@ fun AdminWorkspaceScreen(
                 AdminTab.DASHBOARD -> WorkspaceDashboardScreen(
                     state = state,
                     onOpenModule = onOpenModule,
-                    onReviewAlert = onReviewAlert
+                    onReviewAlert = onReviewAlert,
+                    showHeader = false
                 )
                 AdminTab.PROFILE_BRANCHES -> ProfileAndBranchesTab()
                 AdminTab.ROLES -> RolesAndPermissionsTab()

@@ -196,22 +196,23 @@ fun DigitalOfficeWorkspaceScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Compact document status distribution strip (no redundant nested card)
-            item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    item { BusinessStatusChip("الكل: ${stats.totalCount}", BusinessStatusTone.INFO) }
-                    item { BusinessStatusChip("مكتمل: ${stats.completedCount}", BusinessStatusTone.SUCCESS) }
-                    item { BusinessStatusChip("معتمد: ${stats.approvedCount}", BusinessStatusTone.INFO) }
-                    item { BusinessStatusChip("مسودة: ${stats.draftCount}", BusinessStatusTone.WARNING) }
-                    item { BusinessStatusChip("ملغي: ${stats.cancelledCount}", BusinessStatusTone.CRITICAL) }
-                }
-            }
-
             when (selectedTab) {
                 DigitalOfficeTab.DOCUMENTS -> {
+                    // Compact document status distribution strip (shown on Documents tab only)
+                    item {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("office_status_strip")
+                        ) {
+                            item { BusinessStatusChip("الكل: ${stats.totalCount}", BusinessStatusTone.INFO) }
+                            item { BusinessStatusChip("مكتمل: ${stats.completedCount}", BusinessStatusTone.SUCCESS) }
+                            item { BusinessStatusChip("معتمد: ${stats.approvedCount}", BusinessStatusTone.INFO) }
+                            item { BusinessStatusChip("مسودة: ${stats.draftCount}", BusinessStatusTone.WARNING) }
+                            item { BusinessStatusChip("ملغي: ${stats.cancelledCount}", BusinessStatusTone.CRITICAL) }
+                        }
+                    }
                     item {
                         Surface(
                             shape = PharmaTheme.shapes.medium,

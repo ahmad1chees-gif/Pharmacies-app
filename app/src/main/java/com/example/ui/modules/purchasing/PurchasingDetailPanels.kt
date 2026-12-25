@@ -1,5 +1,6 @@
 package com.example.ui.modules.purchasing
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -244,9 +245,9 @@ fun PoDetailPanel(
             }
             DocumentPreviewSurface(
                 documentType = "معاينة فاتورة المورد",
-                documentNumber = linkedInvoice.id.uppercase(),
+                documentNumber = po.poNumber,
                 dateLabel = po.dateLabel,
-                headerSubtitle = "$supplierName • أمر ${po.poNumber}",
+                headerSubtitle = "$supplierName • مرجع القيد: ${linkedInvoice.id}",
                 modifier = Modifier.testTag("po_invoice_preview_card")
             ) {
                 Row(
@@ -444,7 +445,7 @@ fun GrnSection(
     if (goodsReceipts.isEmpty()) {
         EmptyState(
             title = "لا توجد مستندات استلام GRN بعد",
-            message = "افتح طلب شراء بحالة ORDERED أو PARTIALLY_RECEIVED واضغط استلام بضاعة.",
+            message = "افتح طلب شراء بحالة «${SimPurchaseOrderStatus.ORDERED.labelAr}» أو «${SimPurchaseOrderStatus.PARTIALLY_RECEIVED.labelAr}» واضغط استلام بضاعة.",
             modifier = modifier
         )
     } else {
@@ -469,7 +470,9 @@ fun SuppliersSection(
     state: SimulationState,
     onDispatch: (SimulationAction) -> SimActionResult,
     onOpenPo: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialSelectedSupplierId: String? = null,
+    onConsumeSupplierId: () -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
@@ -477,6 +480,16 @@ fun SuppliersSection(
     var selectedSupId by rememberSaveable { mutableStateOf<String?>(null) }
     var payingSupplierId by rememberSaveable { mutableStateOf<String?>(null) }
     var balanceFilterKey by rememberSaveable { mutableStateOf(SupplierBalanceFilter.ALL.key) }
+
+    LaunchedEffect(initialSelectedSupplierId) {
+        if (!initialSelectedSupplierId.isNullOrBlank()) {
+            if (state.suppliers.any { it.id == initialSelectedSupplierId }) {
+                balanceFilterKey = SupplierBalanceFilter.ALL.key
+                selectedSupId = initialSelectedSupplierId
+            }
+            onConsumeSupplierId()
+        }
+    }
 
     val dueBySupplier = remember(state.suppliers, state.financialEntries) {
         state.suppliers.associate { it.id to SimulationSelectors.supplierOutstandingIqd(state, it.id) }
@@ -498,6 +511,10 @@ fun SuppliersSection(
 
     val selectedSupplier = remember(state.suppliers, selectedSupId) {
         selectedSupId?.let { id -> state.suppliers.firstOrNull { it.id == id } }
+    }
+
+    BackHandler(enabled = selectedSupId != null && payingSupplierId == null) {
+        selectedSupId = null
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -688,6 +705,17 @@ fun SupplierDetailPanel(
     val totalPaid = remember(ledgerEntries) {
         ledgerEntries.filter { it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH }.sumOf { it.amountIqd }
     }
+    val poNumberById = remember(linkedPos) {
+        linkedPos.associate { it.id to it.poNumber }
+    }
+    val poNumberByInvoiceEntryId = remember(ledgerEntries, poNumberById) {
+        ledgerEntries
+            .filter { it.type == SimFinancialEntryType.SUPPLIER_INVOICE }
+            .mapNotNull { entry ->
+                poNumberById[entry.referenceId]?.let { poNumber -> entry.id to poNumber }
+            }
+            .toMap()
+    }
 
     StructuredFormSection(
         title = supplier.name,
@@ -820,11 +848,17 @@ fun SupplierDetailPanel(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ledgerEntries.take(8).forEach { entry ->
+                    val linkedPoNumber = if (entry.type == SimFinancialEntryType.SUPPLIER_INVOICE) {
+                        poNumberById[entry.referenceId]
+                    } else {
+                        entry.linkedInvoiceEntryId?.let { poNumberByInvoiceEntryId[it] }
+                    }
                     SupplierLedgerEntryRow(
                         entry = entry,
                         invoiceStatus = if (entry.type == SimFinancialEntryType.SUPPLIER_INVOICE) {
                             invoiceStatusById[entry.id]
-                        } else null
+                        } else null,
+                        linkedPoNumber = linkedPoNumber
                     )
                 }
             }
