@@ -15,14 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +58,8 @@ import com.example.simulation.model.SimPurchaseOrder
 import com.example.simulation.model.SimSupplier
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.modules.inventory.BatchExpiryBadge
 
@@ -137,14 +132,14 @@ fun CreatePoSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.PO_DRAFT, size = PharmaEmoji.Size.HeaderWide)
                     Text("إنشاء طلب شراء تجريبي (PO)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.Store, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.SUPPLIER_STORE, size = PharmaEmoji.Size.Inline)
                 Text("اختر المورد", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             FlowRow(
@@ -224,7 +219,7 @@ fun CreatePoSheet(
                 val eff = SimulationCalculators.effectiveUnitCostAfterFoc(paidInt, focInt, costInt)
                 PurchasingIconStatusPill(
                     label = "التكلفة الفعالة بعد FOC: ${SimulationCalculators.formatIqd(eff)}",
-                    icon = Icons.Filled.CheckCircle,
+                    emoji = PharmaEmoji.STATUS_SUCCESS,
                     tone = BusinessStatusTone.INFO
                 )
             }
@@ -244,7 +239,7 @@ fun CreatePoSheet(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("po_add_line_button")
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
                 Spacer(Modifier.size(6.dp))
                 Text("إضافة البند إلى القائمة")
             }
@@ -278,7 +273,11 @@ fun CreatePoSheet(
                                     )
                                 }
                                 IconButton(onClick = { lines = lines.filterIndexed { i, _ -> i != idx } }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "حذف البند", tint = extended.critical, modifier = Modifier.size(18.dp))
+                                    PharmaEmojiGlyph(
+                                        emoji = PharmaEmoji.ACTION_DELETE,
+                                        size = PharmaEmoji.Size.Inline,
+                                        contentDescription = "حذف البند"
+                                    )
                                 }
                             }
                         }
@@ -352,7 +351,7 @@ fun CreatePoSheet(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("po_submit_create_button")
             ) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.STATUS_SUCCESS, size = PharmaEmoji.Size.Button)
                 Spacer(Modifier.size(6.dp))
                 Text("اعتماد طلب الشراء")
             }
@@ -419,7 +418,7 @@ fun ReceiveGrnSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.GOODS_RECEIPT, size = PharmaEmoji.Size.HeaderWide)
                     Text("استلام بضاعة (GRN) — ${po.poNumber}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
@@ -597,7 +596,7 @@ fun ReceiveGrnSheet(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("grn_confirm_receive_button")
             ) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.STATUS_SUCCESS, size = PharmaEmoji.Size.Button)
                 Spacer(Modifier.size(6.dp))
                 Text("اعتماد الاستلام وإضافة الدفعات للمخزون")
             }
@@ -646,7 +645,7 @@ fun SupplierPaymentDialog(
         containerColor = extended.cardSurface,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Payments, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.PAY_CASH, size = PharmaEmoji.Size.HeaderWide)
                 Text(
                     if (selectedInvoice != null && lockTargetInvoice) {
                         "سداد فاتورة ${selectedInvoice.invoiceEntryId} — ${supplier.name}"

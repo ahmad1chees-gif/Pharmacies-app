@@ -15,17 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.AddShoppingCart
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -64,6 +54,8 @@ import com.example.simulation.model.SimMedicineCategory
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.StructuredFormSection
 
@@ -117,7 +109,7 @@ fun MedicineDetailPanel(
             ) {
                 MedicineIconStatusPill(
                     label = medicine.category.labelAr,
-                    icon = categoryIcon(medicine.category),
+                    emoji = categoryEmoji(medicine.category),
                     tone = BusinessStatusTone.INFO
                 )
                 MedicineRxStatusChip(requiresPrescription = medicine.requiresPrescription)
@@ -136,7 +128,7 @@ fun MedicineDetailPanel(
                 value = SimulationCalculators.formatIqd(medicine.salePriceIqd),
                 supportingText = "لل${medicine.unitSpec.packName}",
                 accentColor = scheme.primary,
-                icon = Icons.Filled.AttachMoney,
+                emoji = PharmaEmoji.PAY_CASH,
                 modifier = Modifier.weight(1f)
             )
             KpiStripCell(
@@ -148,7 +140,7 @@ fun MedicineDetailPanel(
                     sellable <= medicine.reorderLevelPacks -> extended.warning
                     else -> scheme.secondary
                 },
-                icon = Icons.Filled.Inventory2,
+                emoji = PharmaEmoji.MODULE_INVENTORY,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -175,7 +167,7 @@ fun MedicineDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("med_edit_button")
                 ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_EDIT, size = PharmaEmoji.Size.Inline)
                     Spacer(Modifier.size(4.dp))
                     Text("تعديل", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -186,7 +178,7 @@ fun MedicineDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("med_open_inventory_button")
                 ) {
-                    Icon(Icons.Filled.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_INVENTORY, size = PharmaEmoji.Size.Inline)
                     Spacer(Modifier.size(4.dp))
                     Text("المخزون", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -203,7 +195,7 @@ fun MedicineDetailPanel(
                             .heightIn(min = 48.dp)
                             .testTag("med_open_in_pos_button")
                     ) {
-                        Icon(Icons.Filled.PointOfSale, contentDescription = null, modifier = Modifier.size(16.dp))
+                        PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_POS, size = PharmaEmoji.Size.Inline)
                         Spacer(Modifier.size(4.dp))
                         Text("عرض في نقطة البيع", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -216,7 +208,7 @@ fun MedicineDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("med_add_to_pos_button")
                 ) {
-                    Icon(Icons.Filled.AddShoppingCart, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.POS_QUICK_ADD, size = PharmaEmoji.Size.Inline)
                     Spacer(Modifier.size(4.dp))
                     Text("إضافة للسلة", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -229,7 +221,7 @@ fun MedicineDetailPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(Icons.Filled.Inventory2, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+            PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_INVENTORY, size = PharmaEmoji.Size.Inline)
             Text(
                 text = "الدفعات المرتبطة (${batches.size})",
                 style = MaterialTheme.typography.labelMedium,
@@ -268,7 +260,7 @@ fun MedicineDetailPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = scheme.secondary, modifier = Modifier.size(16.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.MED_ALTERNATIVES, size = PharmaEmoji.Size.Inline)
                 Text(
                     text = "البدائل الدوائية (${alternatives.size})",
                     style = MaterialTheme.typography.labelMedium,
@@ -344,12 +336,7 @@ fun MedicineEditorSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Medication,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Hero)
                     Text(
                         text = if (editing == null) "إضافة منتج تجريبي جديد" else "تعديل بيانات المنتج",
                         style = MaterialTheme.typography.titleMedium,
@@ -421,10 +408,9 @@ fun MedicineEditorSheet(
                         selected = selected,
                         onClick = { categoryName = cat.name },
                         leadingIcon = {
-                            Icon(
-                                imageVector = categoryIcon(cat),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                            PharmaEmojiGlyph(
+                                emoji = categoryEmoji(cat),
+                                size = PharmaEmoji.Size.Inline
                             )
                         },
                         label = { Text(cat.labelAr, maxLines = 1) },
@@ -456,11 +442,9 @@ fun MedicineEditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Assignment,
-                            contentDescription = null,
-                            tint = if (requiresRx) extended.warning else scheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                        PharmaEmojiGlyph(
+                            emoji = PharmaEmoji.MODULE_PRESCRIPTIONS,
+                            size = PharmaEmoji.Size.Nav
                         )
                         Column {
                             Text("يتطلب وصفة طبية (Rx)", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
@@ -480,7 +464,7 @@ fun MedicineEditorSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Filled.Layers, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.MED_UNIT_LAYERS, size = PharmaEmoji.Size.Inline)
                     Text("هيكل الوحدات والتعبئة", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -581,7 +565,7 @@ fun MedicineEditorSheet(
                     .heightIn(min = 48.dp)
                     .testTag("med_save_button")
             ) {
-                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_SAVE, size = PharmaEmoji.Size.Button)
                 Spacer(Modifier.size(6.dp))
                 Text(if (editing == null) "إضافة إلى الدليل" else "حفظ التعديلات")
             }

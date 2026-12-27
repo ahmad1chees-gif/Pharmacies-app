@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -186,11 +184,9 @@ fun TableToolbar(
                     )
                 },
                 leadingIcon = {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                    PharmaEmojiGlyph(
+                        emoji = PharmaEmoji.ACTION_SEARCH,
+                        size = PharmaEmoji.Size.Inline
                     )
                 },
                 trailingIcon = {
@@ -390,7 +386,8 @@ fun EmptyState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Filled.Inbox,
+    icon: ImageVector? = null,
+    emoji: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
@@ -408,12 +405,19 @@ fun EmptyState(
                 .background(extended.subtleSurface),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(26.dp)
-            )
+            if (emoji != null || icon == null) {
+                PharmaEmojiGlyph(
+                    emoji = emoji ?: PharmaEmoji.EMPTY_INBOX,
+                    size = PharmaEmoji.Size.Empty
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
         Text(
             text = title,

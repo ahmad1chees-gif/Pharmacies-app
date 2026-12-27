@@ -26,15 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,6 +73,8 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
@@ -208,7 +202,7 @@ fun InventoryWorkspaceScreen(
             PharmaPageHeader(
                 title = "إدارة المخزون والدفعات",
                 subtitle = "أوعية الكميات الأربعة (متاح، محجوز، تالف، معزول) وترتيب الصرف FEFO",
-                icon = Icons.Filled.Inventory2,
+                leadingEmoji = WorkspaceModule.INVENTORY.emoji,
                 statusBadge = { BusinessStatusChip("${state.batches.size} دفعة", BusinessStatusTone.INFO) }
             )
 
@@ -416,7 +410,7 @@ private fun BatchesSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_SORT, size = PharmaEmoji.Size.Badge)
                         Text("فرز:", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                     }
                     BatchSort.entries.forEach { s ->
@@ -455,7 +449,7 @@ private fun BatchesSection(
                             selected = true,
                             onClick = { filterMedicineId = null },
                             leadingIcon = {
-                                Icon(Icons.Filled.Medication, contentDescription = null, modifier = Modifier.size(16.dp))
+                                PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Inline)
                             },
                             trailingIcon = {
                                 Icon(Icons.Filled.Close, contentDescription = "إزالة تصفية الصنف", modifier = Modifier.size(16.dp))
@@ -568,7 +562,7 @@ private fun BatchesSection(
                         EmptyState(
                             title = "اختر دفعة لعرض التفاصيل",
                             message = "يمكنك عزل كمية، تسجيل تلف، أو إفراج كمية من المحجور عبر المحرك.",
-                            icon = Icons.Filled.Inventory2,
+                            emoji = PharmaEmoji.MODULE_INVENTORY,
                             modifier = Modifier.padding(28.dp)
                         )
                     }
@@ -650,10 +644,10 @@ private fun BatchDetailPanel(
             mediumColumns = 2,
             expandedColumns = 2,
             items = listOf(
-                { m -> KpiStripCell("متاح", batch.availableQty.toString(), "للبيع", scheme.primary, m, icon = Icons.Filled.Inventory2) },
-                { m -> KpiStripCell("محجوز", batch.reservedQty.toString(), "غير حر", extended.info, m, icon = Icons.Filled.Lock) },
-                { m -> KpiStripCell("معزول", batch.isolatedQty.toString(), "جودة", extended.warning, m, icon = Icons.Filled.WarningAmber) },
-                { m -> KpiStripCell("تالف", batch.damagedQty.toString(), "مستبعد", extended.critical, m, icon = Icons.Filled.Block) }
+                { m -> KpiStripCell("متاح", batch.availableQty.toString(), "للبيع", scheme.primary, m, emoji = PharmaEmoji.MODULE_INVENTORY) },
+                { m -> KpiStripCell("محجوز", batch.reservedQty.toString(), "غير حر", extended.info, m, emoji = PharmaEmoji.STOCK_LOCKED) },
+                { m -> KpiStripCell("معزول", batch.isolatedQty.toString(), "جودة", extended.warning, m, emoji = PharmaEmoji.STATUS_WARNING) },
+                { m -> KpiStripCell("تالف", batch.damagedQty.toString(), "مستبعد", extended.critical, m, emoji = PharmaEmoji.STOCK_BLOCKED) }
             )
         )
 
@@ -680,7 +674,7 @@ private fun BatchDetailPanel(
                     shape = PharmaTheme.shapes.small,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("inv_action_quarantine")
                 ) {
-                    Icon(Icons.Filled.WarningAmber, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.STATUS_WARNING, size = PharmaEmoji.Size.Inline)
                     Spacer(Modifier.width(4.dp))
                     Text("عزل جودة", maxLines = 1)
                 }
@@ -691,7 +685,7 @@ private fun BatchDetailPanel(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = extended.critical),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("inv_action_damage")
                 ) {
-                    Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.STOCK_BLOCKED, size = PharmaEmoji.Size.Inline)
                     Spacer(Modifier.width(4.dp))
                     Text("تسجيل تلف", maxLines = 1)
                 }
@@ -702,7 +696,7 @@ private fun BatchDetailPanel(
                 shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("inv_action_release")
             ) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.STATUS_SUCCESS, size = PharmaEmoji.Size.Inline)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     if (batch.status == SimBatchStatus.EXPIRED) "لا يمكن إفراج دفعة منتهية الصلاحية"
@@ -722,7 +716,7 @@ private fun BatchDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("inv_open_medicine_button")
                 ) {
-                    Icon(Icons.Filled.Medication, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Inline)
                     Spacer(Modifier.width(4.dp))
                     Text("تفاصيل الدواء", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -734,7 +728,7 @@ private fun BatchDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("inv_open_pos_button")
                 ) {
-                    Icon(Icons.Filled.PointOfSale, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_POS, size = PharmaEmoji.Size.Inline)
                     Spacer(Modifier.width(4.dp))
                     Text("نقطة البيع", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -763,10 +757,10 @@ private fun BatchQuantityActionDialog(
         BatchActionKind.QUARANTINE, BatchActionKind.DAMAGE -> batch.availableQty
         BatchActionKind.RELEASE -> batch.isolatedQty
     }
-    val (accent, icon) = when (kind) {
-        BatchActionKind.QUARANTINE -> extended.warning to Icons.Filled.WarningAmber
-        BatchActionKind.DAMAGE -> extended.critical to Icons.Filled.Block
-        BatchActionKind.RELEASE -> extended.success to Icons.Filled.CheckCircle
+    val emoji = when (kind) {
+        BatchActionKind.QUARANTINE -> PharmaEmoji.STATUS_WARNING
+        BatchActionKind.DAMAGE -> PharmaEmoji.STOCK_BLOCKED
+        BatchActionKind.RELEASE -> PharmaEmoji.STATUS_SUCCESS
     }
     var qtyText by rememberSaveable(batch.id, kind.name) { mutableStateOf(minOf(1, maxQty).coerceAtLeast(1).toString()) }
     var reason by rememberSaveable(batch.id, kind.name) { mutableStateOf("") }
@@ -777,7 +771,7 @@ private fun BatchQuantityActionDialog(
         shape = PharmaTheme.shapes.large,
         containerColor = extended.elevatedSurface,
         icon = {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+            PharmaEmojiGlyph(emoji = emoji, size = PharmaEmoji.Size.Empty)
         },
         title = {
             Text("${kind.titleAr} — ${batch.batchNumber}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

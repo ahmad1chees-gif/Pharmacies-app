@@ -27,14 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -59,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +75,8 @@ import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaBarSegment
 import com.example.ui.components.PharmaBarTrendChart
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
 import com.example.ui.components.PharmaStackedSegmentBar
@@ -163,7 +157,7 @@ fun WorkspaceDashboardScreen(
                         PharmaPageHeader(
                             title = "صيدلية النخيل النموذجية",
                             subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
-                            icon = Icons.Filled.Dashboard,
+                            leadingEmoji = WorkspaceModule.ADMIN.emoji,
                             statusBadge = {
                                 BusinessStatusChip(
                                     label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
@@ -181,7 +175,7 @@ fun WorkspaceDashboardScreen(
                         item {
                             QuickActionPrimaryButton(
                                 label = "نقطة البيع",
-                                icon = Icons.Filled.PointOfSale,
+                                emoji = PharmaEmoji.MODULE_POS,
                                 testTag = "dash_quick_pos",
                                 onClick = { onOpenModule(WorkspaceModule.POS) }
                             )
@@ -189,7 +183,7 @@ fun WorkspaceDashboardScreen(
                         item {
                             QuickActionSecondaryButton(
                                 label = "المخزون",
-                                icon = Icons.Filled.Inventory2,
+                                emoji = PharmaEmoji.MODULE_INVENTORY,
                                 testTag = "dash_quick_inventory",
                                 onClick = { onOpenModule(WorkspaceModule.INVENTORY) }
                             )
@@ -197,7 +191,7 @@ fun WorkspaceDashboardScreen(
                         item {
                             QuickActionSecondaryButton(
                                 label = "المشتريات",
-                                icon = Icons.Filled.LocalShipping,
+                                emoji = PharmaEmoji.MODULE_PURCHASING,
                                 testTag = "dash_quick_purchasing",
                                 onClick = { onOpenModule(WorkspaceModule.PURCHASING) }
                             )
@@ -236,7 +230,7 @@ fun WorkspaceDashboardScreen(
                         value = "${buckets.available} علبة",
                         supporting = "القيمة: ${SimulationCalculators.formatIqd(analytics.sellableInventoryValueIqd)}",
                         accent = scheme.primary,
-                        icon = Icons.Filled.Inventory2,
+                        emoji = PharmaEmoji.MODULE_INVENTORY,
                         target = WorkspaceModule.INVENTORY,
                         testTag = "dash_kpi_stock",
                         bottomContent = {
@@ -248,7 +242,7 @@ fun WorkspaceDashboardScreen(
                         value = "${nearExpiry.size} دفعات",
                         supporting = "تتطلب أولوية FEFO",
                         accent = if (nearExpiry.isNotEmpty()) extended.warning else scheme.primary,
-                        icon = Icons.Filled.Schedule,
+                        emoji = PharmaEmoji.STOCK_NEAR_EXPIRY,
                         target = WorkspaceModule.INVENTORY,
                         testTag = "dash_kpi_expiry"
                     ),
@@ -257,7 +251,7 @@ fun WorkspaceDashboardScreen(
                         value = "${openPos.size} طلب",
                         supporting = "إجمالي الموردين: ${state.suppliers.size}",
                         accent = if (openPos.isNotEmpty()) extended.warning else scheme.primary,
-                        icon = Icons.Filled.LocalShipping,
+                        emoji = PharmaEmoji.MODULE_PURCHASING,
                         target = WorkspaceModule.PURCHASING,
                         testTag = "dash_kpi_open_po"
                     ),
@@ -266,7 +260,7 @@ fun WorkspaceDashboardScreen(
                         value = SimulationCalculators.formatIqd(finance.supplierPayablesIqd),
                         supporting = "تنبيهات نشطة: ${alerts.size}",
                         accent = if (finance.supplierPayablesIqd > 0) extended.critical else scheme.primary,
-                        icon = Icons.Filled.AccountBalanceWallet,
+                        emoji = PharmaEmoji.MODULE_FINANCE,
                         target = WorkspaceModule.FINANCE,
                         testTag = "dash_kpi_payables"
                     )
@@ -282,7 +276,7 @@ fun WorkspaceDashboardScreen(
                                 value = kpi.value,
                                 supportingText = kpi.supporting,
                                 accentColor = kpi.accent,
-                                icon = kpi.icon,
+                                emoji = kpi.emoji,
                                 animateValue = true,
                                 bottomContent = kpi.bottomContent,
                                 onClick = { onOpenModule(kpi.target) },
@@ -373,7 +367,7 @@ fun WorkspaceDashboardScreen(
                             EmptyState(
                                 title = "كل المؤشرات مستقرة حالياً",
                                 message = "تمت مراجعة جميع التنبيهات الحالية في المحاكاة.",
-                                icon = Icons.Filled.CheckCircle,
+                                emoji = PharmaEmoji.STATUS_SUCCESS,
                                 modifier = Modifier.padding(24.dp)
                             )
                         }
@@ -592,7 +586,7 @@ private data class DashboardSecondaryKpi(
     val value: String,
     val supporting: String,
     val accent: Color,
-    val icon: ImageVector,
+    val emoji: String,
     val target: WorkspaceModule,
     val testTag: String,
     val bottomContent: (@Composable () -> Unit)? = null
@@ -601,7 +595,7 @@ private data class DashboardSecondaryKpi(
 @Composable
 private fun QuickActionPrimaryButton(
     label: String,
-    icon: ImageVector,
+    emoji: String,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -624,7 +618,7 @@ private fun QuickActionPrimaryButton(
             }
             .testTag(testTag)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
+        PharmaEmojiGlyph(emoji = emoji, size = PharmaEmoji.Size.Inline)
         Spacer(Modifier.size(6.dp))
         Text(label, maxLines = 1)
     }
@@ -633,7 +627,7 @@ private fun QuickActionPrimaryButton(
 @Composable
 private fun QuickActionSecondaryButton(
     label: String,
-    icon: ImageVector,
+    emoji: String,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -657,7 +651,7 @@ private fun QuickActionSecondaryButton(
             }
             .testTag(testTag)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
+        PharmaEmojiGlyph(emoji = emoji, size = PharmaEmoji.Size.Inline)
         Spacer(Modifier.size(6.dp))
         Text(label, maxLines = 1)
     }

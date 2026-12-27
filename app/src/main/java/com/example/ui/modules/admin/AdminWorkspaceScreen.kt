@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -103,7 +102,7 @@ fun AdminWorkspaceScreen(
         PharmaPageHeader(
             title = "صيدلية النخيل النموذجية",
             subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
-            icon = Icons.Filled.Dashboard,
+            leadingEmoji = WorkspaceModule.ADMIN.emoji,
             statusBadge = {
                 BusinessStatusChip(
                     label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
@@ -236,6 +235,13 @@ private fun RolesAndPermissionsTab() {
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            PharmaInlineBanner(
+                message = "يعمل النظام بسلاسة مع صيدلي واحد (المالك يدير جميع الوظائف دون الحاجة لفريق إلزامي)، ويتيح أيضاً تصوراً منظماً لفريق متعدد الأدوار عند التوسع.",
+                tone = BusinessStatusTone.INFO,
+                modifier = Modifier.testTag("admin_operating_mode_note")
+            )
+        }
         item {
             PharmaInlineBanner(
                 message = "جدول المستخدمين ومصفوفة الصلاحيات أدناه للعرض التصوري فقط (Static Reference) — لا يوجد نظام مصادقة أو حسابات إنتاجية في هذه المحاكاة.",

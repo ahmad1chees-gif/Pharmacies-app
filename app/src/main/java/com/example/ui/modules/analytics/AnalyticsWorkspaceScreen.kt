@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Analytics
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +52,8 @@ import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
@@ -114,7 +114,7 @@ fun AnalyticsWorkspaceScreen(
         PharmaPageHeader(
             title = "التحليلات والتقارير",
             subtitle = "مؤشرات حية مترابطة مع لوحة التحكم والمالية والمخزون والورديات",
-            icon = Icons.Filled.Analytics,
+            leadingEmoji = WorkspaceModule.ANALYTICS.emoji,
             statusBadge = { BusinessStatusChip(label = "تحديث حي", tone = BusinessStatusTone.SUCCESS) },
             actions = {
                 LazyRow(
@@ -128,7 +128,7 @@ fun AnalyticsWorkspaceScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("ana_preview_daily_report_button")
                         ) {
-                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                            PharmaEmojiGlyph(emoji = PharmaEmoji.DOC_GENERIC, size = PharmaEmoji.Size.Button)
                             Spacer(Modifier.width(6.dp))
                             Text("التقرير اليومي", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -140,7 +140,7 @@ fun AnalyticsWorkspaceScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("ana_preview_cumulative_report_button")
                         ) {
-                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                            PharmaEmojiGlyph(emoji = PharmaEmoji.DOC_GENERIC, size = PharmaEmoji.Size.Button)
                             Spacer(Modifier.width(6.dp))
                             Text("التقرير التراكمي", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

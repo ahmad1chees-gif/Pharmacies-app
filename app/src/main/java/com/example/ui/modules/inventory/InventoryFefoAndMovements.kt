@@ -11,14 +11,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -47,6 +42,8 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.PharmaBarSegment
 import com.example.ui.components.PharmaCountPill
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaStackedSegmentBar
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
@@ -89,7 +86,7 @@ fun FefoPlannerSection(state: SimulationState) {
         modifier = Modifier.testTag("inv_fefo_planner_section")
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Filled.Medication, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+            PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Inline)
             Text("اختر الدواء", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
         FlowRow(
@@ -124,7 +121,7 @@ fun FefoPlannerSection(state: SimulationState) {
             value = reqQtyText,
             onValueChange = { reqQtyText = it.filter(Char::isDigit) },
             label = { Text("الكمية المطلوب محاكاة صرفها") },
-            leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            leadingIcon = { PharmaEmojiGlyph(emoji = PharmaEmoji.STOCK_NEAR_EXPIRY, size = PharmaEmoji.Size.Nav) },
             singleLine = true,
             textStyle = PharmaNumericStyles.tableAmount,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -271,7 +268,7 @@ fun StockMovementsSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.MED_ALTERNATIVES, size = PharmaEmoji.Size.Nav)
                     Text("سجل حركات المخزون التدقيقي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     PharmaCountPill(text = movements.size.toString(), selected = true)
                 }

@@ -20,17 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Store
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -78,6 +68,8 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 
@@ -238,10 +230,10 @@ fun PoDetailPanel(
                 SimSupplierInvoicePaymentStatus.PARTIALLY_PAID -> BusinessStatusTone.WARNING
                 SimSupplierInvoicePaymentStatus.UNPAID -> BusinessStatusTone.CRITICAL
             }
-            val statusIcon = when (resolvedInvoiceStatus) {
-                SimSupplierInvoicePaymentStatus.PAID -> Icons.Filled.CheckCircle
-                SimSupplierInvoicePaymentStatus.PARTIALLY_PAID -> Icons.Filled.Payments
-                SimSupplierInvoicePaymentStatus.UNPAID -> Icons.Filled.WarningAmber
+            val statusEmoji = when (resolvedInvoiceStatus) {
+                SimSupplierInvoicePaymentStatus.PAID -> PharmaEmoji.STATUS_SUCCESS
+                SimSupplierInvoicePaymentStatus.PARTIALLY_PAID -> PharmaEmoji.PAY_CASH
+                SimSupplierInvoicePaymentStatus.UNPAID -> PharmaEmoji.STATUS_WARNING
             }
             DocumentPreviewSurface(
                 documentType = "معاينة فاتورة المورد",
@@ -263,7 +255,7 @@ fun PoDetailPanel(
                     )
                     PurchasingIconStatusPill(
                         label = resolvedInvoiceStatus.labelAr,
-                        icon = statusIcon,
+                        emoji = statusEmoji,
                         tone = statusTone,
                         modifier = Modifier.testTag("po_invoice_payment_status_pill")
                     )
@@ -362,7 +354,7 @@ fun PoDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("po_action_receive")
                 ) {
-                    Icon(Icons.Filled.LocalShipping, contentDescription = null, modifier = Modifier.size(18.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.GOODS_RECEIPT, size = PharmaEmoji.Size.Button)
                     Spacer(Modifier.size(6.dp))
                     Text("استلام بضاعة (GRN)")
                 }
@@ -375,7 +367,7 @@ fun PoDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("po_action_invoice")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.INVOICE_RECEIPT, size = PharmaEmoji.Size.Button)
                     Spacer(Modifier.size(6.dp))
                     Text("إصدار فاتورة مورد تجريبية")
                 }
@@ -388,7 +380,7 @@ fun PoDetailPanel(
                         .heightIn(min = 48.dp)
                         .testTag("po_action_pay_invoice")
                 ) {
-                    Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.PAY_CASH, size = PharmaEmoji.Size.Button)
                     Spacer(Modifier.size(6.dp))
                     Text("سداد هذه الفاتورة")
                 }
@@ -400,7 +392,7 @@ fun PoDetailPanel(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Filled.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_INVENTORY, size = PharmaEmoji.Size.Button)
                     Spacer(Modifier.size(4.dp))
                     Text("فتح المخزون", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -412,7 +404,7 @@ fun PoDetailPanel(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Filled.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
+                        PharmaEmojiGlyph(emoji = PharmaEmoji.STATUS_ERROR, size = PharmaEmoji.Size.Button)
                         Spacer(Modifier.size(4.dp))
                         Text("إلغاء الطلب", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -563,7 +555,7 @@ fun SuppliersSection(
                             val due = dueBySupplier[s.id] ?: 0
                             PurchasingIconStatusPill(
                                 label = if (due > 0) SimulationCalculators.formatIqd(due) else "مسدد",
-                                icon = if (due > 0) Icons.Filled.WarningAmber else Icons.Filled.CheckCircle,
+                                emoji = if (due > 0) PharmaEmoji.STATUS_WARNING else PharmaEmoji.STATUS_SUCCESS,
                                 tone = if (due > 0) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS
                             )
                         }
@@ -583,7 +575,7 @@ fun SuppliersSection(
                             }
                             PurchasingIconStatusPill(
                                 label = if (due > 0) SimulationCalculators.formatIqd(due) else "مسدد",
-                                icon = if (due > 0) Icons.Filled.WarningAmber else Icons.Filled.CheckCircle,
+                                emoji = if (due > 0) PharmaEmoji.STATUS_WARNING else PharmaEmoji.STATUS_SUCCESS,
                                 tone = if (due > 0) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS
                             )
                         }
@@ -734,12 +726,12 @@ fun SupplierDetailPanel(
             ) {
                 PurchasingIconStatusPill(
                     label = supplier.city,
-                    icon = Icons.Filled.LocationOn,
+                    emoji = PharmaEmoji.LOCATION_PIN,
                     tone = BusinessStatusTone.INFO
                 )
                 PurchasingIconStatusPill(
                     label = "توريد ${supplier.leadTimeDays} يوم",
-                    icon = Icons.Filled.Schedule,
+                    emoji = PharmaEmoji.STOCK_NEAR_EXPIRY,
                     tone = BusinessStatusTone.NEUTRAL
                 )
             }
@@ -754,7 +746,7 @@ fun SupplierDetailPanel(
                 value = SimulationCalculators.formatIqd(outstandingIqd),
                 supportingText = "الذمة القائمة",
                 accentColor = if (outstandingIqd > 0) extended.critical else scheme.primary,
-                icon = Icons.Filled.Store,
+                emoji = PharmaEmoji.SUPPLIER_STORE,
                 modifier = Modifier.weight(1f)
             )
             KpiStripCell(
@@ -762,7 +754,7 @@ fun SupplierDetailPanel(
                 value = SimulationCalculators.formatIqd(totalPaid),
                 supportingText = "من أصل ${SimulationCalculators.formatIqd(totalInvoiced)}",
                 accentColor = extended.success,
-                icon = Icons.Filled.Payments,
+                emoji = PharmaEmoji.PAY_CASH,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -793,7 +785,7 @@ fun SupplierDetailPanel(
                 .heightIn(min = 48.dp)
                 .testTag("sup_pay_button")
         ) {
-            Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+            PharmaEmojiGlyph(emoji = PharmaEmoji.PAY_CASH, size = PharmaEmoji.Size.Button)
             Spacer(Modifier.size(6.dp))
             Text("تسجيل سداد نقدي للمورد")
         }

@@ -18,16 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -57,6 +50,8 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
@@ -65,6 +60,7 @@ import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.modules.admin.AdminReferenceData
+import com.example.ui.navigation.WorkspaceModule
 
 private enum class ShiftTab(val labelAr: String, val testTag: String) {
     ACTIVE("الوردية النشطة والصندوق", "shift_tab_active"),
@@ -148,7 +144,7 @@ fun StaffShiftsWorkspaceScreen(
         PharmaPageHeader(
             title = "الموظفون والورديات",
             subtitle = "الوردية النشطة، الصندوق المتوقع، الجرد الأعمى، ودليل الأدوار المرجعي",
-            icon = Icons.Filled.Badge,
+            leadingEmoji = WorkspaceModule.STAFF_SHIFTS.emoji,
             statusBadge = {
                 BusinessStatusChip(
                     label = activeShift?.let { "وردية مفتوحة • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
@@ -260,7 +256,7 @@ fun StaffShiftsWorkspaceScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = extended.critical),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_close_blind_button")
                                 ) {
-                                    Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    PharmaEmojiGlyph(emoji = PharmaEmoji.STOCK_LOCKED, size = PharmaEmoji.Size.Button)
                                     Spacer(Modifier.width(6.dp))
                                     Text("إغلاق الوردية (جرد أعمى)")
                                 }
@@ -274,7 +270,7 @@ fun StaffShiftsWorkspaceScreen(
                                     onClick = { showOpenDialog = true },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_open_button")
                                 ) {
-                                    Icon(Icons.Filled.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    PharmaEmojiGlyph(emoji = PharmaEmoji.STOCK_UNLOCKED, size = PharmaEmoji.Size.Button)
                                     Spacer(Modifier.width(6.dp))
                                     Text("فتح وردية جديدة")
                                 }
@@ -336,6 +332,13 @@ fun StaffShiftsWorkspaceScreen(
                     }
                 }
                 ShiftTab.STAFF -> {
+                    item {
+                        PharmaInlineBanner(
+                            message = "دليل الموظفين اختياري وتصوري: الصيدلية ذات المستخدم الواحد يمكنها تشغيل جميع الأقسام من حساب واحد دون فريق، بينما يُعرض هذا الدليل كمثال لتوزيع المسؤوليات عند وجود أكثر من موظف.",
+                            tone = BusinessStatusTone.INFO,
+                            modifier = Modifier.testTag("staff_operating_mode_note")
+                        )
+                    }
                     item {
                         MasterDetailPane(
                             hasDetailSelection = selectedStaffId != null,

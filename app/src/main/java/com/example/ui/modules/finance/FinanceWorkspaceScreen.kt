@@ -18,17 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -60,6 +53,8 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
@@ -68,6 +63,7 @@ import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.components.TableToolbar
+import com.example.ui.navigation.WorkspaceModule
 
 private enum class FinanceTab(val labelAr: String, val testTag: String) {
     OVERVIEW("لوحة المالية", "fin_tab_overview"),
@@ -153,7 +149,7 @@ fun FinanceWorkspaceScreen(
         PharmaPageHeader(
             title = "الإدارة المالية",
             subtitle = "ملخص الإيرادات والتكلفة، القيود، المصروفات التجريبية المعزولة، والذمم",
-            icon = Icons.Filled.AccountBalanceWallet
+            leadingEmoji = WorkspaceModule.FINANCE.emoji
         )
 
         PharmaTabStrip(
@@ -269,7 +265,7 @@ fun FinanceWorkspaceScreen(
                                     enabled = finance.customerReceivablesIqd > 0,
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("fin_collect_ar_button")
                                 ) {
-                                    Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    PharmaEmojiGlyph(emoji = PharmaEmoji.PAY_CASH, size = PharmaEmoji.Size.Button)
                                     Spacer(Modifier.width(4.dp))
                                     Text("تحصيل ذمة عميل", maxLines = 1)
                                 }
@@ -277,7 +273,7 @@ fun FinanceWorkspaceScreen(
                                     onClick = { showExpenseDialog = true },
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("fin_add_expense_button")
                                 ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
                                     Spacer(Modifier.width(4.dp))
                                     Text("مصروف تجريبي", maxLines = 1)
                                 }
@@ -397,7 +393,7 @@ fun FinanceWorkspaceScreen(
                                 onClick = { showExpenseDialog = true },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fin_expenses_tab_add")
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
                                 Spacer(Modifier.width(4.dp))
                                 Text("تسجيل مصروف تشغيلي تجريبي")
                             }

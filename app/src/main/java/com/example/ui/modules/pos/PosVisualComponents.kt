@@ -29,20 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.AssignmentReturn
-import androidx.compose.material.icons.automirrored.filled.CallSplit
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AddShoppingCart
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +59,8 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaBarSegment
 import com.example.ui.components.PharmaCountPill
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaResponsiveKpiGrid
 import com.example.ui.components.PharmaStackedSegmentBar
 
@@ -114,11 +103,9 @@ fun PosShiftStatusStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = if (isShiftOpen) Icons.Filled.Schedule else Icons.Filled.Lock,
-                    contentDescription = null,
-                    tint = statusColor,
-                    modifier = Modifier.size(16.dp)
+                PharmaEmojiGlyph(
+                    emoji = if (isShiftOpen) PharmaEmoji.STOCK_UNLOCKED else PharmaEmoji.STOCK_LOCKED,
+                    size = PharmaEmoji.Size.Inline
                 )
                 Text(
                     text = activeShift?.let { "${it.labelAr} • ${it.shiftCode} • ${it.pharmacistName}" }
@@ -208,10 +195,10 @@ fun PosAddButton(
             }
             .testTag(testTag)
     ) {
-        Icon(
-            imageVector = Icons.Filled.AddShoppingCart,
-            contentDescription = if (inCart) "إضافة وحدة أخرى من $medicineName" else "إضافة $medicineName",
-            modifier = Modifier.size(16.dp)
+        PharmaEmojiGlyph(
+            emoji = PharmaEmoji.POS_QUICK_ADD,
+            size = PharmaEmoji.Size.Inline,
+            contentDescription = if (inCart) "إضافة وحدة أخرى من $medicineName" else "إضافة $medicineName"
         )
         if (showLabel) {
             Spacer(Modifier.width(5.dp))
@@ -386,14 +373,9 @@ private fun SplitLegendDot(label: String, color: Color, sharePercent: Int) {
 }
 
 /**
- * Semantic Material Icon for each [SimPaymentMode].
+ * Semantic emoji for each [SimPaymentMode].
  */
-fun paymentModeIcon(mode: SimPaymentMode): ImageVector = when (mode) {
-    SimPaymentMode.CASH -> Icons.Filled.Payments
-    SimPaymentMode.CARD -> Icons.Filled.CreditCard
-    SimPaymentMode.SPLIT -> Icons.AutoMirrored.Filled.CallSplit
-    SimPaymentMode.CREDIT -> Icons.Filled.AccountBalanceWallet
-}
+fun paymentModeEmoji(mode: SimPaymentMode): String = PharmaEmoji.forPaymentMode(mode)
 
 /**
  * Crisp animated completion seal at the top of the issued receipt sheet.
@@ -438,11 +420,10 @@ fun PosReceiptHeaderSuccess(
                 .background(extended.successContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = "تم إصدار الإيصال",
-                tint = extended.success,
-                modifier = Modifier.size(26.dp)
+            PharmaEmojiGlyph(
+                emoji = PharmaEmoji.STATUS_SUCCESS,
+                size = PharmaEmoji.Size.Hero,
+                contentDescription = "تم إصدار الإيصال"
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -487,7 +468,7 @@ fun PosInvoicesSummaryHeader(
                     value = "$invoiceCount فاتورة",
                     supportingText = "إجمالي السجل التجريبي",
                     accentColor = scheme.primary,
-                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                    emoji = PharmaEmoji.INVOICE_RECEIPT,
                     modifier = mod
                 )
             },
@@ -497,7 +478,7 @@ fun PosInvoicesSummaryHeader(
                     value = SimulationCalculators.formatIqd(netSalesIqd),
                     supportingText = "بعد الخصم (بدون طرح المرتجع)",
                     accentColor = extended.info,
-                    icon = Icons.Filled.Payments,
+                    emoji = PharmaEmoji.PAY_CASH,
                     modifier = mod
                 )
             },
@@ -507,7 +488,7 @@ fun PosInvoicesSummaryHeader(
                     value = "$returnCount مرتجع",
                     supportingText = "الإجمالي: ${SimulationCalculators.formatIqd(refundTotalIqd)}",
                     accentColor = if (returnCount > 0) extended.critical else scheme.primary,
-                    icon = Icons.AutoMirrored.Filled.AssignmentReturn,
+                    emoji = PharmaEmoji.SALE_RETURN,
                     modifier = mod
                 )
             }

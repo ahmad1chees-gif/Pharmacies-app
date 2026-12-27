@@ -30,10 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -58,13 +54,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.withFrameNanos
 import com.example.designsystem.theme.PharmaMotion
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
@@ -80,6 +95,8 @@ import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.PharmaCountPill
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTabItem
@@ -135,6 +152,42 @@ fun PosWorkspaceScreen(
 
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
+
+    var barcodeFieldValue by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
+    val barcodeCoordinator = remember { BarcodeScanCoordinator() }
+    val barcodeFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var wasReceiptOpen by remember { mutableStateOf(false) }
+    var suppressSoftKeyboardOnAutoFocus by remember { mutableStateOf(false) }
+
+    val isSellContextActive = selectedTab == PosTab.SELL && !showMobileCartSheet && issuedInvoiceId == null
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == PosTab.SELL && !showMobileCartSheet && issuedInvoiceId == null) {
+            suppressSoftKeyboardOnAutoFocus = true
+            withFrameNanos { }
+            runCatching { barcodeFocusRequester.requestFocus() }
+            keyboardController?.hide()
+            withFrameNanos { }
+            suppressSoftKeyboardOnAutoFocus = false
+        }
+    }
+
+    LaunchedEffect(issuedInvoiceId, selectedTab, showMobileCartSheet) {
+        if (issuedInvoiceId != null) {
+            wasReceiptOpen = true
+        } else if (wasReceiptOpen && isSellContextActive) {
+            wasReceiptOpen = false
+            suppressSoftKeyboardOnAutoFocus = true
+            withFrameNanos { }
+            runCatching { barcodeFocusRequester.requestFocus() }
+            keyboardController?.hide()
+            withFrameNanos { }
+            suppressSoftKeyboardOnAutoFocus = false
+        }
+    }
 
     LaunchedEffect(navRequest?.requestId) {
         if (navRequest != null) {
@@ -230,10 +283,12 @@ fun PosWorkspaceScreen(
         } else {
             val q = query.trim().lowercase()
             state.medicines.filter { med ->
+                val barcode = DemoBarcodeCatalog.barcodeFor(med.id)?.lowercase().orEmpty()
                 val matchQuery = q.isEmpty() ||
                     med.tradeName.lowercase().contains(q) ||
                     med.genericName.lowercase().contains(q) ||
-                    med.strength.lowercase().contains(q)
+                    med.strength.lowercase().contains(q) ||
+                    barcode.contains(q)
                 val matchCat = categoryKey == "ALL" || med.category.name == categoryKey
                 matchQuery && matchCat
             }
@@ -259,6 +314,32 @@ fun PosWorkspaceScreen(
         result
     }
 
+    val processBarcode: (String) -> Unit = { rawCode ->
+        val code = DemoBarcodeCatalog.normalize(rawCode)
+        if (code.isNotEmpty()) {
+            val matchedMedicineId = DemoBarcodeCatalog.medicineIdFor(code)
+            val matchedMedicine = matchedMedicineId?.let { id ->
+                state.medicines.firstOrNull { it.id == id }
+            }
+            if (matchedMedicine == null) {
+                feedbackMessage = "الباركود غير معروف ($code) — لم يُضف أي صنف تلقائياً."
+                feedbackIsError = true
+            } else {
+                val result = dispatchWithFeedback(
+                    SimulationAction.AddToCart(
+                        eventId = "ui_barcode_${matchedMedicine.id}_${System.nanoTime()}",
+                        medicineId = matchedMedicine.id,
+                        quantity = 1
+                    )
+                )
+                if (result is SimActionResult.Accepted) {
+                    feedbackMessage = "تمت إضافة ${matchedMedicine.tradeName} عبر الباركود ($code)."
+                    feedbackIsError = false
+                }
+            }
+        }
+    }
+
     val ambientWash = remember(extended) {
         Brush.verticalGradient(
             colors = listOf(extended.ambientGlow, Color.Transparent)
@@ -282,7 +363,7 @@ fun PosWorkspaceScreen(
             PharmaPageHeader(
                 title = "نقطة البيع والفواتير",
                 subtitle = "صرف سريع من الدفعات المؤهلة FEFO مع سلة مستمرة وإدارة المرتجعات",
-                icon = Icons.Filled.PointOfSale,
+                leadingEmoji = WorkspaceModule.POS.emoji,
                 statusBadge = { BusinessStatusChip("تجريبي • بدون دفع حقيقي", BusinessStatusTone.WARNING) }
             )
 
@@ -337,19 +418,159 @@ fun PosWorkspaceScreen(
                     ) {
                         val isWide = maxWidth >= 720.dp
                         val catalogContent: @Composable (Modifier) -> Unit = { mod ->
-                            LazyColumn(
-                                modifier = mod,
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                item(key = "pos_shift_strip") {
-                                    PosShiftStatusStrip(
-                                        activeShift = activeShift,
-                                        invoiceCount = state.invoices.size,
-                                        cartItemCount = cartTotals.itemCount
-                                    )
+                            Column(modifier = mod) {
+                                Surface(
+                                    shape = PharmaTheme.shapes.medium,
+                                    color = extended.cardSurface,
+                                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                                    tonalElevation = PharmaTheme.elevation.card,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)
+                                        .testTag("pos_barcode_bar")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedTextField(
+                                            value = barcodeFieldValue,
+                                            onValueChange = { rawValue ->
+                                                val submitted = barcodeCoordinator.onTextChanged(rawValue.text)
+                                                if (submitted != null) {
+                                                    barcodeFieldValue = TextFieldValue("", TextRange.Zero)
+                                                    processBarcode(submitted)
+                                                } else {
+                                                    barcodeFieldValue = rawValue
+                                                }
+                                            },
+                                            label = {
+                                                Text(
+                                                    "باركود (ماسح USB/BT أو إدخال يدوي)",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            placeholder = {
+                                                Text(
+                                                    "مثال: 6281000000014",
+                                                    style = PharmaNumericStyles.tableCell,
+                                                    color = extended.textTertiary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            trailingIcon = {
+                                                if (barcodeFieldValue.text.isNotEmpty()) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            barcodeCoordinator.clear()
+                                                            barcodeFieldValue = TextFieldValue("", TextRange.Zero)
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.Close,
+                                                            contentDescription = "مسح الباركود",
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            singleLine = true,
+                                            textStyle = PharmaNumericStyles.tableCell,
+                                            shape = PharmaTheme.shapes.small,
+                                            keyboardOptions = KeyboardOptions(
+                                                keyboardType = KeyboardType.Number,
+                                                imeAction = ImeAction.Done
+                                            ),
+                                            keyboardActions = KeyboardActions(
+                                                onDone = {
+                                                    val submitted = barcodeCoordinator.consumeForSubmit()
+                                                    barcodeFieldValue = TextFieldValue("", TextRange.Zero)
+                                                    if (submitted != null) {
+                                                        processBarcode(submitted)
+                                                    }
+                                                }
+                                            ),
+                                            colors = OutlinedTextFieldDefaults.colors(
+                                                focusedBorderColor = scheme.primary,
+                                                unfocusedBorderColor = extended.divider,
+                                                focusedContainerColor = extended.cardSurface,
+                                                unfocusedContainerColor = extended.subtleSurface.copy(alpha = 0.45f)
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .focusRequester(barcodeFocusRequester)
+                                                .onFocusChanged { focusState ->
+                                                    if (focusState.isFocused && suppressSoftKeyboardOnAutoFocus) {
+                                                        keyboardController?.hide()
+                                                        suppressSoftKeyboardOnAutoFocus = false
+                                                    }
+                                                }
+                                                .onPreviewKeyEvent { keyEvent ->
+                                                    val isEnter = keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter
+                                                    val isTab = keyEvent.key == Key.Tab
+                                                    if (!isEnter && !isTab) return@onPreviewKeyEvent false
+                                                    val nativeCode = keyEvent.nativeKeyEvent.keyCode
+                                                    when (keyEvent.type) {
+                                                        KeyEventType.KeyDown -> {
+                                                            val hasPending = barcodeCoordinator.currentBuffer.isNotBlank()
+                                                            if (isTab && !hasPending) return@onPreviewKeyEvent false
+                                                            val isRepeat = keyEvent.nativeKeyEvent.repeatCount > 0
+                                                            val submitted = barcodeCoordinator.consumeForSubmit(
+                                                                isKeyRepeat = isRepeat,
+                                                                keyCode = nativeCode
+                                                            )
+                                                            barcodeFieldValue = TextFieldValue("", TextRange.Zero)
+                                                            if (submitted != null) {
+                                                                processBarcode(submitted)
+                                                            }
+                                                            true
+                                                        }
+                                                        KeyEventType.KeyUp -> {
+                                                            barcodeCoordinator.shouldConsumeKeyUp(nativeCode)
+                                                        }
+                                                        else -> false
+                                                    }
+                                                }
+                                                .testTag("pos_barcode_input")
+                                        )
+                                        Button(
+                                            onClick = {
+                                                val submitted = barcodeCoordinator.consumeForSubmit()
+                                                barcodeFieldValue = TextFieldValue("", TextRange.Zero)
+                                                if (submitted != null) {
+                                                    processBarcode(submitted)
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("pos_barcode_submit_button")
+                                        ) {
+                                            Text("إضافة")
+                                        }
+                                    }
                                 }
-                                item(key = "pos_toolbar") {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .testTag("pos_catalog_list"),
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    item(key = "pos_shift_strip") {
+                                        PosShiftStatusStrip(
+                                            activeShift = activeShift,
+                                            invoiceCount = state.invoices.size,
+                                            cartItemCount = cartTotals.itemCount
+                                        )
+                                    }
+                                    item(key = "pos_toolbar") {
                                     Surface(
                                         shape = PharmaTheme.shapes.medium,
                                         color = extended.cardSurface,
@@ -444,6 +665,15 @@ fun PosWorkspaceScreen(
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
+                                                    DemoBarcodeCatalog.barcodeFor(med.id)?.let { demoCode ->
+                                                        Text(
+                                                            "باركود: $demoCode",
+                                                            style = PharmaNumericStyles.tableCell,
+                                                            color = extended.textTertiary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -452,22 +682,20 @@ fun PosWorkspaceScreen(
                                                             onClick = { onOpenMedicine(med.id) },
                                                             modifier = Modifier.testTag("pos_med_info_${med.id}")
                                                         ) {
-                                                            Icon(
-                                                                imageVector = Icons.Filled.Medication,
-                                                                contentDescription = "تفاصيل الدواء ${med.tradeName}",
-                                                                tint = scheme.primary,
-                                                                modifier = Modifier.size(18.dp)
+                                                            PharmaEmojiGlyph(
+                                                                emoji = PharmaEmoji.MODULE_MEDICINES,
+                                                                size = PharmaEmoji.Size.Nav,
+                                                                contentDescription = "تفاصيل الدواء ${med.tradeName}"
                                                             )
                                                         }
                                                         IconButton(
                                                             onClick = { onOpenInventoryForMedicine(med.id) },
                                                             modifier = Modifier.testTag("pos_med_inv_${med.id}")
                                                         ) {
-                                                            Icon(
-                                                                imageVector = Icons.Filled.Inventory2,
-                                                                contentDescription = "دفعات المخزون لـ ${med.tradeName}",
-                                                                tint = scheme.onSurfaceVariant,
-                                                                modifier = Modifier.size(18.dp)
+                                                            PharmaEmojiGlyph(
+                                                                emoji = PharmaEmoji.MODULE_INVENTORY,
+                                                                size = PharmaEmoji.Size.Nav,
+                                                                contentDescription = "دفعات المخزون لـ ${med.tradeName}"
                                                             )
                                                         }
                                                     }
@@ -532,6 +760,15 @@ fun PosWorkspaceScreen(
                                                         style = PharmaNumericStyles.tableCell,
                                                         color = if (avail > 0) scheme.primary else extended.critical
                                                     )
+                                                    DemoBarcodeCatalog.barcodeFor(med.id)?.let { demoCode ->
+                                                        Text(
+                                                            "باركود: $demoCode",
+                                                            style = PharmaNumericStyles.tableCell,
+                                                            color = extended.textTertiary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -540,22 +777,20 @@ fun PosWorkspaceScreen(
                                                             onClick = { onOpenMedicine(med.id) },
                                                             modifier = Modifier.testTag("pos_med_info_${med.id}")
                                                         ) {
-                                                            Icon(
-                                                                imageVector = Icons.Filled.Medication,
-                                                                contentDescription = "تفاصيل الدواء ${med.tradeName}",
-                                                                tint = scheme.primary,
-                                                                modifier = Modifier.size(18.dp)
+                                                            PharmaEmojiGlyph(
+                                                                emoji = PharmaEmoji.MODULE_MEDICINES,
+                                                                size = PharmaEmoji.Size.Nav,
+                                                                contentDescription = "تفاصيل الدواء ${med.tradeName}"
                                                             )
                                                         }
                                                         IconButton(
                                                             onClick = { onOpenInventoryForMedicine(med.id) },
                                                             modifier = Modifier.testTag("pos_med_inv_${med.id}")
                                                         ) {
-                                                            Icon(
-                                                                imageVector = Icons.Filled.Inventory2,
-                                                                contentDescription = "دفعات المخزون لـ ${med.tradeName}",
-                                                                tint = scheme.onSurfaceVariant,
-                                                                modifier = Modifier.size(18.dp)
+                                                            PharmaEmojiGlyph(
+                                                                emoji = PharmaEmoji.MODULE_INVENTORY,
+                                                                size = PharmaEmoji.Size.Nav,
+                                                                contentDescription = "دفعات المخزون لـ ${med.tradeName}"
                                                             )
                                                         }
                                                     }
@@ -577,6 +812,7 @@ fun PosWorkspaceScreen(
                                     )
                                 }
                             }
+                        }
                         }
 
                         if (isWide) {
@@ -672,7 +908,10 @@ fun PosWorkspaceScreen(
                                                     }
                                                     .testTag("pos_open_cart_button")
                                             ) {
-                                                Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                PharmaEmojiGlyph(
+                                                    emoji = PharmaEmoji.MODULE_POS,
+                                                    size = PharmaEmoji.Size.Button
+                                                )
                                                 Spacer(Modifier.width(6.dp))
                                                 Text("عرض السلة والدفع", fontWeight = FontWeight.Bold)
                                             }

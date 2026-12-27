@@ -34,10 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DrawerValue
@@ -73,12 +70,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.di.AppContainer
 import com.example.designsystem.theme.PharmaMotion
@@ -94,6 +95,8 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ConfirmationDialog
 import com.example.ui.components.DemoDataIndicator
 import com.example.ui.components.PharmaCountPill
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.simulation.engine.SimDocumentType
 import com.example.simulation.engine.SimulationR4Selectors
 import com.example.ui.modules.admin.AdminWorkspaceScreen
@@ -935,7 +938,11 @@ private fun WorkspaceTopUtilityBar(
                     onClick = onOpenSearch,
                     modifier = Modifier.testTag("ws_search_button")
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = "البحث الشامل")
+                    PharmaEmojiGlyph(
+                        emoji = PharmaEmoji.ACTION_SEARCH,
+                        size = PharmaEmoji.Size.Nav,
+                        contentDescription = "البحث الشامل"
+                    )
                 }
 
                 IconButton(
@@ -954,7 +961,11 @@ private fun WorkspaceTopUtilityBar(
                             }
                         }
                     ) {
-                        Icon(Icons.Filled.Notifications, contentDescription = "التنبيهات")
+                        PharmaEmojiGlyph(
+                            emoji = PharmaEmoji.ALERT_BELL,
+                            size = PharmaEmoji.Size.Nav,
+                            contentDescription = "التنبيهات"
+                        )
                     }
                 }
 
@@ -998,7 +1009,12 @@ private fun WorkspaceBottomBar(
                                     }
                                 }
                             ) {
-                                Icon(module.icon, contentDescription = module.titleAr)
+                                PharmaEmojiGlyph(
+                                    emoji = module.emoji,
+                                    size = PharmaEmoji.Size.Nav,
+                                    contentDescription = module.titleAr,
+                                    alpha = if (currentModule == module) 1f else 0.85f
+                                )
                             }
                         },
                         label = {
@@ -1079,7 +1095,12 @@ private fun WorkspaceMediumRail(
                             }
                         }
                     ) {
-                        Icon(module.icon, contentDescription = module.titleAr)
+                        PharmaEmojiGlyph(
+                            emoji = module.emoji,
+                            size = PharmaEmoji.Size.Nav,
+                            contentDescription = module.titleAr,
+                            alpha = if (currentModule == module) 1f else 0.85f
+                        )
                     }
                 },
                 label = {
@@ -1165,11 +1186,10 @@ private fun WorkspaceSidebar(
                     .background(scheme.primary),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.LocalPharmacy,
-                    contentDescription = "شعار النظام",
-                    tint = scheme.onPrimary,
-                    modifier = Modifier.size(20.dp)
+                PharmaEmojiGlyph(
+                    emoji = PharmaEmoji.MODULE_ADMIN,
+                    size = PharmaEmoji.Size.HeaderWide,
+                    contentDescription = "شعار النظام"
                 )
             }
             if (expanded) {
@@ -1258,7 +1278,10 @@ private fun DrawerModuleList(
                     .background(scheme.primary),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.LocalPharmacy, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(20.dp))
+                PharmaEmojiGlyph(
+                    emoji = PharmaEmoji.MODULE_ADMIN,
+                    size = PharmaEmoji.Size.HeaderWide
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("Pharmaceutical Ecosystem", style = MaterialTheme.typography.titleSmall, color = scheme.primary, maxLines = 1)
@@ -1345,11 +1368,11 @@ private fun SidebarNavItem(
                         .background(scheme.primary, PharmaTheme.shapes.extraSmall)
                 )
             }
-            Icon(
-                imageVector = module.icon,
+            PharmaEmojiGlyph(
+                emoji = module.emoji,
+                size = PharmaEmoji.Size.Nav,
                 contentDescription = module.titleAr,
-                tint = fg,
-                modifier = Modifier.size(20.dp)
+                alpha = if (selected) 1f else 0.85f
             )
             if (expanded) {
                 Text(

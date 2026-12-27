@@ -24,11 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.designsystem.theme.PharmaMotion
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
@@ -57,7 +54,8 @@ data class PharmaTabItem(
     val label: String,
     val testTag: String? = null,
     val count: Int? = null,
-    val icon: ImageVector? = null
+    val icon: ImageVector? = null,
+    val emoji: String? = null
 )
 
 /**
@@ -135,7 +133,12 @@ fun PharmaTabStrip(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier.padding(vertical = 10.dp)
                             ) {
-                                if (tab.icon != null) {
+                                if (tab.emoji != null) {
+                                    PharmaEmojiGlyph(
+                                        emoji = tab.emoji,
+                                        size = PharmaEmoji.Size.Inline
+                                    )
+                                } else if (tab.icon != null) {
                                     Icon(
                                         imageVector = tab.icon,
                                         contentDescription = null,
@@ -303,21 +306,21 @@ fun PharmaInlineBanner(
     onDismiss: (() -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
-    val (bg, fg, iconColor, icon) = when (tone) {
+    val (bg, fg, iconColor, emoji) = when (tone) {
         BusinessStatusTone.SUCCESS -> BannerPalette(
-            extended.successContainer, extended.onSuccessContainer, extended.success, Icons.Filled.CheckCircle
+            extended.successContainer, extended.onSuccessContainer, extended.success, PharmaEmoji.STATUS_SUCCESS
         )
         BusinessStatusTone.WARNING -> BannerPalette(
-            extended.warningContainer, extended.onWarningContainer, extended.warning, Icons.Filled.WarningAmber
+            extended.warningContainer, extended.onWarningContainer, extended.warning, PharmaEmoji.STATUS_WARNING
         )
         BusinessStatusTone.CRITICAL -> BannerPalette(
-            extended.criticalContainer, extended.onCriticalContainer, extended.critical, Icons.Filled.ErrorOutline
+            extended.criticalContainer, extended.onCriticalContainer, extended.critical, PharmaEmoji.STATUS_ERROR
         )
         BusinessStatusTone.INFO -> BannerPalette(
-            extended.infoContainer, extended.onInfoContainer, extended.info, Icons.Filled.Info
+            extended.infoContainer, extended.onInfoContainer, extended.info, PharmaEmoji.STATUS_INFO
         )
         BusinessStatusTone.NEUTRAL -> BannerPalette(
-            extended.subtleSurface, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, Icons.Filled.Info
+            extended.subtleSurface, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, PharmaEmoji.STATUS_INFO
         )
     }
 
@@ -335,11 +338,9 @@ fun PharmaInlineBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(18.dp)
+            PharmaEmojiGlyph(
+                emoji = emoji,
+                size = PharmaEmoji.Size.Inline
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (!title.isNullOrBlank()) {
@@ -374,7 +375,7 @@ private data class BannerPalette(
     val bg: Color,
     val fg: Color,
     val iconColor: Color,
-    val icon: ImageVector
+    val emoji: String
 )
 
 /**
@@ -388,6 +389,7 @@ fun PharmaPageHeader(
     subtitle: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    leadingEmoji: String? = null,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     statusBadge: (@Composable () -> Unit)? = null,
@@ -411,7 +413,7 @@ fun PharmaPageHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (icon != null) {
+                    if (leadingEmoji != null || icon != null) {
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
@@ -419,12 +421,19 @@ fun PharmaPageHeader(
                                 .background(scheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = scheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            if (leadingEmoji != null) {
+                                PharmaEmojiGlyph(
+                                    emoji = leadingEmoji,
+                                    size = PharmaEmoji.Size.HeaderWide
+                                )
+                            } else if (icon != null) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -477,7 +486,7 @@ fun PharmaPageHeader(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (icon != null) {
+                        if (leadingEmoji != null || icon != null) {
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
@@ -485,12 +494,19 @@ fun PharmaPageHeader(
                                     .background(scheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = scheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                if (leadingEmoji != null) {
+                                    PharmaEmojiGlyph(
+                                        emoji = leadingEmoji,
+                                        size = PharmaEmoji.Size.HeaderCompact
+                                    )
+                                } else if (icon != null) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = scheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {

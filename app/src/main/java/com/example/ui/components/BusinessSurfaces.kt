@@ -25,9 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -255,11 +252,9 @@ fun ConfirmationDialog(
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.WarningAmber,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(24.dp)
+                PharmaEmojiGlyph(
+                    emoji = PharmaEmoji.STATUS_WARNING,
+                    size = PharmaEmoji.Size.Hero
                 )
             }
         },
@@ -311,6 +306,7 @@ fun KpiStripCell(
     accentColor: Color,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    emoji: String? = null,
     showInfoHint: Boolean = false,
     animateValue: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
@@ -344,7 +340,7 @@ fun KpiStripCell(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (icon != null) {
+                if (emoji != null || icon != null) {
                     Box(
                         modifier = Modifier
                             .size(26.dp)
@@ -352,12 +348,19 @@ fun KpiStripCell(
                             .background(accentColor.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(15.dp)
-                        )
+                        if (emoji != null) {
+                            PharmaEmojiGlyph(
+                                emoji = emoji,
+                                size = PharmaEmoji.Size.Inline
+                            )
+                        } else if (icon != null) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 } else {
                     Box(
@@ -375,11 +378,10 @@ fun KpiStripCell(
                     modifier = Modifier.weight(1f)
                 )
                 if (showInfoHint) {
-                    Icon(
-                        imageVector = Icons.Filled.Info,
-                        contentDescription = "عرض التفاصيل",
-                        tint = extended.textTertiary,
-                        modifier = Modifier.size(15.dp)
+                    PharmaEmojiGlyph(
+                        emoji = PharmaEmoji.STATUS_INFO,
+                        size = PharmaEmoji.Size.Badge,
+                        contentDescription = "عرض التفاصيل"
                     )
                 }
             }

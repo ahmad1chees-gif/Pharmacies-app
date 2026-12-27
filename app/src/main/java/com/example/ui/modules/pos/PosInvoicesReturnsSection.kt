@@ -20,12 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.AssignmentReturn
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +66,8 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.PharmaCountPill
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaTableColumn
 
@@ -156,7 +154,7 @@ fun PosInvoicesReturnsSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.INVOICE_RECEIPT, size = PharmaEmoji.Size.Nav)
                     Text("الفواتير الافتراضية", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     PharmaCountPill(text = filteredInvoices.size.toString(), selected = true)
                 }
@@ -251,12 +249,7 @@ fun PosInvoicesReturnsSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.AssignmentReturn,
-                        contentDescription = null,
-                        tint = if (state.saleReturns.isNotEmpty()) extended.critical else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.SALE_RETURN, size = PharmaEmoji.Size.Nav)
                     Text("سجل المرتجعات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     PharmaCountPill(
                         text = state.saleReturns.size.toString(),
@@ -453,11 +446,9 @@ private fun ReturnDetailSheetContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Inventory2,
-                                    contentDescription = null,
-                                    tint = extended.onWarningContainer,
-                                    modifier = Modifier.size(16.dp)
+                                PharmaEmojiGlyph(
+                                    emoji = PharmaEmoji.MODULE_INVENTORY,
+                                    size = PharmaEmoji.Size.Inline
                                 )
                                 Text(
                                     text = "عرض الدفعة المعزولة (${line.quarantineBatchId})",
@@ -570,7 +561,7 @@ private fun InvoiceReturnSheetContent(
                             onClick = { onOpenMedicine(line.medicineId) },
                             modifier = Modifier.testTag("pos_inv_open_med_${line.medicineId}")
                         ) {
-                            Icon(Icons.Filled.Medication, contentDescription = "تفاصيل الدواء", tint = scheme.primary, modifier = Modifier.size(18.dp))
+                            PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Nav, contentDescription = "تفاصيل الدواء")
                         }
                         Surface(
                             shape = PharmaTheme.shapes.small,
@@ -615,10 +606,9 @@ private fun InvoiceReturnSheetContent(
                                     selected = false,
                                     onClick = { onOpenInventoryBatch(pick.batchId) },
                                     leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Filled.Inventory2,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp)
+                                        PharmaEmojiGlyph(
+                                            emoji = PharmaEmoji.MODULE_INVENTORY,
+                                            size = PharmaEmoji.Size.Badge
                                         )
                                     },
                                     label = {
@@ -661,7 +651,7 @@ private fun InvoiceReturnSheetContent(
                     .heightIn(min = 50.dp)
                     .testTag("pos_confirm_return_button")
             ) {
-                Icon(Icons.AutoMirrored.Filled.AssignmentReturn, contentDescription = null, modifier = Modifier.size(18.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.SALE_RETURN, size = PharmaEmoji.Size.Button)
                 Spacer(Modifier.width(6.dp))
                 Text("تأكيد المرتجع النسبي ($selectedTotalPacks علبة)", fontWeight = FontWeight.Bold)
             }

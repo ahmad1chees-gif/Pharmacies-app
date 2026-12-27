@@ -34,17 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -89,6 +79,8 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ConfirmationDialog
 import com.example.ui.components.EmptyState
 import com.example.ui.components.PharmaCountPill
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 
 /**
@@ -250,11 +242,9 @@ fun PosCartCheckoutPanel(
                                 .background(scheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                Icons.Filled.ShoppingCart,
-                                contentDescription = null,
-                                tint = scheme.primary,
-                                modifier = Modifier.size(16.dp)
+                            PharmaEmojiGlyph(
+                                emoji = PharmaEmoji.MODULE_POS,
+                                size = PharmaEmoji.Size.Inline
                             )
                         }
                         Text(
@@ -297,7 +287,7 @@ fun PosCartCheckoutPanel(
                     EmptyState(
                         title = "السلة فارغة",
                         message = "أضف أدوية من القائمة لبدء عملية بيع تجريبية.",
-                        icon = Icons.Filled.ShoppingCart,
+                        emoji = PharmaEmoji.MODULE_POS,
                         modifier = Modifier.padding(vertical = 22.dp)
                     )
                 } else {
@@ -323,11 +313,9 @@ fun PosCartCheckoutPanel(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.WarningAmber,
-                                        contentDescription = null,
-                                        tint = extended.critical,
-                                        modifier = Modifier.size(18.dp)
+                                    PharmaEmojiGlyph(
+                                        emoji = PharmaEmoji.STATUS_WARNING,
+                                        size = PharmaEmoji.Size.Nav
                                     )
                                     Column(
                                         modifier = Modifier.weight(1f),
@@ -356,11 +344,10 @@ fun PosCartCheckoutPanel(
                                         },
                                         modifier = Modifier.testTag("pos_cart_rm_missing_${line.medicineId}")
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = "إزالة الصنف المفقود من السلة",
-                                            tint = extended.critical,
-                                            modifier = Modifier.size(18.dp)
+                                        PharmaEmojiGlyph(
+                                            emoji = PharmaEmoji.ACTION_DELETE,
+                                            size = PharmaEmoji.Size.Nav,
+                                            contentDescription = "إزالة الصنف المفقود من السلة"
                                         )
                                     }
                                 }
@@ -430,13 +417,13 @@ fun PosCartCheckoutPanel(
                                                     onClick = { onOpenMedicine(med.id) },
                                                     modifier = Modifier.testTag("pos_cart_med_${med.id}")
                                                 ) {
-                                                    Icon(Icons.Filled.Medication, contentDescription = "تفاصيل الدواء", tint = scheme.primary, modifier = Modifier.size(18.dp))
+                                                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Nav, contentDescription = "تفاصيل الدواء")
                                                 }
                                                 IconButton(
                                                     onClick = { onOpenInventoryForMedicine(med.id) },
                                                     modifier = Modifier.testTag("pos_cart_inv_${med.id}")
                                                 ) {
-                                                    Icon(Icons.Filled.Inventory2, contentDescription = "دفعات المخزون", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_INVENTORY, size = PharmaEmoji.Size.Nav, contentDescription = "دفعات المخزون")
                                                 }
                                                 IconButton(
                                                     onClick = {
@@ -444,7 +431,7 @@ fun PosCartCheckoutPanel(
                                                     },
                                                     modifier = Modifier.testTag("pos_cart_rm_${med.id}")
                                                 ) {
-                                                    Icon(Icons.Filled.Delete, contentDescription = "حذف من السلة", tint = extended.critical, modifier = Modifier.size(18.dp))
+                                                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_DELETE, size = PharmaEmoji.Size.Nav, contentDescription = "حذف من السلة")
                                                 }
                                             }
                                         }
@@ -485,13 +472,13 @@ fun PosCartCheckoutPanel(
                                                 onClick = { onOpenMedicine(med.id) },
                                                 modifier = Modifier.testTag("pos_cart_med_${med.id}")
                                             ) {
-                                                Icon(Icons.Filled.Medication, contentDescription = "تفاصيل الدواء", tint = scheme.primary, modifier = Modifier.size(18.dp))
+                                                PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Nav, contentDescription = "تفاصيل الدواء")
                                             }
                                             IconButton(
                                                 onClick = { onOpenInventoryForMedicine(med.id) },
                                                 modifier = Modifier.testTag("pos_cart_inv_${med.id}")
                                             ) {
-                                                Icon(Icons.Filled.Inventory2, contentDescription = "دفعات المخزون", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                                PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_INVENTORY, size = PharmaEmoji.Size.Nav, contentDescription = "دفعات المخزون")
                                             }
                                             IconButton(
                                                 onClick = {
@@ -499,7 +486,7 @@ fun PosCartCheckoutPanel(
                                                 },
                                                 modifier = Modifier.testTag("pos_cart_rm_${med.id}")
                                             ) {
-                                                Icon(Icons.Filled.Delete, contentDescription = "حذف من السلة", tint = extended.critical, modifier = Modifier.size(18.dp))
+                                                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_DELETE, size = PharmaEmoji.Size.Nav, contentDescription = "حذف من السلة")
                                             }
                                         }
                                     }
@@ -511,7 +498,7 @@ fun PosCartCheckoutPanel(
                     // Discount selector — FlowRow keeps all 5 percentages visible at once
                     HorizontalDivider(color = extended.divider)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Filled.LocalOffer, contentDescription = null, tint = extended.warning, modifier = Modifier.size(16.dp))
+                        PharmaEmojiGlyph(emoji = PharmaEmoji.OFFER_DISCOUNT, size = PharmaEmoji.Size.Inline)
                         Text("الخصم التجريبي (%)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
                     FlowRow(
@@ -553,7 +540,7 @@ fun PosCartCheckoutPanel(
                     // Payment mode selector — FlowRow keeps all 4 tender modes visible at once with semantic icons
                     HorizontalDivider(color = extended.divider)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Filled.Payments, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                        PharmaEmojiGlyph(emoji = PharmaEmoji.PAY_CASH, size = PharmaEmoji.Size.Inline)
                         Text("طريقة الدفع (توضيحية)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
                     FlowRow(
@@ -576,10 +563,9 @@ fun PosCartCheckoutPanel(
                                     }
                                 },
                                 leadingIcon = {
-                                    Icon(
-                                        imageVector = paymentModeIcon(mode),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                    PharmaEmojiGlyph(
+                                        emoji = PharmaEmoji.forPaymentMode(mode),
+                                        size = PharmaEmoji.Size.Inline
                                     )
                                 },
                                 label = { Text(mode.labelAr, maxLines = 1) },
@@ -748,7 +734,7 @@ fun PosCartCheckoutPanel(
                                 label = { Text("اسم العميل أو مرجع الذمة (مطلوب)") },
                                 placeholder = { Text("مثال: صيدلية الشفاء / حساب ذمم 1") },
                                 leadingIcon = {
-                                    Icon(Icons.Filled.PersonOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    PharmaEmojiGlyph(emoji = PharmaEmoji.CUSTOMER, size = PharmaEmoji.Size.Nav)
                                 },
                                 supportingText = {
                                     Text(
@@ -826,10 +812,9 @@ fun PosCartCheckoutPanel(
                             }
                             .testTag("pos_complete_sale_button")
                     ) {
-                        Icon(
-                            imageVector = if (state.activeShiftId == null) Icons.Filled.Lock else Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                        PharmaEmojiGlyph(
+                            emoji = if (state.activeShiftId == null) PharmaEmoji.STOCK_LOCKED else PharmaEmoji.STATUS_SUCCESS,
+                            size = PharmaEmoji.Size.Button
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(

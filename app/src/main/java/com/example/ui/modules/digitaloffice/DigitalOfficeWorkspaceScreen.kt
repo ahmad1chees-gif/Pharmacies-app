@@ -17,16 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +53,8 @@ import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.EmptyState
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTabItem
@@ -186,13 +182,13 @@ fun DigitalOfficeWorkspaceScreen(
         PharmaPageHeader(
             title = "المكتب الرقمي",
             subtitle = "مستعرض المستندات المشتقة من المحاكاة، سجل النشاط، والمذكرات الداخلية",
-            icon = Icons.Filled.FolderOpen,
+            leadingEmoji = WorkspaceModule.DIGITAL_OFFICE.emoji,
             actions = {
                 Button(
                     onClick = { showAddNoteDialog = true },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("office_add_note_button")
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
                     Spacer(Modifier.width(4.dp))
                     Text("مذكرة جديدة", maxLines = 1)
                 }

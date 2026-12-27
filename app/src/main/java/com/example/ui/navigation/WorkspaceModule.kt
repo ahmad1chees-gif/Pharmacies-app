@@ -13,18 +13,22 @@ import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.ui.components.PharmaEmoji
 
 enum class WorkspaceGroup(val labelAr: String) {
-    OVERVIEW("نظرة عامة"),
-    DAILY_OPS("العمليات اليومية"),
-    SUPPLY_CLINICAL_FINANCE("التوريد والرعاية والمالية"),
-    OFFICE_ANALYTICS("المكتب والتحليلات")
+    ADMIN_CENTER("الإدارة"),
+    PHARMACY_OPS("عمليات الصيدلية"),
+    SALES_POS("المبيعات ونقطة البيع"),
+    INVENTORY_PURCHASING("المخزون والمشتريات"),
+    FINANCE_CENTER("المالية"),
+    REPORTS_TEAM("التقارير والفريق")
 }
 
 /**
  * Canonical 10 operational modules for the unified Pharmaceutical Ecosystem WorkspaceShell.
  * Uses stable route IDs matching section references emitted by [com.example.simulation.engine.SimulationSelectors].
- * Sidebar navigation strictly follows the Phase V2 canonical 1–10 workflow order.
+ * Sidebar navigation groups the 10 modules into 6 logical pharmacy work centers while preserving
+ * all stable module IDs, routes, and testTags.
  */
 enum class WorkspaceModule(
     val id: String,
@@ -36,6 +40,7 @@ enum class WorkspaceModule(
     val subtitleAr: String,
     val group: WorkspaceGroup,
     val icon: ImageVector,
+    val emoji: String,
     val testTag: String,
     val targetPhaseLabel: String
 ) {
@@ -47,8 +52,9 @@ enum class WorkspaceModule(
         titleAr = "لوحة التحكم وإدارة الصيدلية",
         shortTitleAr = "لوحة التحكم",
         subtitleAr = "نبض الصيدلية، التنبيهات الحية، الوردية، والأدوار",
-        group = WorkspaceGroup.OVERVIEW,
+        group = WorkspaceGroup.ADMIN_CENTER,
         icon = Icons.Filled.Dashboard,
+        emoji = PharmaEmoji.MODULE_ADMIN,
         testTag = "ws_nav_sec_01",
         targetPhaseLabel = "نشط • R2"
     ),
@@ -60,8 +66,9 @@ enum class WorkspaceModule(
         titleAr = "نقطة البيع والفواتير",
         shortTitleAr = "نقطة البيع",
         subtitleAr = "السلة النشطة، الفواتير الافتراضية، والمرتجعات",
-        group = WorkspaceGroup.DAILY_OPS,
+        group = WorkspaceGroup.SALES_POS,
         icon = Icons.Filled.PointOfSale,
+        emoji = PharmaEmoji.MODULE_POS,
         testTag = "ws_nav_sec_04",
         targetPhaseLabel = "نشط • R3"
     ),
@@ -73,8 +80,9 @@ enum class WorkspaceModule(
         titleAr = "إدارة الأدوية والمنتجات",
         shortTitleAr = "الأدوية",
         subtitleAr = "الدليل الدوائي، الأسعار، والرصيد المتاح للبيع",
-        group = WorkspaceGroup.DAILY_OPS,
+        group = WorkspaceGroup.PHARMACY_OPS,
         icon = Icons.Filled.Medication,
+        emoji = PharmaEmoji.MODULE_MEDICINES,
         testTag = "ws_nav_sec_02",
         targetPhaseLabel = "نشط • R3"
     ),
@@ -86,8 +94,9 @@ enum class WorkspaceModule(
         titleAr = "إدارة المخزون والدفعات",
         shortTitleAr = "المخزون",
         subtitleAr = "جدول الدفعات، الصلاحيات، وأوعية الكميات",
-        group = WorkspaceGroup.DAILY_OPS,
+        group = WorkspaceGroup.INVENTORY_PURCHASING,
         icon = Icons.Filled.Inventory2,
+        emoji = PharmaEmoji.MODULE_INVENTORY,
         testTag = "ws_nav_sec_03",
         targetPhaseLabel = "نشط • R3"
     ),
@@ -99,8 +108,9 @@ enum class WorkspaceModule(
         titleAr = "المشتريات والموردون",
         shortTitleAr = "المشتريات والموردون",
         subtitleAr = "طلبات الشراء، الاستلام GRN، ودليل الموردين",
-        group = WorkspaceGroup.SUPPLY_CLINICAL_FINANCE,
+        group = WorkspaceGroup.INVENTORY_PURCHASING,
         icon = Icons.Filled.LocalShipping,
+        emoji = PharmaEmoji.MODULE_PURCHASING,
         testTag = "ws_nav_sec_05",
         targetPhaseLabel = "نشط • R3"
     ),
@@ -112,8 +122,9 @@ enum class WorkspaceModule(
         titleAr = "الوصفات والخدمات الصيدلانية",
         shortTitleAr = "الوصفات والخدمات",
         subtitleAr = "إدارة الوصفات، الجرعات، والخدمات الاستشارية",
-        group = WorkspaceGroup.SUPPLY_CLINICAL_FINANCE,
+        group = WorkspaceGroup.PHARMACY_OPS,
         icon = Icons.Filled.Description,
+        emoji = PharmaEmoji.MODULE_PRESCRIPTIONS,
         testTag = "ws_nav_sec_06",
         targetPhaseLabel = "نشط • R4"
     ),
@@ -125,8 +136,9 @@ enum class WorkspaceModule(
         titleAr = "الإدارة المالية",
         shortTitleAr = "المالية",
         subtitleAr = "ملخص الإيراد والتكلفة، الصندوق، والذمم",
-        group = WorkspaceGroup.SUPPLY_CLINICAL_FINANCE,
+        group = WorkspaceGroup.FINANCE_CENTER,
         icon = Icons.Filled.AccountBalanceWallet,
+        emoji = PharmaEmoji.MODULE_FINANCE,
         testTag = "ws_nav_sec_07",
         targetPhaseLabel = "نشط • R4"
     ),
@@ -138,8 +150,9 @@ enum class WorkspaceModule(
         titleAr = "الموظفون والورديات",
         shortTitleAr = "الموظفون والورديات",
         subtitleAr = "الوردية النشطة، الصندوق المتوقع، والجرد الأعمى",
-        group = WorkspaceGroup.SUPPLY_CLINICAL_FINANCE,
+        group = WorkspaceGroup.REPORTS_TEAM,
         icon = Icons.Filled.Badge,
+        emoji = PharmaEmoji.MODULE_STAFF_SHIFTS,
         testTag = "ws_nav_sec_08",
         targetPhaseLabel = "نشط • R4"
     ),
@@ -151,8 +164,9 @@ enum class WorkspaceModule(
         titleAr = "المكتب الرقمي",
         shortTitleAr = "المكتب الرقمي",
         subtitleAr = "مستعرض المستندات وسجل النشاط والمذكرات التشغيلية",
-        group = WorkspaceGroup.OFFICE_ANALYTICS,
+        group = WorkspaceGroup.PHARMACY_OPS,
         icon = Icons.Filled.FolderOpen,
+        emoji = PharmaEmoji.MODULE_DIGITAL_OFFICE,
         testTag = "ws_nav_sec_09",
         targetPhaseLabel = "نشط • R5"
     ),
@@ -164,8 +178,9 @@ enum class WorkspaceModule(
         titleAr = "التحليلات والتقارير",
         shortTitleAr = "التحليلات والتقارير",
         subtitleAr = "اتجاهات المبيعات، الأصناف النشطة، ومخاطر الصلاحية",
-        group = WorkspaceGroup.OFFICE_ANALYTICS,
+        group = WorkspaceGroup.REPORTS_TEAM,
         icon = Icons.Filled.Analytics,
+        emoji = PharmaEmoji.MODULE_ANALYTICS,
         testTag = "ws_nav_sec_10",
         targetPhaseLabel = "نشط • R5"
     );

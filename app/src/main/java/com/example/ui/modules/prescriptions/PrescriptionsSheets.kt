@@ -17,13 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.HealthAndSafety
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +53,8 @@ import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimMedicine
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 
 private data class DraftRxLine(
     val medicineId: String,
@@ -196,7 +191,7 @@ fun CreatePrescriptionSheet(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rx_add_line_button")
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
                 Spacer(Modifier.width(4.dp))
                 Text("إضافة الدواء للقائمة")
             }
@@ -214,7 +209,11 @@ fun CreatePrescriptionSheet(
                             Text(line.dosage, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { draftLines = draftLines.filterIndexed { i, _ -> i != idx } }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "حذف السطر", tint = extended.critical, modifier = Modifier.size(18.dp))
+                            PharmaEmojiGlyph(
+                                emoji = PharmaEmoji.ACTION_DELETE,
+                                size = PharmaEmoji.Size.Inline,
+                                contentDescription = "حذف السطر"
+                            )
                         }
                     }
                 }
@@ -303,7 +302,7 @@ private data class ConceptualServiceItem(
     val title: String,
     val description: String,
     val stageLabel: String,
-    val icon: ImageVector
+    val emoji: String
 )
 
 @Composable
@@ -316,25 +315,25 @@ fun PharmacyServicesCatalogSection() {
                 title = "الاستشارة الدوائية الموثقة",
                 description = "نموذج مستقبلي لتوثيق إرشادات الاستخدام ومراجعة التحفظات قبل الصرف من الصيدلي.",
                 stageLabel = "تصور مستقبلي",
-                icon = Icons.Filled.SupportAgent
+                emoji = PharmaEmoji.SERVICE_CONSULT
             ),
             ConceptualServiceItem(
                 title = "متابعة الأمراض المزمنة وإعادة الصرف",
                 description = "تذكير دوري اختياري بمواعيد إعادة تعبئة أدوية الضغط والسكري والمعدة (دون بيانات حقيقية حالياً).",
                 stageLabel = "تصور مستقبلي",
-                icon = Icons.Filled.NotificationsActive
+                emoji = PharmaEmoji.ALERT_BELL
             ),
             ConceptualServiceItem(
                 title = "فحص السلامة والتعارضات (مفهومي)",
                 description = "قائمة تحقق داخلية لإبراز الأصناف التي تتطلب انتباهاً صيدلانياً قبل انتقالها لنقطة البيع.",
                 stageLabel = "مفهوم فقط",
-                icon = Icons.Filled.HealthAndSafety
+                emoji = PharmaEmoji.MED_RX_PROTECTED
             ),
             ConceptualServiceItem(
                 title = "تنسيق التوصيل الصيدلاني المحلي",
                 description = "تصور مستقبلي لربط الوصفات المعتمدة بمسار توصيل محلي مع تتبع حالة التسليم.",
                 stageLabel = "خارج النطاق الحالي",
-                icon = Icons.Filled.LocalShipping
+                emoji = PharmaEmoji.MODULE_PURCHASING
             )
         )
     }
@@ -358,7 +357,7 @@ fun PharmacyServicesCatalogSection() {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    Icon(item.icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(24.dp))
+                    PharmaEmojiGlyph(emoji = item.emoji, size = PharmaEmoji.Size.Hero)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

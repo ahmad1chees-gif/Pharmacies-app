@@ -26,19 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FilterAltOff
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +64,8 @@ import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.EmptyState
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTableColumn
@@ -90,11 +82,11 @@ private enum class MedicineSort(val labelAr: String) {
     STOCK_DESC("الأعلى رصيداً")
 }
 
-private enum class MedicineRxFilter(val key: String, val labelAr: String, val icon: ImageVector?) {
+private enum class MedicineRxFilter(val key: String, val labelAr: String, val emoji: String?) {
     ALL("ALL", "الكل", null),
-    RX("RX", "بوصفة Rx", Icons.AutoMirrored.Filled.Assignment),
-    OTC("OTC", "بدون وصفة", Icons.Filled.VerifiedUser),
-    LOW("LOW", "منخفض المخزون", Icons.Filled.WarningAmber)
+    RX("RX", "بوصفة Rx", PharmaEmoji.MODULE_PRESCRIPTIONS),
+    OTC("OTC", "بدون وصفة", PharmaEmoji.MED_RX_PROTECTED),
+    LOW("LOW", "منخفض المخزون", PharmaEmoji.STATUS_WARNING)
 }
 
 /**
@@ -236,7 +228,7 @@ fun MedicinesWorkspaceScreen(
             PharmaPageHeader(
                 title = "إدارة الأدوية والمنتجات",
                 subtitle = "الدليل الدوائي، الأسعار، والرصيد الحي الصالح للبيع",
-                icon = Icons.Filled.Medication,
+                leadingEmoji = WorkspaceModule.MEDICINES.emoji,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 actions = {
                     Button(
@@ -248,7 +240,7 @@ fun MedicinesWorkspaceScreen(
                             .heightIn(min = 48.dp)
                             .testTag("med_add_button")
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
                         Spacer(Modifier.size(4.dp))
                         Text("إضافة دواء", maxLines = 1)
                     }
@@ -350,8 +342,8 @@ fun MedicinesWorkspaceScreen(
                                     FilterChip(
                                         selected = selected,
                                         onClick = { rxFilterKey = rf.key },
-                                        leadingIcon = rf.icon?.let { ic ->
-                                            { Icon(ic, contentDescription = null, modifier = Modifier.size(15.dp)) }
+                                        leadingIcon = rf.emoji?.let { em ->
+                                            { PharmaEmojiGlyph(emoji = em, size = PharmaEmoji.Size.Badge) }
                                         },
                                         label = {
                                             Text(rf.labelAr, style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -371,12 +363,7 @@ fun MedicinesWorkspaceScreen(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     modifier = Modifier.padding(start = 4.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = null,
-                                        tint = scheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_SORT, size = PharmaEmoji.Size.Badge)
                                     Text("فرز:", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                                 }
                                 MedicineSort.entries.forEach { s ->
@@ -407,11 +394,7 @@ fun MedicinesWorkspaceScreen(
                                             .heightIn(min = 48.dp)
                                             .testTag("med_reset_filters_button")
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.FilterAltOff,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp)
-                                        )
+                                        PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_CLEAR_FILTER, size = PharmaEmoji.Size.Badge)
                                         Spacer(Modifier.size(4.dp))
                                         Text("مسح", style = MaterialTheme.typography.labelSmall)
                                     }
@@ -449,11 +432,10 @@ fun MedicinesWorkspaceScreen(
                                                     .background(scheme.primaryContainer.copy(alpha = 0.55f)),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(
-                                                    imageVector = categoryIcon(med.category),
-                                                    contentDescription = med.category.labelAr,
-                                                    tint = scheme.primary,
-                                                    modifier = Modifier.size(15.dp)
+                                                PharmaEmojiGlyph(
+                                                    emoji = categoryEmoji(med.category),
+                                                    size = PharmaEmoji.Size.Inline,
+                                                    contentDescription = med.category.labelAr
                                                 )
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
@@ -520,11 +502,10 @@ fun MedicinesWorkspaceScreen(
                                                 .background(scheme.primaryContainer.copy(alpha = 0.55f)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                imageVector = categoryIcon(med.category),
-                                                contentDescription = med.category.labelAr,
-                                                tint = scheme.primary,
-                                                modifier = Modifier.size(15.dp)
+                                            PharmaEmojiGlyph(
+                                                emoji = categoryEmoji(med.category),
+                                                size = PharmaEmoji.Size.Inline,
+                                                contentDescription = med.category.labelAr
                                             )
                                         }
                                         Column(

@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +54,8 @@ import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
 import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.engine.SimDailySalesPoint
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaMiniSparkline
 import com.example.ui.components.computeBaselineAverageIqd
 import com.example.ui.components.formatCompactIqd
@@ -140,11 +140,9 @@ fun DashboardHeroCard(
                                     .background(Color.White.copy(alpha = 0.14f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PointOfSale,
-                                    contentDescription = null,
-                                    tint = extended.heroOnSurface,
-                                    modifier = Modifier.size(16.dp)
+                                PharmaEmojiGlyph(
+                                    emoji = PharmaEmoji.MODULE_POS,
+                                    size = PharmaEmoji.Size.Inline
                                 )
                             }
                             Text(
@@ -236,11 +234,9 @@ fun DashboardHeroCard(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AccountBalanceWallet,
-                                    contentDescription = null,
-                                    tint = extended.heroOnSurface,
-                                    modifier = Modifier.size(16.dp)
+                                PharmaEmojiGlyph(
+                                    emoji = PharmaEmoji.MODULE_FINANCE,
+                                    size = PharmaEmoji.Size.Inline
                                 )
                             }
                             Text(
