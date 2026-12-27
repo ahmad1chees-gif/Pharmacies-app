@@ -149,6 +149,10 @@ fun InventoryWorkspaceScreen(
                     selectedTabName = InventoryTab.BATCHES.name
                     val exists = !entityId.isNullOrBlank() && state.batches.any { it.id == entityId }
                     if (exists) {
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
                         pendingBatchId = entityId
                     } else {
                         feedbackMessage = "الدفعة المطلوبة غير موجودة في بيانات المحاكاة الحالية."
@@ -159,6 +163,10 @@ fun InventoryWorkspaceScreen(
                     selectedTabName = InventoryTab.BATCHES.name
                     val exists = !entityId.isNullOrBlank() && state.medicines.any { it.id == entityId }
                     if (exists) {
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
                         pendingMedicineIdFilter = entityId
                     } else {
                         feedbackMessage = "الدواء المطلوب غير موجود في بيانات المحاكاة الحالية."

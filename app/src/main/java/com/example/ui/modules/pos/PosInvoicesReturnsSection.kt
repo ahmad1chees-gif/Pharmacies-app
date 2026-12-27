@@ -82,6 +82,8 @@ fun PosInvoicesReturnsSection(
     invoiceCustomerRefs: Map<String, String> = emptyMap(),
     initialSelectedInvoiceId: String? = null,
     onConsumeSelectedInvoice: () -> Unit = {},
+    initialSelectedReturnId: String? = null,
+    onConsumeSelectedReturn: () -> Unit = {},
     onOpenInventoryBatch: (String) -> Unit = {},
     onOpenMedicine: (String) -> Unit = {}
 ) {
@@ -101,6 +103,14 @@ fun PosInvoicesReturnsSection(
         if (initialSelectedInvoiceId != null) {
             selectedInvoiceId = initialSelectedInvoiceId
             onConsumeSelectedInvoice()
+        }
+    }
+    LaunchedEffect(initialSelectedReturnId) {
+        if (initialSelectedReturnId != null) {
+            if (state.saleReturns.any { it.id == initialSelectedReturnId }) {
+                selectedReturnId = initialSelectedReturnId
+            }
+            onConsumeSelectedReturn()
         }
     }
 

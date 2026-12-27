@@ -141,6 +141,10 @@ fun MedicinesWorkspaceScreen(
                     state.medicines.firstOrNull { it.id == id }
                 }
                 if (targetMed != null) {
+                    if (feedbackIsError) {
+                        feedbackMessage = null
+                        feedbackIsError = false
+                    }
                     selectedMedId = targetMed.id
                 } else {
                     feedbackMessage = "الدواء المطلوب غير موجود في بيانات المحاكاة الحالية."

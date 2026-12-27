@@ -94,6 +94,7 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ConfirmationDialog
 import com.example.ui.components.DemoDataIndicator
 import com.example.ui.components.PharmaCountPill
+import com.example.simulation.engine.SimDocumentType
 import com.example.simulation.engine.SimulationR4Selectors
 import com.example.ui.modules.admin.AdminWorkspaceScreen
 import com.example.ui.modules.analytics.AnalyticsWorkspaceScreen
@@ -184,7 +185,7 @@ fun WorkspaceShell(
         val silentCartActions = setOf("AddToCart", "UpdateCartQuantity", "RemoveFromCart", "SetCartDiscount")
         store.events.collect { event ->
             if (event.actionName !in silentCartActions) {
-                snackbarHostState.showSnackbar(event.summaryAr)
+                showReplacingSnackbar(snackbarHostState, event.summaryAr)
             }
         }
     }
@@ -228,6 +229,21 @@ fun WorkspaceShell(
             } else {
                 switchToModule(target, true)
             }
+        }
+
+    val navigateWithOrigin: (WorkspaceModule, WorkspaceModule, String?) -> Unit =
+        { target, sourceModule, tabHint ->
+            val nextSeq = navRequestSeq + 1L
+            navRequestSeq = nextSeq
+            pendingNavRequest = WorkspaceNavRequest(
+                requestId = nextSeq,
+                module = target,
+                entityId = null,
+                entityType = null,
+                tabHint = tabHint,
+                sourceModule = sourceModule.takeIf { it != target }
+            )
+            switchToModule(target, false)
         }
 
     val returnToSource: (WorkspaceModule) -> Unit = { source ->
@@ -295,6 +311,32 @@ fun WorkspaceShell(
         store.dispatch(action)
     }
 
+    val openEntityTarget: (WorkspaceModule, String?, WorkspaceEntityType?, Boolean) -> Unit =
+        { target, entityId, entityType, isAlert ->
+            when (val resolution = resolveEntityNavigation(simState, currentModule, target, entityId, entityType, isAlert)) {
+                is EntityNavigationResolution.OpenEntity -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    navigateWithEntity(
+                        resolution.target,
+                        resolution.entityId,
+                        resolution.entityType,
+                        null,
+                        resolution.sourceModule
+                    )
+                }
+                is EntityNavigationResolution.OpenModuleWithMessage -> {
+                    scope.launch {
+                        showReplacingSnackbar(snackbarHostState, resolution.messageAr)
+                    }
+                    navigateTo(resolution.target)
+                }
+                is EntityNavigationResolution.OpenModuleOnly -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    navigateTo(resolution.target)
+                }
+            }
+        }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -328,7 +370,10 @@ fun WorkspaceShell(
                                 onOpenModule = navigateTo,
                                 onReviewAlert = reviewAlert,
                                 onUnreviewAlert = unreviewAlert,
-                                onRequestResetDemo = { showResetConfirm = true }
+                                onRequestResetDemo = { showResetConfirm = true },
+                                onOpenAlertTarget = { target, refId ->
+                                    openEntityTarget(target, refId, inferAlertEntityType(refId), true)
+                                }
                             )
                             WorkspaceModule.MEDICINES -> MedicinesWorkspaceScreen(
                                 state = simState,
@@ -447,7 +492,16 @@ fun WorkspaceShell(
                             WorkspaceModule.PRESCRIPTIONS -> PrescriptionsWorkspaceScreen(
                                 state = simState,
                                 onDispatch = dispatchAction,
-                                onOpenPosWithCart = { navigateTo(WorkspaceModule.POS) }
+                                onOpenPosWithCart = {
+                                    navigateWithOrigin(
+                                        WorkspaceModule.POS,
+                                        WorkspaceModule.PRESCRIPTIONS,
+                                        "SELL"
+                                    )
+                                },
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onReturnToModule = returnToSource
                             )
                             WorkspaceModule.FINANCE -> FinanceWorkspaceScreen(
                                 state = simState,
@@ -460,7 +514,24 @@ fun WorkspaceShell(
                             WorkspaceModule.DIGITAL_OFFICE -> DigitalOfficeWorkspaceScreen(
                                 state = simState,
                                 onDispatch = dispatchAction,
-                                onOpenModule = navigateTo
+                                onOpenModule = navigateTo,
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onOpenSourceEntity = { modId, sourceEntityId, docType ->
+                                    val targetModule = WorkspaceModule.fromId(modId)
+                                    val entityType = when (docType) {
+                                        SimDocumentType.PURCHASE_ORDER -> WorkspaceEntityType.PURCHASE_ORDER
+                                        SimDocumentType.GOODS_RECEIPT -> WorkspaceEntityType.GOODS_RECEIPT
+                                        SimDocumentType.SALE_INVOICE -> WorkspaceEntityType.INVOICE
+                                        SimDocumentType.SALE_RETURN -> WorkspaceEntityType.SALE_RETURN
+                                        SimDocumentType.SHIFT_REPORT -> WorkspaceEntityType.SHIFT
+                                        SimDocumentType.PRESCRIPTION -> WorkspaceEntityType.PRESCRIPTION
+                                        SimDocumentType.DEMO_EXPENSE -> WorkspaceEntityType.EXPENSE
+                                        SimDocumentType.OFFICE_NOTE -> WorkspaceEntityType.OFFICE_NOTE
+                                    }
+                                    openEntityTarget(targetModule, sourceEntityId, entityType, false)
+                                },
+                                onReturnToModule = returnToSource
                             )
                             WorkspaceModule.ANALYTICS -> AnalyticsWorkspaceScreen(
                                 state = simState,
@@ -564,10 +635,13 @@ fun WorkspaceShell(
     if (showSearchSheet) {
         GlobalSearchSheet(
             state = simState,
-            onSelectModule = navigateTo,
+            onSelectModule = { target ->
+                snackbarHostState.currentSnackbarData?.dismiss()
+                navigateTo(target)
+            },
             onDismiss = { showSearchSheet = false },
             onSelectResult = { target, entityId, entityType ->
-                navigateWithEntity(target, entityId, entityType, null, null)
+                openEntityTarget(target, entityId, entityType, false)
             }
         )
     }
@@ -576,20 +650,13 @@ fun WorkspaceShell(
         NotificationsPanelSheet(
             alerts = alerts,
             onReviewAlert = reviewAlert,
-            onOpenModule = navigateTo,
+            onOpenModule = { target ->
+                snackbarHostState.currentSnackbarData?.dismiss()
+                navigateTo(target)
+            },
             onDismiss = { showAlertsSheet = false },
             onOpenAlertTarget = { target, refId ->
-                val inferredType = when {
-                    refId == null -> null
-                    refId.startsWith("bat_") -> WorkspaceEntityType.BATCH
-                    refId.startsWith("po_") -> WorkspaceEntityType.PURCHASE_ORDER
-                    refId.startsWith("grn_") -> WorkspaceEntityType.GOODS_RECEIPT
-                    refId.startsWith("ret_") -> WorkspaceEntityType.SALE_RETURN
-                    refId.startsWith("med_") -> WorkspaceEntityType.MEDICINE
-                    refId.startsWith("inv_") -> WorkspaceEntityType.INVOICE
-                    else -> null
-                }
-                navigateWithEntity(target, refId, inferredType, null, null)
+                openEntityTarget(target, refId, inferAlertEntityType(refId), true)
             }
         )
     }
@@ -624,6 +691,146 @@ fun WorkspaceShell(
             dismissTestTag = "ws_reset_cancel_button"
         )
     }
+}
+
+internal fun inferAlertEntityType(refId: String?): WorkspaceEntityType? = when {
+    refId.isNullOrBlank() -> null
+    refId.startsWith("bat_") -> WorkspaceEntityType.BATCH
+    refId.startsWith("po_") -> WorkspaceEntityType.PURCHASE_ORDER
+    refId.startsWith("grn_") -> WorkspaceEntityType.GOODS_RECEIPT
+    refId.startsWith("ret_") -> WorkspaceEntityType.SALE_RETURN
+    refId.startsWith("med_") -> WorkspaceEntityType.MEDICINE
+    refId.startsWith("inv_") -> WorkspaceEntityType.INVOICE
+    refId.startsWith("sup_") -> WorkspaceEntityType.SUPPLIER
+    refId.startsWith("rx_") -> WorkspaceEntityType.PRESCRIPTION
+    refId.startsWith("shf_") || refId.startsWith("shift_") -> WorkspaceEntityType.SHIFT
+    else -> null
+}
+
+internal fun entityExistsInState(
+    state: com.example.simulation.model.SimulationState,
+    entityType: WorkspaceEntityType?,
+    entityId: String?
+): Boolean {
+    if (entityType == null || entityId.isNullOrBlank()) return false
+    return when (entityType) {
+        WorkspaceEntityType.MEDICINE -> state.medicines.any { it.id == entityId }
+        WorkspaceEntityType.BATCH -> state.batches.any { it.id == entityId }
+        WorkspaceEntityType.PURCHASE_ORDER -> state.purchaseOrders.any { it.id == entityId }
+        WorkspaceEntityType.SUPPLIER -> state.suppliers.any { it.id == entityId }
+        WorkspaceEntityType.GOODS_RECEIPT -> state.goodsReceipts.any { it.id == entityId }
+        WorkspaceEntityType.INVOICE -> state.invoices.any { it.id == entityId }
+        WorkspaceEntityType.SALE_RETURN -> state.saleReturns.any { it.id == entityId }
+        WorkspaceEntityType.PRESCRIPTION -> state.prescriptions.any { it.id == entityId }
+        WorkspaceEntityType.EXPENSE -> state.demoExpenses.any { it.id == entityId }
+        WorkspaceEntityType.SHIFT -> state.shifts.any { it.id == entityId }
+        WorkspaceEntityType.OFFICE_NOTE -> state.officeNotes.any { it.id == entityId }
+    }
+}
+
+internal fun isEntityTypeCompatibleWithModule(
+    module: WorkspaceModule,
+    entityType: WorkspaceEntityType
+): Boolean = when (module) {
+    WorkspaceModule.MEDICINES -> entityType == WorkspaceEntityType.MEDICINE
+    WorkspaceModule.INVENTORY -> entityType == WorkspaceEntityType.BATCH ||
+        entityType == WorkspaceEntityType.MEDICINE
+    WorkspaceModule.POS -> entityType == WorkspaceEntityType.INVOICE ||
+        entityType == WorkspaceEntityType.MEDICINE ||
+        entityType == WorkspaceEntityType.SALE_RETURN
+    WorkspaceModule.PURCHASING -> entityType == WorkspaceEntityType.PURCHASE_ORDER ||
+        entityType == WorkspaceEntityType.GOODS_RECEIPT ||
+        entityType == WorkspaceEntityType.SUPPLIER
+    WorkspaceModule.PRESCRIPTIONS -> entityType == WorkspaceEntityType.PRESCRIPTION
+    WorkspaceModule.FINANCE -> entityType == WorkspaceEntityType.EXPENSE
+    WorkspaceModule.STAFF_SHIFTS -> entityType == WorkspaceEntityType.SHIFT
+    WorkspaceModule.DIGITAL_OFFICE -> entityType == WorkspaceEntityType.OFFICE_NOTE
+    WorkspaceModule.ADMIN,
+    WorkspaceModule.ANALYTICS -> false
+}
+
+internal sealed interface EntityNavigationResolution {
+    data class OpenEntity(
+        val target: WorkspaceModule,
+        val entityId: String,
+        val entityType: WorkspaceEntityType,
+        val sourceModule: WorkspaceModule?
+    ) : EntityNavigationResolution
+
+    data class OpenModuleWithMessage(
+        val target: WorkspaceModule,
+        val messageAr: String
+    ) : EntityNavigationResolution
+
+    data class OpenModuleOnly(
+        val target: WorkspaceModule
+    ) : EntityNavigationResolution
+}
+
+internal fun resolveEntityNavigation(
+    state: com.example.simulation.model.SimulationState,
+    currentModule: WorkspaceModule,
+    target: WorkspaceModule,
+    entityId: String?,
+    entityType: WorkspaceEntityType?,
+    isAlert: Boolean = false
+): EntityNavigationResolution {
+    val source = currentModule.takeIf { it != target }
+    val isWiredModule = target == WorkspaceModule.MEDICINES ||
+        target == WorkspaceModule.INVENTORY ||
+        target == WorkspaceModule.POS ||
+        target == WorkspaceModule.PURCHASING ||
+        target == WorkspaceModule.PRESCRIPTIONS ||
+        target == WorkspaceModule.DIGITAL_OFFICE
+    val hasEntityId = !entityId.isNullOrBlank()
+    return when {
+        hasEntityId && entityType != null && !isEntityTypeCompatibleWithModule(target, entityType) -> {
+            EntityNavigationResolution.OpenModuleWithMessage(
+                target = target,
+                messageAr = "تنبيه: نوع السجل ($entityId) غير متوافق مع قسم ${target.shortTitleAr}. تم فتح القسم دون تحميل سجل خاطئ."
+            )
+        }
+        isAlert && (!hasEntityId || entityType == null) -> {
+            EntityNavigationResolution.OpenModuleOnly(target = target)
+        }
+        !hasEntityId || entityType == null -> {
+            EntityNavigationResolution.OpenModuleWithMessage(
+                target = target,
+                messageAr = "السجل المطلوب (${entityId.orEmpty().ifBlank { "غير محدد" }}) غير موجود حالياً."
+            )
+        }
+        !entityExistsInState(state, entityType, entityId) -> {
+            if (isWiredModule) {
+                EntityNavigationResolution.OpenEntity(
+                    target = target,
+                    entityId = entityId,
+                    entityType = entityType,
+                    sourceModule = source
+                )
+            } else {
+                EntityNavigationResolution.OpenModuleWithMessage(
+                    target = target,
+                    messageAr = "السجل المطلوب ($entityId) غير موجود حالياً."
+                )
+            }
+        }
+        else -> {
+            EntityNavigationResolution.OpenEntity(
+                target = target,
+                entityId = entityId,
+                entityType = entityType,
+                sourceModule = source
+            )
+        }
+    }
+}
+
+internal suspend fun showReplacingSnackbar(
+    snackbarHostState: SnackbarHostState,
+    message: String
+) {
+    snackbarHostState.currentSnackbarData?.dismiss()
+    snackbarHostState.showSnackbar(message)
 }
 
 @Composable

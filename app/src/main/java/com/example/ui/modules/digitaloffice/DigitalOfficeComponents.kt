@@ -64,7 +64,8 @@ fun OfficeDocumentDetailPanel(
     onSelectRelated: (String) -> Unit,
     onOpenSourceModule: (String) -> Unit,
     onBackToList: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenSourceDocument: ((SimOfficeDocument) -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -167,7 +168,13 @@ fun OfficeDocumentDetailPanel(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (document.sourceModuleId != "sec_09") {
                 Button(
-                    onClick = { onOpenSourceModule(document.sourceModuleId) },
+                    onClick = {
+                        if (onOpenSourceDocument != null) {
+                            onOpenSourceDocument(document)
+                        } else {
+                            onOpenSourceModule(document.sourceModuleId)
+                        }
+                    },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("office_open_source_button")
                 ) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))

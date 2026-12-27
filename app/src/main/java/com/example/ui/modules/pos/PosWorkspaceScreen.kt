@@ -131,6 +131,7 @@ fun PosWorkspaceScreen(
     var showMobileCartSheet by rememberSaveable { mutableStateOf(false) }
     var issuedInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingReturnId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
@@ -143,6 +144,10 @@ fun PosWorkspaceScreen(
                     selectedTabName = PosTab.INVOICES.name
                     val targetId = navRequest.entityId
                     if (!targetId.isNullOrBlank() && state.invoices.any { it.id == targetId }) {
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
                         pendingInvoiceId = targetId
                     } else {
                         feedbackMessage = "الفاتورة المطلوبة (${targetId.orEmpty()}) غير موجودة حالياً."
@@ -154,6 +159,10 @@ fun PosWorkspaceScreen(
                     val targetId = navRequest.entityId
                     val targetMed = targetId?.let { id -> state.medicines.firstOrNull { it.id == id } }
                     if (targetMed != null) {
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
                         focusedMedicineId = targetMed.id
                         if (categoryKey != "ALL" && targetMed.category.name != categoryKey) {
                             categoryKey = "ALL"
@@ -163,7 +172,29 @@ fun PosWorkspaceScreen(
                         feedbackIsError = true
                     }
                 }
-                else -> Unit
+                WorkspaceEntityType.SALE_RETURN -> {
+                    selectedTabName = PosTab.INVOICES.name
+                    val targetId = navRequest.entityId
+                    if (!targetId.isNullOrBlank() && state.saleReturns.any { it.id == targetId }) {
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
+                        pendingReturnId = targetId
+                    } else {
+                        feedbackMessage = "المرتجع المطلوب (${targetId.orEmpty()}) غير موجود حالياً."
+                        feedbackIsError = true
+                    }
+                }
+                else -> {
+                    if (navRequest.tabHint == "SELL") {
+                        selectedTabName = PosTab.SELL.name
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
+                    }
+                }
             }
             onConsumeNavRequest(navRequest.requestId)
         }
@@ -664,6 +695,8 @@ fun PosWorkspaceScreen(
                         invoiceCustomerRefs = invoiceCustomerRefs,
                         initialSelectedInvoiceId = pendingInvoiceId,
                         onConsumeSelectedInvoice = { pendingInvoiceId = null },
+                        initialSelectedReturnId = pendingReturnId,
+                        onConsumeSelectedReturn = { pendingReturnId = null },
                         onOpenInventoryBatch = onOpenInventoryBatch,
                         onOpenMedicine = onOpenMedicine
                     )

@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.EmptyState
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
@@ -63,7 +65,9 @@ import com.example.ui.components.PharmaTabItem
 import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.TableToolbar
+import com.example.ui.navigation.WorkspaceEntityType
 import com.example.ui.navigation.WorkspaceModule
+import com.example.ui.navigation.WorkspaceNavRequest
 
 private enum class DigitalOfficeTab(val labelAr: String, val testTag: String) {
     DOCUMENTS("مستعرض المستندات", "office_tab_docs"),
@@ -83,7 +87,11 @@ fun DigitalOfficeWorkspaceScreen(
     state: SimulationState,
     onDispatch: (SimulationAction) -> SimActionResult,
     onOpenModule: (WorkspaceModule) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    navRequest: WorkspaceNavRequest? = null,
+    onConsumeNavRequest: (Long) -> Unit = {},
+    onOpenSourceEntity: ((String, String, SimDocumentType) -> Unit)? = null,
+    onReturnToModule: (WorkspaceModule) -> Unit = {}
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
@@ -100,6 +108,7 @@ fun DigitalOfficeWorkspaceScreen(
 
     var selectedDocId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddNoteDialog by rememberSaveable { mutableStateOf(false) }
+    var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
 
@@ -116,6 +125,36 @@ fun DigitalOfficeWorkspaceScreen(
         SimulationR5Selectors.filterOfficeDocuments(allDocuments, typeFilter, statusFilter, query, sortMode)
     }
     val activityLog = remember(state) { SimulationR5Selectors.buildActivityLog(state) }
+
+    LaunchedEffect(navRequest?.requestId) {
+        if (navRequest != null) {
+            originModuleId = navRequest.sourceModule?.id
+            if (navRequest.entityType == WorkspaceEntityType.OFFICE_NOTE) {
+                val targetId = navRequest.entityId
+                val noteExists = !targetId.isNullOrBlank() && state.officeNotes.any { it.id == targetId }
+                val docId = "doc_note_${targetId.orEmpty()}"
+                if (noteExists && allDocuments.any { it.id == docId }) {
+                    selectedTabName = DigitalOfficeTab.DOCUMENTS.name
+                    if (typeFilter != "ALL") typeFilter = "ALL"
+                    if (statusFilter != "ALL") statusFilter = "ALL"
+                    if (query.isNotBlank()) query = ""
+                    selectedDocId = docId
+                    if (feedbackIsError) {
+                        feedbackMessage = null
+                        feedbackIsError = false
+                    }
+                } else {
+                    feedbackMessage = "المذكرة المطلوبة (${targetId.orEmpty()}) غير موجودة حالياً."
+                    feedbackIsError = true
+                }
+            }
+            onConsumeNavRequest(navRequest.requestId)
+        }
+    }
+
+    val originModule = remember(originModuleId) {
+        originModuleId?.let { WorkspaceModule.fromId(it) }
+    }
 
     val selectedDoc = remember(allDocuments, selectedDocId) {
         selectedDocId?.let { id -> allDocuments.firstOrNull { it.id == id } }
@@ -177,12 +216,26 @@ fun DigitalOfficeWorkspaceScreen(
             onSelectTab = { selectedTabName = it }
         )
 
+        if (originModule != null) {
+            ContextualOriginBar(
+                sourceModule = originModule,
+                onReturn = {
+                    originModuleId = null
+                    onReturnToModule(originModule)
+                },
+                onDismiss = { originModuleId = null },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
         if (feedbackMessage != null) {
             PharmaInlineBanner(
                 message = feedbackMessage.orEmpty(),
                 tone = if (feedbackIsError) BusinessStatusTone.CRITICAL else BusinessStatusTone.SUCCESS,
                 onDismiss = { feedbackMessage = null },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("office_feedback_banner")
             )
         }
 
@@ -328,7 +381,14 @@ fun DigitalOfficeWorkspaceScreen(
                                         relatedDocuments = relatedDocs,
                                         onSelectRelated = { relatedId -> selectedDocId = relatedId },
                                         onOpenSourceModule = { modId -> onOpenModule(WorkspaceModule.fromId(modId)) },
-                                        onBackToList = { selectedDocId = null }
+                                        onBackToList = { selectedDocId = null },
+                                        onOpenSourceDocument = { doc ->
+                                            if (onOpenSourceEntity != null && doc.sourceEntityId.isNotBlank()) {
+                                                onOpenSourceEntity(doc.sourceModuleId, doc.sourceEntityId, doc.type)
+                                            } else {
+                                                onOpenModule(WorkspaceModule.fromId(doc.sourceModuleId))
+                                            }
+                                        }
                                     )
                                 }
                             }

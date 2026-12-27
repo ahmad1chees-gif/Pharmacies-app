@@ -80,7 +80,8 @@ fun AdminWorkspaceScreen(
     onReviewAlert: (String) -> Unit,
     onUnreviewAlert: (String) -> Unit,
     onRequestResetDemo: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenAlertTarget: (WorkspaceModule, String?) -> Unit = { module, _ -> onOpenModule(module) }
 ) {
     var selectedTabName by rememberSaveable { mutableStateOf(AdminTab.DASHBOARD.name) }
     val selectedTab = AdminTab.entries.firstOrNull { it.name == selectedTabName } ?: AdminTab.DASHBOARD
@@ -128,7 +129,8 @@ fun AdminWorkspaceScreen(
                     state = state,
                     onOpenModule = onOpenModule,
                     onReviewAlert = onReviewAlert,
-                    showHeader = false
+                    showHeader = false,
+                    onOpenAlertTarget = onOpenAlertTarget
                 )
                 AdminTab.PROFILE_BRANCHES -> ProfileAndBranchesTab()
                 AdminTab.ROLES -> RolesAndPermissionsTab()
@@ -136,7 +138,8 @@ fun AdminWorkspaceScreen(
                     state = state,
                     onReviewAlert = onReviewAlert,
                     onUnreviewAlert = onUnreviewAlert,
-                    onOpenModule = onOpenModule
+                    onOpenModule = onOpenModule,
+                    onOpenAlertTarget = onOpenAlertTarget
                 )
             }
         }
@@ -305,7 +308,8 @@ private fun ShiftAndAlertsTab(
     state: SimulationState,
     onReviewAlert: (String) -> Unit,
     onUnreviewAlert: (String) -> Unit,
-    onOpenModule: (WorkspaceModule) -> Unit
+    onOpenModule: (WorkspaceModule) -> Unit,
+    onOpenAlertTarget: (WorkspaceModule, String?) -> Unit
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
@@ -401,7 +405,7 @@ private fun ShiftAndAlertsTab(
                         PharmaTableColumn("إجراء", weight = 1.3f, alignEnd = true) { alert ->
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = { onReviewAlert(alert.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("مراجعة") }
-                                TextButton(onClick = { onOpenModule(WorkspaceModule.fromId(alert.relatedSectionId)) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("فتح") }
+                                TextButton(onClick = { onOpenAlertTarget(WorkspaceModule.fromId(alert.relatedSectionId), alert.referenceId) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("فتح") }
                             }
                         }
                     ),
@@ -411,7 +415,7 @@ private fun ShiftAndAlertsTab(
                             Text(alert.description, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { onReviewAlert(alert.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("تمت المراجعة") }
-                                TextButton(onClick = { onOpenModule(WorkspaceModule.fromId(alert.relatedSectionId)) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("فتح القسم") }
+                                TextButton(onClick = { onOpenAlertTarget(WorkspaceModule.fromId(alert.relatedSectionId), alert.referenceId) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("فتح القسم") }
                             }
                         }
                     }

@@ -168,6 +168,84 @@ fun GlobalSearchSheet(
                     )
                 )
             }
+            state.goodsReceipts.forEach { grn ->
+                add(
+                    GlobalSearchResult(
+                        id = "grn_${grn.id}",
+                        title = grn.grnNumber,
+                        subtitle = "${grn.dateLabel} • ${grn.lines.size} أصناف مستلمة",
+                        badge = "استلام GRN",
+                        targetModule = WorkspaceModule.PURCHASING,
+                        entityId = grn.id,
+                        entityType = WorkspaceEntityType.GOODS_RECEIPT
+                    )
+                )
+            }
+            state.saleReturns.forEach { ret ->
+                add(
+                    GlobalSearchResult(
+                        id = "ret_${ret.id}",
+                        title = ret.returnNumber,
+                        subtitle = "فاتورة ${ret.originalInvoiceNumber} • ${SimulationCalculators.formatIqd(ret.refundTotalIqd)}",
+                        badge = "مرتجع",
+                        targetModule = WorkspaceModule.POS,
+                        entityId = ret.id,
+                        entityType = WorkspaceEntityType.SALE_RETURN
+                    )
+                )
+            }
+            state.prescriptions.forEach { rx ->
+                add(
+                    GlobalSearchResult(
+                        id = "rx_${rx.id}",
+                        title = rx.rxNumber,
+                        subtitle = "${rx.patientAlias} • ${rx.doctorName} • ${rx.status.labelAr}",
+                        badge = "وصفة",
+                        targetModule = WorkspaceModule.PRESCRIPTIONS,
+                        entityId = rx.id,
+                        entityType = WorkspaceEntityType.PRESCRIPTION
+                    )
+                )
+            }
+            state.demoExpenses.forEach { exp ->
+                add(
+                    GlobalSearchResult(
+                        id = "exp_${exp.id}",
+                        title = "${exp.expenseNumber} • ${exp.title}",
+                        subtitle = "${exp.category.labelAr} • ${SimulationCalculators.formatIqd(exp.amountIqd)}",
+                        badge = "مصروف",
+                        targetModule = WorkspaceModule.FINANCE,
+                        entityId = exp.id,
+                        entityType = WorkspaceEntityType.EXPENSE
+                    )
+                )
+            }
+            state.shifts.forEach { shift ->
+                add(
+                    GlobalSearchResult(
+                        id = "shf_${shift.id}",
+                        title = "${shift.shiftCode} • ${shift.labelAr}",
+                        subtitle = "${shift.pharmacistName} • ${shift.status.labelAr}",
+                        badge = "وردية",
+                        targetModule = WorkspaceModule.STAFF_SHIFTS,
+                        entityId = shift.id,
+                        entityType = WorkspaceEntityType.SHIFT
+                    )
+                )
+            }
+            state.officeNotes.forEach { note ->
+                add(
+                    GlobalSearchResult(
+                        id = "note_${note.id}",
+                        title = "${note.noteNumber} • ${note.title}",
+                        subtitle = "${note.categoryLabel} • ${note.dateLabel}",
+                        badge = "مذكرة",
+                        targetModule = WorkspaceModule.DIGITAL_OFFICE,
+                        entityId = note.id,
+                        entityType = WorkspaceEntityType.OFFICE_NOTE
+                    )
+                )
+            }
         }
         if (q.isEmpty()) all.take(12) else all.filter {
             it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) || it.badge.lowercase().contains(q)
@@ -205,7 +283,7 @@ fun GlobalSearchSheet(
                     }
                     Column {
                         Text("البحث الشامل في المحاكاة", style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
-                        Text("أدوية، دفعات، موردون، طلبات شراء وفواتير", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                        Text("أدوية، دفعات، موردون، طلبات شراء، استلام، فواتير ومرتجعات، وصفات، مصاريف، ورديات ومذكرات", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 IconButton(onClick = onDismiss) {
@@ -215,7 +293,7 @@ fun GlobalSearchSheet(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("ابحث عن دواء، دفعة، مورد، PO، أو فاتورة...") },
+                placeholder = { Text("ابحث عن دواء، دفعة، مورد، PO، GRN، فاتورة، مرتجع، وصفة، وردية...") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -236,7 +314,7 @@ fun GlobalSearchSheet(
                     .testTag("global_search_input")
             )
             if (results.isEmpty()) {
-                EmptyState(title = "لا توجد نتائج مطابقة", message = "جرّب كلمة مثل Amoxicillin أو B-2409-Q أو INV-DEMO-2041.")
+                EmptyState(title = "لا توجد نتائج مطابقة", message = "جرّب كلمة مثل Amoxicillin أو B-2409-Q أو INV-DEMO-2041 أو وصفة أو وردية.")
             } else {
                 LazyColumn(
                     modifier = Modifier

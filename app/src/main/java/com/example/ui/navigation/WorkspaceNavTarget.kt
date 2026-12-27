@@ -13,7 +13,11 @@ enum class WorkspaceEntityType(val wireKey: String) {
     SUPPLIER("sup"),
     GOODS_RECEIPT("grn"),
     INVOICE("inv"),
-    SALE_RETURN("ret");
+    SALE_RETURN("ret"),
+    PRESCRIPTION("rx"),
+    EXPENSE("exp"),
+    SHIFT("shf"),
+    OFFICE_NOTE("note");
 
     companion object {
         fun fromWireKey(key: String?): WorkspaceEntityType? =

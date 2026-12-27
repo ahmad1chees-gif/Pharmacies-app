@@ -101,7 +101,8 @@ fun WorkspaceDashboardScreen(
     onOpenModule: (WorkspaceModule) -> Unit,
     onReviewAlert: (String) -> Unit,
     modifier: Modifier = Modifier,
-    showHeader: Boolean = true
+    showHeader: Boolean = true,
+    onOpenAlertTarget: (WorkspaceModule, String?) -> Unit = { module, _ -> onOpenModule(module) }
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
@@ -411,7 +412,7 @@ fun WorkspaceDashboardScreen(
                                             modifier = Modifier.heightIn(min = 48.dp)
                                         ) { Text("مراجعة", maxLines = 1) }
                                         TextButton(
-                                            onClick = { onOpenModule(WorkspaceModule.fromId(alert.relatedSectionId)) },
+                                            onClick = { onOpenAlertTarget(WorkspaceModule.fromId(alert.relatedSectionId), alert.referenceId) },
                                             modifier = Modifier.heightIn(min = 48.dp)
                                         ) { Text("فتح", maxLines = 1) }
                                     }
@@ -448,7 +449,7 @@ fun WorkspaceDashboardScreen(
                                                 modifier = Modifier.heightIn(min = 48.dp)
                                             ) { Text("تمت المراجعة") }
                                             TextButton(
-                                                onClick = { onOpenModule(WorkspaceModule.fromId(alert.relatedSectionId)) },
+                                                onClick = { onOpenAlertTarget(WorkspaceModule.fromId(alert.relatedSectionId), alert.referenceId) },
                                                 modifier = Modifier.heightIn(min = 48.dp)
                                             ) { Text("فتح القسم") }
                                         }

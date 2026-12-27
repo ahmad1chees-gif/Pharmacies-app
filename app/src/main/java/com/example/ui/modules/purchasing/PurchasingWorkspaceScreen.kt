@@ -121,6 +121,10 @@ fun PurchasingWorkspaceScreen(
                     selectedTabName = PurchasingTab.ORDERS.name
                     val exists = state.purchaseOrders.any { it.id == navRequest.entityId }
                     if (exists) {
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
                         pendingPoId = navRequest.entityId
                     } else {
                         feedbackMessage = "طلب الشراء المطلوب (${navRequest.entityId}) غير موجود حالياً."
@@ -131,6 +135,10 @@ fun PurchasingWorkspaceScreen(
                     selectedTabName = PurchasingTab.GRN.name
                     val exists = state.goodsReceipts.any { it.id == navRequest.entityId }
                     if (exists) {
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
                         pendingGrnId = navRequest.entityId
                     } else {
                         feedbackMessage = "مستند الاستلام المطلوب (${navRequest.entityId}) غير موجود حالياً."
@@ -143,6 +151,10 @@ fun PurchasingWorkspaceScreen(
                     if (!targetSupId.isNullOrBlank()) {
                         val exists = state.suppliers.any { it.id == targetSupId }
                         if (exists) {
+                            if (feedbackIsError) {
+                                feedbackMessage = null
+                                feedbackIsError = false
+                            }
                             pendingSupplierId = targetSupId
                         } else {
                             feedbackMessage = "المورد المطلوب ($targetSupId) غير موجود حالياً."
