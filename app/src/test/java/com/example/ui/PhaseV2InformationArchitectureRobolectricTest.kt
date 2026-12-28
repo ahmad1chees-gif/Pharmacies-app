@@ -9,9 +9,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.PharmaApplication
 import com.example.designsystem.theme.PharmaceuticalEcosystemTheme
 import com.example.domain.model.ThemePreference
+import com.example.ui.navigation.WorkspaceGroup
 import com.example.ui.navigation.WorkspaceModule
 import com.example.ui.shell.WorkspaceShell
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -48,8 +51,8 @@ class PhaseV2InformationArchitectureRobolectricTest {
     }
 
     @Test
-    fun `sidebar navigation strictly matches canonical Phase V2 1-to-10 order`() {
-        val expectedIds = listOf(
+    fun `sidebar navigation preserves canonical 1-to-10 order and approved 6-group layout`() {
+        val expectedCanonicalNavIds = listOf(
             "sec_01", // 1. لوحة التحكم
             "sec_04", // 2. نقطة البيع
             "sec_02", // 3. الأدوية
@@ -61,11 +64,39 @@ class PhaseV2InformationArchitectureRobolectricTest {
             "sec_09", // 9. المكتب الرقمي
             "sec_10"  // 10. التحليلات والتقارير
         )
-        assertEquals(expectedIds, WorkspaceModule.sidebarNavigationOrder.map { it.id })
-        assertEquals(
-            expectedIds,
-            WorkspaceModule.grouped().values.flatten().map { it.id }
+        val expectedGroupedModules = linkedMapOf(
+            WorkspaceGroup.ADMIN_CENTER to listOf("sec_01"),
+            WorkspaceGroup.PHARMACY_OPS to listOf("sec_02", "sec_06", "sec_09"),
+            WorkspaceGroup.SALES_POS to listOf("sec_04"),
+            WorkspaceGroup.INVENTORY_PURCHASING to listOf("sec_03", "sec_05"),
+            WorkspaceGroup.FINANCE_CENTER to listOf("sec_07"),
+            WorkspaceGroup.REPORTS_TEAM to listOf("sec_08", "sec_10")
         )
+        val expectedGroupedIds = expectedGroupedModules.values.flatten()
+
+        // 1. Original canonical 1-to-10 navigation order remains intact
+        val actualCanonicalNavIds = WorkspaceModule.sidebarNavigationOrder.map { it.id }
+        assertEquals(expectedCanonicalNavIds, actualCanonicalNavIds)
+
+        // 2. Grouped display matches the 6 approved pharmacy work centers in exact order
+        val actualGrouped = WorkspaceModule.grouped()
+        assertEquals(expectedGroupedModules.keys.toList(), actualGrouped.keys.toList())
+        assertEquals(
+            expectedGroupedModules,
+            actualGrouped.mapValues { (_, modules) -> modules.map { it.id } }
+        )
+        val actualGroupedIds = actualGrouped.values.flatten().map { it.id }
+        assertEquals(expectedGroupedIds, actualGroupedIds)
+
+        // 3. All 10 modules appear exactly once — no missing module, no duplicates
+        assertEquals(10, actualGroupedIds.size)
+        assertEquals(10, actualGroupedIds.toSet().size)
+        assertEquals(expectedCanonicalNavIds.toSet(), actualGroupedIds.toSet())
+        val counts = actualGroupedIds.groupingBy { it }.eachCount()
+        assertTrue(expectedCanonicalNavIds.all { id -> counts[id] == 1 })
+
+        // 4. Keep clear distinction between canonical nav order and grouped display order
+        assertNotEquals(actualCanonicalNavIds, actualGroupedIds)
     }
 
     @Test

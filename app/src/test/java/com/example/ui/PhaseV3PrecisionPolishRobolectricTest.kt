@@ -83,19 +83,51 @@ class PhaseV3PrecisionPolishRobolectricTest {
         }
     }
 
+    private fun assertNotObscuredByPinnedPosChrome(tag: String) {
+        val nodeBounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val barcodeBarBounds = composeTestRule.onNodeWithTag("pos_barcode_bar").fetchSemanticsNode().boundsInRoot
+        val cartBarBounds = composeTestRule.onNodeWithTag("pos_mobile_cart_bar").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expected '$tag' (${nodeBounds.top}..${nodeBounds.bottom}) to sit below pos_barcode_bar bottom (${barcodeBarBounds.bottom})",
+            nodeBounds.top >= barcodeBarBounds.bottom - 1f
+        )
+        assertTrue(
+            "Expected '$tag' (${nodeBounds.top}..${nodeBounds.bottom}) to sit above pos_mobile_cart_bar top (${cartBarBounds.top})",
+            nodeBounds.bottom <= cartBarBounds.top + 1f
+        )
+    }
+
     @Test
     @Config(sdk = [36], qualifiers = "ar-rIQ-ldrtl-w360dp-h800dp-mdpi")
     fun `pos 360dp supports cart inc dec delete without clipping`() {
-        val medId = app.appContainer.simulationStore.state.value.medicines.first().id
+        val medicines = app.appContainer.simulationStore.state.value.medicines
+        val medId = medicines.first().id
+        val lastMedId = medicines.last().id
         mountShell()
 
         composeTestRule.onNodeWithTag("ws_bar_sec_04").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("workspace_module_sec_04").assertIsDisplayed()
 
-        // Add first medicine and open cart bottom sheet on compact phone
+        // Scroll naturally to first medicine, confirm unoccluded, add to cart, and verify cart state
+        composeTestRule.onNodeWithTag("pos_add_$medId")
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertNotObscuredByPinnedPosChrome("pos_add_$medId")
         composeTestRule.onNodeWithTag("pos_add_$medId").performClick()
         composeTestRule.waitForIdle()
+
+        val cartAfterAdd = app.appContainer.simulationStore.state.value.activeCart
+        assertEquals(1, cartAfterAdd.size)
+        assertEquals(medId, cartAfterAdd.first().medicineId)
+        assertEquals(1, cartAfterAdd.first().quantity)
+
+        // Confirm the bottom-most product can be scrolled into view without being hidden by pinned chrome
+        composeTestRule.onNodeWithTag("pos_add_$lastMedId")
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertNotObscuredByPinnedPosChrome("pos_add_$lastMedId")
+
         composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
 
@@ -176,9 +208,20 @@ class PhaseV3PrecisionPolishRobolectricTest {
 
         composeTestRule.onNodeWithTag("ws_bar_sec_04").performClick()
         composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("pos_add_$medId")
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertNotObscuredByPinnedPosChrome("pos_add_$medId")
         composeTestRule.onNodeWithTag("pos_add_$medId").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("pos_open_cart_button").performClick()
+
+        val cartAfterAdd = app.appContainer.simulationStore.state.value.activeCart
+        assertEquals(1, cartAfterAdd.size)
+        assertEquals(medId, cartAfterAdd.first().medicineId)
+        assertEquals(1, cartAfterAdd.first().quantity)
+
+        composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("pos_pay_SPLIT").performScrollTo().performClick()
