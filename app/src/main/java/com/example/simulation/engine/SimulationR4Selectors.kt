@@ -1,5 +1,6 @@
 package com.example.simulation.engine
 
+import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.model.SimFinancialEntry
 import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimPrescriptionStatus
@@ -130,9 +131,8 @@ object SimulationR4Selectors {
         val returnedCogs = rets.sumOf { ret ->
             val orig = state.invoices.firstOrNull { it.id == ret.originalInvoiceId }
             ret.lines.sumOf { rl ->
-                val unitCost = orig?.lines?.firstOrNull { it.medicineId == rl.medicineId }
-                    ?.batchPicks?.firstOrNull()?.unitCostIqd ?: 0
-                rl.quantity * unitCost
+                val origLine = orig?.lines?.firstOrNull { it.medicineId == rl.medicineId }
+                SimulationCalculators.returnedLineCostIqd(origLine, rl)
             }
         }
         val netCogs = (soldCogs - returnedCogs).coerceAtLeast(0)

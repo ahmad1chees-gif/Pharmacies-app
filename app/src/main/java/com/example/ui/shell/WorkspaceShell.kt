@@ -374,6 +374,7 @@ fun WorkspaceShell(
                                 onReviewAlert = reviewAlert,
                                 onUnreviewAlert = unreviewAlert,
                                 onRequestResetDemo = { showResetConfirm = true },
+                                showShiftBadge = isCompact,
                                 onOpenAlertTarget = { target, refId ->
                                     openEntityTarget(target, refId, inferAlertEntityType(refId), true)
                                 }
@@ -555,6 +556,7 @@ fun WorkspaceShell(
                         currentModule = currentModule,
                         isExpanded = isExpanded,
                         showShiftChip = !isCompact,
+                        hasActiveShift = activeShift != null,
                         activeShiftLabel = activeShift?.let {
                             "${it.labelAr} • ${SimulationCalculators.formatIqd(shiftExpectedCash)}"
                         } ?: "لا توجد وردية مفتوحة",
@@ -841,6 +843,7 @@ private fun WorkspaceTopUtilityBar(
     currentModule: WorkspaceModule,
     isExpanded: Boolean,
     showShiftChip: Boolean,
+    hasActiveShift: Boolean,
     activeShiftLabel: String,
     alertCount: Int,
     onLeadingAction: () -> Unit,
@@ -901,11 +904,27 @@ private fun WorkspaceTopUtilityBar(
                 }
 
                 if (showShiftChip) {
+                    val shiftChipBg = if (hasActiveShift) {
+                        extended.successContainer.copy(alpha = 0.75f)
+                    } else {
+                        extended.warningContainer.copy(alpha = 0.85f)
+                    }
+                    val shiftChipBorder = if (hasActiveShift) {
+                        extended.success.copy(alpha = 0.22f)
+                    } else {
+                        extended.warning.copy(alpha = 0.35f)
+                    }
+                    val shiftDotColor = if (hasActiveShift) extended.success else extended.warning
+                    val shiftTextColor = if (hasActiveShift) {
+                        extended.onSuccessContainer
+                    } else {
+                        extended.onWarningContainer
+                    }
                     Surface(
                         onClick = onOpenShifts,
                         shape = CircleShape,
-                        color = extended.successContainer.copy(alpha = 0.75f),
-                        border = BorderStroke(1.dp, extended.success.copy(alpha = 0.22f)),
+                        color = shiftChipBg,
+                        border = BorderStroke(1.dp, shiftChipBorder),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .padding(horizontal = 4.dp)
@@ -920,13 +939,13 @@ private fun WorkspaceTopUtilityBar(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(extended.success)
+                                    .background(shiftDotColor)
                             )
                             Text(
                                 text = activeShiftLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = extended.onSuccessContainer,
+                                color = shiftTextColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

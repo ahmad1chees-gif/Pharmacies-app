@@ -296,6 +296,10 @@ fun PosInvoicesReturnsSection(
     }
 
     if (selectedInvoice != null) {
+        val returnEventId = rememberSaveable(selectedInvoice.id) {
+            "ui_ret_${selectedInvoice.id}_${System.nanoTime()}"
+        }
+        var returnAccepted by remember(selectedInvoice.id) { mutableStateOf(false) }
         ModalBottomSheet(
             onDismissRequest = { selectedInvoiceId = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -318,15 +322,17 @@ fun PosInvoicesReturnsSection(
                     onOpenMedicine(medId)
                 },
                 onSubmitReturn = { lines, reason ->
+                    if (returnAccepted) return@InvoiceReturnSheetContent
                     val res = onDispatch(
                         SimulationAction.ProcessReturn(
-                            eventId = "ui_ret_${selectedInvoice.id}_${System.nanoTime()}",
+                            eventId = returnEventId,
                             originalInvoiceId = selectedInvoice.id,
                             lines = lines,
                             reason = reason
                         )
                     )
                     if (res is SimActionResult.Accepted) {
+                        returnAccepted = true
                         selectedInvoiceId = null
                     }
                 }
@@ -423,48 +429,50 @@ private fun ReturnDetailSheetContent(
                             color = scheme.onSurfaceVariant
                         )
                     }
-                    Surface(
-                        shape = PharmaTheme.shapes.extraSmall,
-                        color = extended.warningContainer.copy(alpha = 0.6f),
-                        border = BorderStroke(0.5.dp, extended.warning.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(PharmaTheme.shapes.extraSmall)
-                            .clickable { onOpenQuarantinedBatch(line.quarantineBatchId) }
-                            .testTag("pos_ret_open_batch_${line.quarantineBatchId}")
-                    ) {
-                        Row(
+                    line.allQuarantineBatchIds.forEach { qBatchId ->
+                        Surface(
+                            shape = PharmaTheme.shapes.extraSmall,
+                            color = extended.warningContainer.copy(alpha = 0.6f),
+                            border = BorderStroke(0.5.dp, extended.warning.copy(alpha = 0.4f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .heightIn(min = 48.dp)
+                                .clip(PharmaTheme.shapes.extraSmall)
+                                .clickable { onOpenQuarantinedBatch(qBatchId) }
+                                .testTag("pos_ret_open_batch_$qBatchId")
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                PharmaEmojiGlyph(
-                                    emoji = PharmaEmoji.MODULE_INVENTORY,
-                                    size = PharmaEmoji.Size.Inline
-                                )
-                                Text(
-                                    text = "عرض الدفعة المعزولة (${line.quarantineBatchId})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = extended.onWarningContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    PharmaEmojiGlyph(
+                                        emoji = PharmaEmoji.MODULE_INVENTORY,
+                                        size = PharmaEmoji.Size.Inline
+                                    )
+                                    Text(
+                                        text = "عرض الدفعة المعزولة ($qBatchId)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = extended.onWarningContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "فتح الدفعة المعزولة في المخزون",
+                                    tint = extended.onWarningContainer,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "فتح الدفعة المعزولة في المخزون",
-                                tint = extended.onWarningContainer,
-                                modifier = Modifier.size(16.dp)
-                            )
                         }
                     }
                 }

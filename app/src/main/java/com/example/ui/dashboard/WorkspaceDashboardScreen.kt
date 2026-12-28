@@ -70,7 +70,6 @@ import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
-import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaBarSegment
 import com.example.ui.components.PharmaBarTrendChart
@@ -124,6 +123,7 @@ fun WorkspaceDashboardScreen(
     }
 
     var previewInvoiceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var alertsExpanded by rememberSaveable { mutableStateOf(false) }
     val previewInvoice = remember(state.invoices, previewInvoiceId) {
         previewInvoiceId?.let { id -> state.invoices.firstOrNull { it.id == id } }
     }
@@ -200,6 +200,19 @@ fun WorkspaceDashboardScreen(
                 }
             }
 
+            // P0-1: Elevated live actionable alerts (compact above-the-fold card on default, expandable for all alerts)
+            item(key = "dash_alerts") {
+                DashboardAlertsPriorityCard(
+                    alerts = alerts,
+                    expanded = alertsExpanded,
+                    reducedMotion = reducedMotion,
+                    onToggleExpanded = { alertsExpanded = !alertsExpanded },
+                    onReviewAlert = onReviewAlert,
+                    onOpenAlertTarget = onOpenAlertTarget,
+                    onOpenInventory = { onOpenModule(WorkspaceModule.INVENTORY) }
+                )
+            }
+
             // Single focal Hero Card (real live sales + shift cashbox + sparkline)
             item(key = "dash_hero") {
                 DashboardHeroCard(
@@ -258,7 +271,7 @@ fun WorkspaceDashboardScreen(
                     DashboardSecondaryKpi(
                         label = "ذمم الموردين",
                         value = SimulationCalculators.formatIqd(finance.supplierPayablesIqd),
-                        supporting = "تنبيهات نشطة: ${alerts.size}",
+                        supporting = if (finance.supplierPayablesIqd > 0) "مستحقة السداد للموردين" else "لا توجد ذمم مفتوحة",
                         accent = if (finance.supplierPayablesIqd > 0) extended.critical else scheme.primary,
                         emoji = PharmaEmoji.MODULE_FINANCE,
                         target = WorkspaceModule.FINANCE,
@@ -336,121 +349,6 @@ fun WorkspaceDashboardScreen(
                                 onOpenFinance = { onOpenModule(WorkspaceModule.FINANCE) }
                             )
                         }
-                    }
-                }
-            }
-
-            // Live actionable alerts with severity stripe & smooth size change
-            item(key = "dash_alerts") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (reducedMotion) Modifier else Modifier.animateContentSize(tween(PharmaMotion.ALERT_EXIT_MS))
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DashboardSectionHeader(
-                        title = "التنبيهات التشغيلية الحية (${alerts.size})",
-                        subtitle = "مشتقة مباشرةً من أرصدة الدفعات وطلبات الشراء والورديات",
-                        actionLabel = "كل المخزون",
-                        onAction = { onOpenModule(WorkspaceModule.INVENTORY) }
-                    )
-                    if (alerts.isEmpty()) {
-                        Surface(
-                            shape = PharmaTheme.shapes.medium,
-                            color = extended.cardSurface,
-                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
-                            tonalElevation = PharmaTheme.elevation.card,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            EmptyState(
-                                title = "كل المؤشرات مستقرة حالياً",
-                                message = "تمت مراجعة جميع التنبيهات الحالية في المحاكاة.",
-                                emoji = PharmaEmoji.STATUS_SUCCESS,
-                                modifier = Modifier.padding(24.dp)
-                            )
-                        }
-                    } else {
-                        PharmaDataTable(
-                            items = alerts,
-                            keyOf = { it.id },
-                            emptyTitle = "لا توجد تنبيهات نشطة حالياً",
-                            emptyMessage = "تمت مراجعة جميع التنبيهات الحالية في المحاكاة.",
-                            columns = listOf(
-                                PharmaTableColumn("التنبيه", weight = 2.1f) { alert ->
-                                    val accent = severityAccentColor(alert.severity, extended)
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(width = 3.dp, height = 28.dp)
-                                                .clip(CircleShape)
-                                                .background(accent)
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(alert.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(alert.description, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                },
-                                PharmaTableColumn("الأهمية", weight = 0.8f) { alert ->
-                                    SeverityChip(alert.severity)
-                                },
-                                PharmaTableColumn("إجراء", weight = 1.4f, alignEnd = true) { alert ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        TextButton(
-                                            onClick = { onReviewAlert(alert.id) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) { Text("مراجعة", maxLines = 1) }
-                                        TextButton(
-                                            onClick = { onOpenAlertTarget(WorkspaceModule.fromId(alert.relatedSectionId), alert.referenceId) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) { Text("فتح", maxLines = 1) }
-                                    }
-                                }
-                            ),
-                            compactRowContent = { alert ->
-                                val accent = severityAccentColor(alert.severity, extended)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(3.dp)
-                                            .height(48.dp)
-                                            .clip(CircleShape)
-                                            .background(accent)
-                                            .align(Alignment.CenterVertically)
-                                    )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(alert.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Spacer(Modifier.width(6.dp))
-                                            SeverityChip(alert.severity)
-                                        }
-                                        Text(alert.description, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            TextButton(
-                                                onClick = { onReviewAlert(alert.id) },
-                                                modifier = Modifier.heightIn(min = 48.dp)
-                                            ) { Text("تمت المراجعة") }
-                                            TextButton(
-                                                onClick = { onOpenAlertTarget(WorkspaceModule.fromId(alert.relatedSectionId), alert.referenceId) },
-                                                modifier = Modifier.heightIn(min = 48.dp)
-                                            ) { Text("فتح القسم") }
-                                        }
-                                    }
-                                }
-                            }
-                        )
                     }
                 }
             }
@@ -706,6 +604,196 @@ private fun DashboardSectionHeader(
 }
 
 @Composable
+private fun DashboardAlertsPriorityCard(
+    alerts: List<com.example.simulation.model.SimAlert>,
+    expanded: Boolean,
+    reducedMotion: Boolean,
+    onToggleExpanded: () -> Unit,
+    onReviewAlert: (String) -> Unit,
+    onOpenAlertTarget: (WorkspaceModule, String?) -> Unit,
+    onOpenInventory: () -> Unit
+) {
+    val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
+    val sortedAlerts = remember(alerts) {
+        alerts.sortedBy {
+            when (it.severity) {
+                SimAlertSeverity.CRITICAL -> 0
+                SimAlertSeverity.WARNING -> 1
+                SimAlertSeverity.INFO -> 2
+            }
+        }
+    }
+    val topAlert = sortedAlerts.firstOrNull()
+    val hasMultiple = sortedAlerts.size > 1
+
+    Surface(
+        shape = PharmaTheme.shapes.medium,
+        color = extended.cardSurface,
+        border = BorderStroke(
+            PharmaTheme.elevation.hairlineWidth,
+            if (topAlert != null) {
+                severityAccentColor(topAlert.severity, extended).copy(alpha = 0.35f)
+            } else {
+                extended.divider
+            }
+        ),
+        tonalElevation = PharmaTheme.elevation.card,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (reducedMotion) Modifier else Modifier.animateContentSize(tween(PharmaMotion.ALERT_EXIT_MS))
+            )
+            .testTag("dash_alerts")
+    ) {
+        if (topAlert == null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PharmaEmojiGlyph(emoji = PharmaEmoji.STATUS_SUCCESS, size = PharmaEmoji.Size.Inline)
+                Text(
+                    text = "كل المؤشرات مستقرة حالياً — تمت مراجعة جميع التنبيهات.",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        } else {
+            val visibleAlerts = if (expanded) sortedAlerts else listOf(topAlert)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        PharmaEmojiGlyph(
+                            emoji = when (topAlert.severity) {
+                                SimAlertSeverity.CRITICAL -> PharmaEmoji.STATUS_ERROR
+                                SimAlertSeverity.WARNING -> PharmaEmoji.STATUS_WARNING
+                                SimAlertSeverity.INFO -> PharmaEmoji.STATUS_INFO
+                            },
+                            size = PharmaEmoji.Size.Inline
+                        )
+                        Text(
+                            text = "تنبيهات حية (${sortedAlerts.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        SeverityChip(topAlert.severity)
+                    }
+                    if (hasMultiple) {
+                        TextButton(
+                            onClick = onToggleExpanded,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("dash_alerts_toggle")
+                        ) {
+                            Text(
+                                text = if (expanded) "إخفاء" else "عرض الكل (${sortedAlerts.size})",
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        TextButton(
+                            onClick = onOpenInventory,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("المخزون", maxLines = 1)
+                        }
+                    }
+                }
+
+                visibleAlerts.forEachIndexed { index, alert ->
+                    if (index > 0) {
+                        HorizontalDivider(color = extended.divider.copy(alpha = 0.7f))
+                    }
+                    val accent = severityAccentColor(alert.severity, extended)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 3.dp, height = 34.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = alert.title,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = alert.description,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = if (expanded) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            TextButton(
+                                onClick = { onReviewAlert(alert.id) },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("dash_alert_review_${alert.id}")
+                            ) {
+                                Text("مراجعة", maxLines = 1)
+                            }
+                            TextButton(
+                                onClick = {
+                                    onOpenAlertTarget(
+                                        WorkspaceModule.fromId(alert.relatedSectionId),
+                                        alert.referenceId
+                                    )
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("dash_alert_open_${alert.id}")
+                            ) {
+                                Text("فتح", maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SalesTrendPanel(
     series: List<SimDailySalesPoint>,
     liveTodayIqd: Int,
@@ -738,7 +826,7 @@ private fun SalesTrendPanel(
                     Text("العمود الأخضر يعكس صافي مبيعات اليوم الحي", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 BusinessStatusChip(
-                    label = SimulationCalculators.formatIqd(liveTodayIqd),
+                    label = "اليوم الحي",
                     tone = BusinessStatusTone.SUCCESS
                 )
             }

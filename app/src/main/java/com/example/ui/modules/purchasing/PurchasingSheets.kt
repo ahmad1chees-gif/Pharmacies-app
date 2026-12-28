@@ -107,6 +107,7 @@ fun CreatePoSheet(
     var draftCost by rememberSaveable { mutableStateOf("2000") }
     var lines by rememberSaveable(stateSaver = DraftPoLinesSaver) { mutableStateOf(emptyList()) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    val submitEventId = rememberSaveable { "ui_po_create_${System.nanoTime()}" }
 
     val totalDraftPaid = lines.sumOf { it.paidText.toIntOrNull() ?: 0 }
     val totalDraftFoc = lines.sumOf { it.focText.toIntOrNull() ?: 0 }
@@ -335,7 +336,7 @@ fun CreatePoSheet(
                     error = null
                     onSubmit(
                         SimulationAction.CreatePurchaseOrder(
-                            eventId = "ui_po_create_${System.nanoTime()}",
+                            eventId = submitEventId,
                             supplierId = selectedSupId,
                             lines = lines.map {
                                 CreatePoLineRequest(
@@ -397,6 +398,7 @@ fun ReceiveGrnSheet(
         )
     }
     var error by rememberSaveable(po.id) { mutableStateOf<String?>(null) }
+    val submitEventId = rememberSaveable(po.id) { "ui_grn_${po.id}_${System.nanoTime()}" }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -588,7 +590,7 @@ fun ReceiveGrnSheet(
                     error = null
                     onSubmit(
                         SimulationAction.ReceiveGoods(
-                            eventId = "ui_grn_${po.id}_${System.nanoTime()}",
+                            eventId = submitEventId,
                             purchaseOrderId = po.id,
                             lines = reqs
                         )
@@ -636,6 +638,7 @@ fun SupplierPaymentDialog(
     }
     var note by rememberSaveable(supplier.id, initialInvoiceEntryId) { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var submitted by remember(supplier.id, initialInvoiceEntryId) { mutableStateOf(false) }
 
     val enteredAmt = amountText.toIntOrNull() ?: 0
     val remainingAfter = (maxAllowedIqd - enteredAmt).coerceAtLeast(0)
@@ -786,6 +789,7 @@ fun SupplierPaymentDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (submitted) return@Button
                     val amt = amountText.toIntOrNull()
                     if (amt == null) {
                         error = "أدخل مبلغاً رقمياً صالحاً."
@@ -795,9 +799,11 @@ fun SupplierPaymentDialog(
                     if (res is SimActionResult.Rejected) {
                         error = res.reasonAr
                     } else {
+                        submitted = true
                         error = null
                     }
                 },
+                enabled = !submitted,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("sup_pay_confirm_button")
             ) { Text("تأكيد السداد") }
         },

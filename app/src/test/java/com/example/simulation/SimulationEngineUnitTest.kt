@@ -1,6 +1,7 @@
 package com.example.simulation
 
 import com.example.simulation.action.CreatePoLineRequest
+import com.example.simulation.action.PrescriptionLineRequest
 import com.example.simulation.action.ReceiveGrnLineRequest
 import com.example.simulation.action.ReturnLineRequest
 import com.example.simulation.action.SimulationAction
@@ -268,8 +269,20 @@ class SimulationEngineUnitTest {
         assertTrue(store.dispatch(SimulationAction.InvoicePurchaseOrder("e2e_3", poId)) is SimActionResult.Accepted)
         assertEquals(payablesBefore + 42_000, SimulationSelectors.supplierOutstandingIqd(store.state.value, "sup_01"))
 
-        // 4. Add 4 packs of med_05 (price 6,000 -> 24,000) to cart & complete split sale (14k cash + 10k card)
-        assertTrue(store.dispatch(SimulationAction.AddToCart("e2e_4", "med_05", 4)) is SimActionResult.Accepted)
+        // 4. Create/approve/load Rx for Rx-only med_05 (4 packs, price 6,000 -> 24,000) & complete split sale (14k cash + 10k card)
+        val rxRes = store.dispatch(
+            SimulationAction.CreatePrescription(
+                eventId = "e2e_rx_create",
+                patientAlias = "مريض اختبار E2E",
+                patientAgeLabel = "35 سنة",
+                doctorName = "د. اختبار",
+                clinicName = "عيادة افتراضية",
+                lines = listOf(PrescriptionLineRequest("med_05", 4, "حسب الإرشادات"))
+            )
+        ) as SimActionResult.Accepted
+        val rxId = rxRes.referenceId!!
+        assertTrue(store.dispatch(SimulationAction.ApprovePrescription("e2e_rx_approve", rxId)) is SimActionResult.Accepted)
+        assertTrue(store.dispatch(SimulationAction.LoadPrescriptionToCart("e2e_rx_load", rxId)) is SimActionResult.Accepted)
         val saleRes = store.dispatch(
             SimulationAction.CompleteSale(
                 eventId = "e2e_5",

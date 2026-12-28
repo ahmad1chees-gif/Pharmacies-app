@@ -249,6 +249,11 @@ fun StaffShiftsWorkspaceScreen(
                                 ShiftLineRow("مدفوعات موردين (نقدي)", SimulationCalculators.formatIqd(activeShiftReport.supplierPaymentsIqd), extended.critical)
                                 HorizontalDivider(color = extended.divider)
                                 ShiftLineRow("النقد المتوقع في الصندوق", SimulationCalculators.formatIqd(activeShiftReport.expectedCashIqd), scheme.secondary)
+                                PharmaInlineBanner(
+                                    message = "المصروفات التشغيلية التجريبية منفصلة عن درج النقد، ولا تُخصم ولا تدخل في حساب النقد المتوقع للوردية.",
+                                    tone = BusinessStatusTone.INFO,
+                                    modifier = Modifier.testTag("shift_expenses_excluded_note")
+                                )
                                 ShiftLineRow("عدد الفواتير / الوصفات المصروفة", "${activeShiftReport.invoiceCount} / ${activeShiftReport.dispensedRxCount}", scheme.onSurface)
                                 Spacer(Modifier.size(4.dp))
                                 Button(
@@ -434,13 +439,16 @@ fun StaffShiftsWorkspaceScreen(
     }
 
     if (showBlindCloseDialog && activeShift != null) {
+        val closeEventId = rememberSaveable(activeShift.id) {
+            "ui_shift_close_${activeShift.id}_${System.nanoTime()}"
+        }
         BlindCountCloseShiftDialog(
             shiftCode = activeShift.shiftCode,
             onDismiss = { showBlindCloseDialog = false },
             onConfirm = { counted, note ->
                 val res = dispatchWithFeedback(
                     SimulationAction.CloseActiveShift(
-                        eventId = "ui_shift_close_${System.nanoTime()}",
+                        eventId = closeEventId,
                         countedCashIqd = counted,
                         closingNote = note
                     )
@@ -452,13 +460,14 @@ fun StaffShiftsWorkspaceScreen(
     }
 
     if (showOpenDialog) {
+        val openEventId = rememberSaveable { "ui_shift_open_${System.nanoTime()}" }
         OpenShiftDialog(
             staffNames = state.staffMembers.map { it.fullName },
             onDismiss = { showOpenDialog = false },
             onConfirm = { label, pharmacist, opening ->
                 val res = dispatchWithFeedback(
                     SimulationAction.OpenShift(
-                        eventId = "ui_shift_open_${System.nanoTime()}",
+                        eventId = openEventId,
                         labelAr = label,
                         pharmacistName = pharmacist,
                         openingCashIqd = opening

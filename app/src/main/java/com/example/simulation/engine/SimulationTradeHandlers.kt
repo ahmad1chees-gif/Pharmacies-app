@@ -12,6 +12,7 @@ import com.example.simulation.model.SimFinancialEntry
 import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimPaymentAllocation
 import com.example.simulation.model.SimPaymentMode
+import com.example.simulation.model.SimPrescriptionStatus
 import com.example.simulation.model.SimReturnLine
 import com.example.simulation.model.SimSaleInvoice
 import com.example.simulation.model.SimSaleInvoiceStatus
@@ -152,6 +153,12 @@ internal object SimulationTradeHandlers {
             return SimulationReducer.reject(state, action.eventId, SimErrorCode.EMPTY_CART, "سلة المبيعات فارغة.")
         }
 
+        val linkedRx = state.linkedPrescriptionId?.let { rxId ->
+            state.prescriptions.firstOrNull {
+                it.id == rxId && it.status == SimPrescriptionStatus.APPROVED
+            }
+        }
+
         val workingBatches = state.batches.associateBy { it.id }.toMutableMap()
         val saleLines = mutableListOf<SimSaleLine>()
         val movements = mutableListOf<SimStockMovement>()
@@ -163,6 +170,14 @@ internal object SimulationTradeHandlers {
         for (cartLine in state.activeCart) {
             val med = state.medicines.firstOrNull { it.id == cartLine.medicineId }
                 ?: return SimulationReducer.reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الصنف غير موجود.")
+            if (med.requiresPrescription && (linkedRx == null || linkedRx.lines.none { it.medicineId == med.id })) {
+                return SimulationReducer.reject(
+                    state,
+                    action.eventId,
+                    SimErrorCode.INVALID_STATE_TRANSITION,
+                    "الصنف ${med.tradeName} يتطلب وصفة طبية معتمدة. يرجى ربط وصفة معتمدة من وحدة الوصفات قبل إتمام البيع."
+                )
+            }
 
             val (picks, unfulfilled) = SimulationCalculators.planFefoPick(
                 batches = workingBatches.values.toList(),
@@ -239,12 +254,6 @@ internal object SimulationTradeHandlers {
             if (allocation.cashIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CASH, allocation.cashIqd, invoiceId, shiftId = activeShiftId, note = "بيع نقدي $invoiceNumber"))
             if (allocation.cardIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CARD, allocation.cardIqd, invoiceId, shiftId = activeShiftId, note = "بيع بطاقة $invoiceNumber"))
             if (allocation.creditIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CREDIT, allocation.creditIqd, invoiceId, shiftId = activeShiftId, note = "بيع آجل $invoiceNumber"))
-        }
-
-        val linkedRx = state.linkedPrescriptionId?.let { rxId ->
-            state.prescriptions.firstOrNull {
-                it.id == rxId && it.status == com.example.simulation.model.SimPrescriptionStatus.APPROVED
-            }
         }
 
         val invoice = SimSaleInvoice(
@@ -348,39 +357,90 @@ internal object SimulationTradeHandlers {
             } else 0
             grossRefundSum += lineNetRefund
 
-            val pickRef = invLine.batchPicks.firstOrNull()
-            val qBatchId = "bat_${batchSeq++}"
-            val qBatchNumber = "Q-${returnNumber.takeLast(3)}-${req.medicineId.takeLast(2).uppercase()}"
-            val qBatch = SimBatch(
-                id = qBatchId,
-                batchNumber = qBatchNumber,
-                medicineId = req.medicineId,
-                expiryDateLabel = state.currentDateLabel,
-                daysToExpiry = 90,
-                status = SimBatchStatus.QUARANTINED,
-                availableQty = 0,
-                reservedQty = 0,
-                damagedQty = 0,
-                isolatedQty = req.quantity,
-                unitCostIqd = pickRef?.unitCostIqd ?: 0,
-                sourceGrnId = returnId
+            val allocatedPicks = SimulationCalculators.allocateReturnBatchPicks(
+                batchPicks = invLine.batchPicks,
+                alreadyReturnedQty = invLine.returnedQuantity,
+                returnQty = req.quantity
             )
-            addedQuarantineBatches.add(qBatch)
-            newMovements.add(
-                SimStockMovement(
-                    id = "mov_$seq",
-                    eventId = action.eventId,
-                    type = SimStockMovementType.RETURN_TO_QUARANTINE,
+            val createdBatches = mutableListOf<SimBatch>()
+            val baseBatchNumber = "Q-${returnNumber.takeLast(3)}-${req.medicineId.takeLast(2).uppercase()}"
+            if (allocatedPicks.isEmpty()) {
+                val qBatch = SimBatch(
+                    id = "bat_${batchSeq++}",
+                    batchNumber = baseBatchNumber,
                     medicineId = req.medicineId,
-                    batchId = qBatch.id,
-                    batchNumber = qBatch.batchNumber,
-                    quantityDelta = req.quantity,
-                    referenceId = returnId,
-                    note = "مرتجع من ${invoice.invoiceNumber} — محول للمعزول",
-                    sequence = seq++
+                    expiryDateLabel = state.currentDateLabel,
+                    daysToExpiry = 90,
+                    status = SimBatchStatus.QUARANTINED,
+                    availableQty = 0,
+                    reservedQty = 0,
+                    damagedQty = 0,
+                    isolatedQty = req.quantity,
+                    unitCostIqd = 0,
+                    sourceGrnId = returnId
+                )
+                createdBatches.add(qBatch)
+                newMovements.add(
+                    SimStockMovement(
+                        id = "mov_$seq",
+                        eventId = action.eventId,
+                        type = SimStockMovementType.RETURN_TO_QUARANTINE,
+                        medicineId = req.medicineId,
+                        batchId = qBatch.id,
+                        batchNumber = qBatch.batchNumber,
+                        quantityDelta = req.quantity,
+                        referenceId = returnId,
+                        note = "مرتجع من ${invoice.invoiceNumber} — محول للمعزول",
+                        sequence = seq++
+                    )
+                )
+            } else {
+                allocatedPicks.forEachIndexed { idx, pick ->
+                    val origBatch = state.batches.firstOrNull { it.id == pick.batchId }
+                    val qBatchNumber = if (allocatedPicks.size == 1) baseBatchNumber else "$baseBatchNumber-${idx + 1}"
+                    val qBatch = SimBatch(
+                        id = "bat_${batchSeq++}",
+                        batchNumber = qBatchNumber,
+                        medicineId = req.medicineId,
+                        expiryDateLabel = origBatch?.expiryDateLabel ?: state.currentDateLabel,
+                        daysToExpiry = origBatch?.daysToExpiry ?: 90,
+                        status = SimBatchStatus.QUARANTINED,
+                        availableQty = 0,
+                        reservedQty = 0,
+                        damagedQty = 0,
+                        isolatedQty = pick.quantity,
+                        unitCostIqd = pick.unitCostIqd,
+                        sourceGrnId = returnId
+                    )
+                    createdBatches.add(qBatch)
+                    newMovements.add(
+                        SimStockMovement(
+                            id = "mov_$seq",
+                            eventId = action.eventId,
+                            type = SimStockMovementType.RETURN_TO_QUARANTINE,
+                            medicineId = req.medicineId,
+                            batchId = qBatch.id,
+                            batchNumber = qBatch.batchNumber,
+                            quantityDelta = pick.quantity,
+                            referenceId = returnId,
+                            note = "مرتجع من ${invoice.invoiceNumber} (دفعة ${pick.batchNumber}) — محول للمعزول",
+                            sequence = seq++
+                        )
+                    )
+                }
+            }
+            addedQuarantineBatches.addAll(createdBatches)
+            val returnedLineCost = allocatedPicks.sumOf { it.quantity * it.unitCostIqd }
+            returnLines.add(
+                SimReturnLine(
+                    medicineId = req.medicineId,
+                    quantity = req.quantity,
+                    refundGrossIqd = lineNetRefund,
+                    quarantineBatchId = createdBatches.first().id,
+                    estimatedCostIqd = returnedLineCost,
+                    quarantineBatchIds = createdBatches.map { it.id }
                 )
             )
-            returnLines.add(SimReturnLine(req.medicineId, req.quantity, lineNetRefund, qBatch.id))
             invoiceLineMap[req.medicineId] = invLine.copy(returnedQuantity = invLine.returnedQuantity + req.quantity)
         }
 

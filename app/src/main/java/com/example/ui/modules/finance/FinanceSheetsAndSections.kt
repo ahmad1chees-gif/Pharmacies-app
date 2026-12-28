@@ -107,6 +107,8 @@ fun RecordDemoExpenseDialog(
     var amountText by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    val submitEventId = rememberSaveable { "ui_fin_exp_${System.nanoTime()}" }
+    var submitted by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -159,17 +161,19 @@ fun RecordDemoExpenseDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (submitted) return@Button
                     val res = onSubmit(
                         SimulationAction.RecordDemoExpense(
-                            eventId = "ui_fin_exp_${System.nanoTime()}",
+                            eventId = submitEventId,
                             category = selectedCategory,
                             title = title,
                             amountIqd = amountText.toIntOrNull() ?: 0,
                             note = note
                         )
                     )
-                    if (res is SimActionResult.Rejected) localError = res.reasonAr
+                    if (res is SimActionResult.Rejected) localError = res.reasonAr else submitted = true
                 },
+                enabled = !submitted,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("fin_exp_confirm_button")
             ) { Text("حفظ البند") }
         },
@@ -189,6 +193,7 @@ fun CollectCustomerDebtDialog(
     var amountText by rememberSaveable { mutableStateOf(maxReceivableIqd.toString()) }
     var note by rememberSaveable { mutableStateOf("تحصيل نقدي تجريبي من ذمم العملاء") }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    var submitted by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -220,9 +225,11 @@ fun CollectCustomerDebtDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (submitted) return@Button
                     val res = onSubmit(amountText.toIntOrNull() ?: 0, note)
-                    if (res is SimActionResult.Rejected) localError = res.reasonAr
+                    if (res is SimActionResult.Rejected) localError = res.reasonAr else submitted = true
                 },
+                enabled = !submitted,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("fin_collect_confirm_button")
             ) { Text("تأكيد التحصيل") }
         },
@@ -257,6 +264,7 @@ fun FinanceSupplierPayDialog(
     var amountText by rememberSaveable(supplierName) { mutableStateOf(outstandingIqd.toString()) }
     var note by rememberSaveable(supplierName) { mutableStateOf("سداد نقدي تجريبي للمورد") }
     var localError by rememberSaveable(supplierName) { mutableStateOf<String?>(null) }
+    var submitted by remember(supplierName) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -338,6 +346,7 @@ fun FinanceSupplierPayDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (submitted) return@Button
                     val amt = amountText.toIntOrNull()
                     if (amt == null) {
                         localError = "أدخل مبلغاً رقمياً صالحاً."
@@ -347,9 +356,11 @@ fun FinanceSupplierPayDialog(
                     if (res is SimActionResult.Rejected) {
                         localError = res.reasonAr
                     } else {
+                        submitted = true
                         localError = null
                     }
                 },
+                enabled = !submitted,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("fin_sup_pay_confirm_button")
             ) { Text("تأكيد السداد") }
         },

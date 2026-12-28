@@ -28,6 +28,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import com.example.simulation.model.SimActionResult
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
+import com.example.ui.components.PharmaInlineBanner
 
 @Composable
 fun ShiftLineRow(
@@ -75,6 +77,7 @@ fun BlindCountCloseShiftDialog(
     var countedText by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    var submitted by remember(shiftCode) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -86,6 +89,11 @@ fun BlindCountCloseShiftDialog(
                     "لضمان دقة الجرد الأعمى، لا يُعرض الرصيد المتوقع هنا. أدخل المبلغ النقدي المعدود فعلياً وسيُحسب الفرق فور الإغلاق.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                PharmaInlineBanner(
+                    message = "توضيح: المصروفات التشغيلية التجريبية محفوظة في سجل منفصل، ولا تُخصم من درج النقد ولا تدخل في حساب النقد المتوقع للوردية.",
+                    tone = BusinessStatusTone.INFO,
+                    modifier = Modifier.testTag("shift_blind_expenses_excluded_note")
                 )
                 OutlinedTextField(
                     value = countedText,
@@ -110,14 +118,16 @@ fun BlindCountCloseShiftDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (submitted) return@Button
                     val counted = countedText.toIntOrNull()
                     if (counted == null || counted < 0) {
                         localError = "يرجى إدخال مبلغ نقدي صحيح (0 أو أكثر)."
                     } else {
                         val res = onConfirm(counted, note)
-                        if (res is SimActionResult.Rejected) localError = res.reasonAr
+                        if (res is SimActionResult.Rejected) localError = res.reasonAr else submitted = true
                     }
                 },
+                enabled = !submitted,
                 colors = ButtonDefaults.buttonColors(containerColor = extended.critical),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("shift_blind_confirm_button")
             ) { Text("اعتماد الإغلاق وحساب الفرق") }
@@ -139,6 +149,7 @@ fun OpenShiftDialog(
     var pharmacist by rememberSaveable { mutableStateOf(staffNames.firstOrNull() ?: "صيدلي مناوب (افتراضي)") }
     var openingText by rememberSaveable { mutableStateOf("150000") }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    var submitted by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -181,14 +192,16 @@ fun OpenShiftDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (submitted) return@Button
                     val opening = openingText.toIntOrNull()
                     if (opening == null || opening < 0) {
                         localError = "الرصيد الافتتاحي يجب أن يكون 0 أو أكثر."
                     } else {
                         val res = onConfirm(label, pharmacist, opening)
-                        if (res is SimActionResult.Rejected) localError = res.reasonAr
+                        if (res is SimActionResult.Rejected) localError = res.reasonAr else submitted = true
                     }
                 },
+                enabled = !submitted,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("shift_open_confirm_button")
             ) { Text("فتح الوردية") }
         },
@@ -237,6 +250,12 @@ fun ShiftReportPreviewSheet(
                 ShiftLineRow("مدفوعات موردين نقدية", SimulationCalculators.formatIqd(report.supplierPaymentsIqd), extended.critical)
                 HorizontalDivider(color = extended.divider)
                 ShiftLineRow("النقد المتوقع", SimulationCalculators.formatIqd(report.expectedCashIqd), scheme.secondary)
+                Text(
+                    "ملاحظة: المصروفات التشغيلية التجريبية منفصلة عن درج النقد ولا تدخل ضمن النقد المتوقع للوردية.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("shift_report_expenses_excluded_note")
+                )
                 if (report.countedCashIqd != null && report.varianceIqd != null) {
                     ShiftLineRow("النقد المعدود (جرد أعمى)", SimulationCalculators.formatIqd(report.countedCashIqd), scheme.onSurface)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

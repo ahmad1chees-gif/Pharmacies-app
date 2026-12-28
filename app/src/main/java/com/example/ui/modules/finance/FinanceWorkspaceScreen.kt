@@ -493,13 +493,14 @@ fun FinanceWorkspaceScreen(
     }
 
     if (showCollectDialog) {
+        val collectEventId = rememberSaveable { "ui_fin_collect_${System.nanoTime()}" }
         CollectCustomerDebtDialog(
             maxReceivableIqd = finance.customerReceivablesIqd,
             onDismiss = { showCollectDialog = false },
             onSubmit = { amount, note ->
                 val res = dispatchWithFeedback(
                     SimulationAction.CollectCustomerDebt(
-                        eventId = "ui_fin_collect_${System.nanoTime()}",
+                        eventId = collectEventId,
                         amountIqd = amount,
                         note = note
                     )
@@ -523,6 +524,9 @@ fun FinanceWorkspaceScreen(
         val poNumberById = remember(state.purchaseOrders) {
             state.purchaseOrders.associate { it.id to it.poNumber }
         }
+        val payEventId = rememberSaveable(paySupplier.id) {
+            "ui_fin_pay_${paySupplier.id}_${System.nanoTime()}"
+        }
         FinanceSupplierPayDialog(
             supplierName = paySupplier.name,
             outstandingIqd = outstanding,
@@ -533,7 +537,7 @@ fun FinanceWorkspaceScreen(
             onSubmit = { amount, note, targetInvoiceEntryId ->
                 val res = dispatchWithFeedback(
                     SimulationAction.RecordSupplierPayment(
-                        eventId = "ui_fin_pay_${paySupplier.id}_${System.nanoTime()}",
+                        eventId = payEventId,
                         supplierId = paySupplier.id,
                         amountIqd = amount,
                         note = note,

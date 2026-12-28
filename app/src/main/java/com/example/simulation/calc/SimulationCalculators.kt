@@ -3,6 +3,8 @@ package com.example.simulation.calc
 import com.example.domain.showcase.ShowcaseDemoCalculators
 import com.example.simulation.model.SimBatch
 import com.example.simulation.model.SimPaymentAllocation
+import com.example.simulation.model.SimReturnLine
+import com.example.simulation.model.SimSaleLine
 import com.example.simulation.model.SimSaleLineBatchPick
 import java.math.BigInteger
 
@@ -60,6 +62,48 @@ object SimulationCalculators {
             }
         }
         return picks to remaining
+    }
+
+    /**
+     * Allocates a returned quantity across the original invoice line's FEFO [batchPicks],
+     * skipping units already consumed by earlier returns on the same line.
+     */
+    fun allocateReturnBatchPicks(
+        batchPicks: List<SimSaleLineBatchPick>,
+        alreadyReturnedQty: Int,
+        returnQty: Int
+    ): List<SimSaleLineBatchPick> {
+        var skipRemaining = alreadyReturnedQty.coerceAtLeast(0)
+        var needRemaining = returnQty.coerceAtLeast(0)
+        val allocated = mutableListOf<SimSaleLineBatchPick>()
+        for (pick in batchPicks) {
+            if (needRemaining <= 0) break
+            if (skipRemaining >= pick.quantity) {
+                skipRemaining -= pick.quantity
+                continue
+            }
+            val availableFromPick = pick.quantity - skipRemaining
+            skipRemaining = 0
+            val take = minOf(availableFromPick, needRemaining)
+            if (take > 0) {
+                allocated.add(pick.copy(quantity = take))
+                needRemaining -= take
+            }
+        }
+        return allocated
+    }
+
+    /**
+     * Returns the exact recorded cost of a returned line when available, otherwise falls back
+     * to the weighted-average unit cost across the original invoice line's [SimSaleLine.batchPicks].
+     */
+    fun returnedLineCostIqd(originalLine: SimSaleLine?, returnLine: SimReturnLine): Int {
+        returnLine.estimatedCostIqd?.let { return it.coerceAtLeast(0) }
+        val picks = originalLine?.batchPicks.orEmpty()
+        val totalQty = picks.sumOf { it.quantity }
+        if (totalQty <= 0) return 0
+        val totalCost = picks.sumOf { it.quantity.toLong() * it.unitCostIqd.toLong() }
+        return ((totalCost * returnLine.quantity.toLong() + totalQty / 2) / totalQty).toInt()
     }
 
     /**

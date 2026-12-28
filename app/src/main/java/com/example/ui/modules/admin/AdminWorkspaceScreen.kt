@@ -80,6 +80,7 @@ fun AdminWorkspaceScreen(
     onUnreviewAlert: (String) -> Unit,
     onRequestResetDemo: () -> Unit,
     modifier: Modifier = Modifier,
+    showShiftBadge: Boolean = true,
     onOpenAlertTarget: (WorkspaceModule, String?) -> Unit = { module, _ -> onOpenModule(module) }
 ) {
     var selectedTabName by rememberSaveable { mutableStateOf(AdminTab.DASHBOARD.name) }
@@ -103,12 +104,14 @@ fun AdminWorkspaceScreen(
             title = "صيدلية النخيل النموذجية",
             subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
             leadingEmoji = WorkspaceModule.ADMIN.emoji,
-            statusBadge = {
-                BusinessStatusChip(
-                    label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
-                    tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
-                )
-            },
+            statusBadge = if (showShiftBadge) {
+                {
+                    BusinessStatusChip(
+                        label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
+                        tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
+                    )
+                }
+            } else null,
             modifier = Modifier.testTag("admin_pinned_page_header")
         )
 

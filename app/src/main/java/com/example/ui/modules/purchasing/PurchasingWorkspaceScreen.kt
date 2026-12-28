@@ -560,6 +560,9 @@ private fun OrdersSection(
                         val linkedGrns: List<SimGoodsReceipt> = remember(state.goodsReceipts, activePo.id) {
                             state.goodsReceipts.filter { it.purchaseOrderId == activePo.id }
                         }
+                        val invoiceEventId = rememberSaveable(activePo.id) {
+                            "ui_inv_po_${activePo.id}_${System.nanoTime()}"
+                        }
                         PoDetailPanel(
                             po = activePo,
                             supplierName = supNameById[activePo.supplierId] ?: activePo.supplierId,
@@ -572,7 +575,7 @@ private fun OrdersSection(
                             onClose = { selectedPoId = null },
                             onReceive = { receivePoId = activePo.id },
                             onInvoice = {
-                                onDispatch(SimulationAction.InvoicePurchaseOrder("ui_inv_po_${activePo.id}_${System.nanoTime()}", activePo.id))
+                                onDispatch(SimulationAction.InvoicePurchaseOrder(invoiceEventId, activePo.id))
                             },
                             onCancel = { cancelPoId = activePo.id },
                             onOpenInventory = onOpenInventory,
@@ -610,6 +613,9 @@ private fun OrdersSection(
         cancelPoId?.let { id -> state.purchaseOrders.firstOrNull { it.id == id } }
     }
     if (cancelPo != null) {
+        val cancelEventId = rememberSaveable(cancelPo.id) {
+            "ui_cancel_po_${cancelPo.id}_${System.nanoTime()}"
+        }
         ConfirmationDialog(
             title = "إلغاء طلب الشراء ${cancelPo.poNumber}؟",
             message = "سيتم تحويل حالة الطلب إلى ملغى دون التأثير على المخزون.",
@@ -617,7 +623,7 @@ private fun OrdersSection(
             isDestructive = true,
             onConfirm = {
                 cancelPoId = null
-                onDispatch(SimulationAction.CancelPurchaseOrder("ui_cancel_po_${cancelPo.id}_${System.nanoTime()}", cancelPo.id))
+                onDispatch(SimulationAction.CancelPurchaseOrder(cancelEventId, cancelPo.id))
             },
             onDismiss = { cancelPoId = null }
         )
@@ -641,6 +647,9 @@ private fun OrdersSection(
             SimulationSelectors.supplierInvoicePaymentSummary(state, payInvId)
         }
         if (targetSummary != null) {
+            val paymentEventId = rememberSaveable(paySup.id, payInvId) {
+                "ui_pay_inv_${payInvId}_${System.nanoTime()}"
+            }
             SupplierPaymentDialog(
                 supplier = paySup,
                 outstandingIqd = supDue,
@@ -656,7 +665,7 @@ private fun OrdersSection(
                 onConfirm = { amount, note, invoiceEntryId ->
                     val res = onDispatch(
                         SimulationAction.RecordSupplierPayment(
-                            eventId = "ui_pay_inv_${invoiceEntryId ?: paySup.id}_${System.nanoTime()}",
+                            eventId = paymentEventId,
                             supplierId = paySup.id,
                             amountIqd = amount,
                             note = note,

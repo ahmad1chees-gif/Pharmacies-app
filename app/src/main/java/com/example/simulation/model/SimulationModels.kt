@@ -243,8 +243,13 @@ data class SimReturnLine(
     val medicineId: String,
     val quantity: Int,
     val refundGrossIqd: Int,
-    val quarantineBatchId: String
-)
+    val quarantineBatchId: String,
+    val estimatedCostIqd: Int? = null,
+    val quarantineBatchIds: List<String> = emptyList()
+) {
+    val allQuarantineBatchIds: List<String>
+        get() = if (quarantineBatchIds.isNotEmpty()) quarantineBatchIds else listOf(quarantineBatchId)
+}
 
 data class SimSaleReturn(
     val id: String,

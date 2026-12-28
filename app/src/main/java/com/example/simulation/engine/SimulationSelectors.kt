@@ -230,14 +230,13 @@ object SimulationSelectors {
         val returns = state.saleReturns.sumOf { it.refundTotalIqd }
         val netSales = (grossSales - discounts - returns).coerceAtLeast(0)
 
-        // Subtract returned units' original cost conservatively using invoice line average pick cost
+        // Subtract returned units' actual cost derived from the returned FEFO batch picks
         val soldCogs = state.invoices.sumOf { it.estimatedCogsIqd }
         val returnedCogs = state.saleReturns.sumOf { ret ->
             val inv = state.invoices.firstOrNull { it.id == ret.originalInvoiceId }
             ret.lines.sumOf { rl ->
-                val unitCost = inv?.lines?.firstOrNull { it.medicineId == rl.medicineId }
-                    ?.batchPicks?.firstOrNull()?.unitCostIqd ?: 0
-                rl.quantity * unitCost
+                val origLine = inv?.lines?.firstOrNull { it.medicineId == rl.medicineId }
+                SimulationCalculators.returnedLineCostIqd(origLine, rl)
             }
         }
         val netCogs = (soldCogs - returnedCogs).coerceAtLeast(0)

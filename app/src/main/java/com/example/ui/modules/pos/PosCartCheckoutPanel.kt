@@ -73,6 +73,7 @@ import com.example.simulation.engine.SimulationSelectors
 import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimPaymentAllocation
 import com.example.simulation.model.SimPaymentMode
+import com.example.simulation.model.SimPrescriptionStatus
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
@@ -180,12 +181,33 @@ fun PosCartCheckoutPanel(
         state.activeCart.mapNotNull { line -> line.medicineId.takeIf { it !in medIds } }
     }
     val hasMissingCartItem = missingMedicineIds.isNotEmpty()
+    val linkedRx = remember(state.prescriptions, state.linkedPrescriptionId) {
+        state.linkedPrescriptionId?.let { id ->
+            state.prescriptions.firstOrNull {
+                it.id == id && it.status == SimPrescriptionStatus.APPROVED
+            }
+        }
+    }
+    val unlinkedRxMeds = remember(state.activeCart, state.medicines, linkedRx) {
+        val coveredIds = linkedRx?.lines?.mapTo(mutableSetOf()) { it.medicineId }.orEmpty()
+        state.activeCart.mapNotNull { line ->
+            state.medicines.firstOrNull { it.id == line.medicineId && it.requiresPrescription && it.id !in coveredIds }
+        }
+    }
+    val hasUnlinkedRxItem = unlinkedRxMeds.isNotEmpty()
+    val cartAttemptKey = remember(state.activeCart, state.linkedPrescriptionId, state.activeShiftId) {
+        "${state.activeShiftId}|${state.linkedPrescriptionId}|${state.activeCart.joinToString(",") { "${it.medicineId}:${it.quantity}" }}"
+    }
+    val saleAttemptEventId = rememberSaveable(cartAttemptKey) {
+        "ui_pos_sale_${System.nanoTime()}"
+    }
     val requiresCustomerContext = paymentMode == SimPaymentMode.CREDIT ||
         (paymentMode == SimPaymentMode.SPLIT && splitCredit > 0)
     val trimmedCustomerName = creditCustomerName.trim()
     val customerContextValid = !requiresCustomerContext || trimmedCustomerName.isNotEmpty()
     val canCompleteSale = state.activeCart.isNotEmpty() &&
         !hasMissingCartItem &&
+        !hasUnlinkedRxItem &&
         splitValid &&
         customerContextValid &&
         state.activeShiftId != null
@@ -272,14 +294,19 @@ fun PosCartCheckoutPanel(
                 }
                 HorizontalDivider(color = extended.divider)
 
-                val linkedRx = remember(state.prescriptions, state.linkedPrescriptionId) {
-                    state.linkedPrescriptionId?.let { id -> state.prescriptions.firstOrNull { it.id == id } }
-                }
                 if (linkedRx != null) {
                     PharmaInlineBanner(
                         message = "مرتبطة بالوصفة ${linkedRx.rxNumber} — ستتحول إلى مصروفة عند إتمام البيع",
                         tone = BusinessStatusTone.SUCCESS,
                         modifier = Modifier.testTag("pos_linked_rx_banner")
+                    )
+                }
+                if (hasUnlinkedRxItem) {
+                    val rxNames = unlinkedRxMeds.joinToString("، ") { it.tradeName }
+                    PharmaInlineBanner(
+                        message = "يتطلب وصفة طبية معتمدة: $rxNames. يرجى ربط وصفة معتمدة من وحدة الوصفات قبل إتمام البيع.",
+                        tone = BusinessStatusTone.CRITICAL,
+                        modifier = Modifier.testTag("pos_rx_required_banner")
                     )
                 }
 
@@ -765,6 +792,7 @@ fun PosCartCheckoutPanel(
                     if (!canCompleteSale && state.activeCart.isNotEmpty() && state.activeShiftId != null) {
                         val hint = when {
                             hasMissingCartItem -> "لا يمكن إتمام البيع: توجد أصناف مفقودة في السلة يجب إزالتها أولاً."
+                            hasUnlinkedRxItem -> "لا يمكن إتمام البيع: توجد أدوية تتطلب وصفة طبية معتمدة من وحدة الوصفات."
                             !splitValid && splitDiff > 0 -> "لا يمكن إتمام البيع: متبقٍ ${SimulationCalculators.formatIqd(splitDiff)} غير موزّع."
                             !splitValid && splitDiff < 0 -> "لا يمكن إتمام البيع: التوزيع يتجاوز الصافي بمقدار ${SimulationCalculators.formatIqd(-splitDiff)}."
                             !customerContextValid -> "لا يمكن إتمام البيع الآجل قبل إدخال اسم العميل أو مرجع الذمة."
@@ -787,7 +815,7 @@ fun PosCartCheckoutPanel(
                             val customerRefSnapshot = if (requiresCustomerContext) trimmedCustomerName else ""
                             val res = onDispatch(
                                 SimulationAction.CompleteSale(
-                                    eventId = "ui_pos_sale_${System.nanoTime()}",
+                                    eventId = saleAttemptEventId,
                                     paymentMode = paymentMode,
                                     customAllocation = alloc
                                 )
