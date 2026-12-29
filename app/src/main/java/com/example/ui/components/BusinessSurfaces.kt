@@ -25,27 +25,38 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.designsystem.theme.PharmaMotion
 import com.example.designsystem.theme.PharmaNumericStyles
@@ -223,6 +234,110 @@ fun StructuredFormSection(
     }
 }
 
+/**
+ * Single source of truth for AlertDialog & ModalBottomSheet surface styling across light and dark themes.
+ * Reused by [ConfirmationDialog], [PharmaFormDialog], [PharmaModalBottomSheet], and module migrations in Wave C.
+ */
+object PharmaSurfaceDefaults {
+    val dialogShape: Shape
+        @Composable
+        @ReadOnlyComposable
+        get() = PharmaTheme.shapes.large
+
+    val dialogContainerColor: Color
+        @Composable
+        @ReadOnlyComposable
+        get() = PharmaTheme.extendedColors.elevatedSurface
+
+    val dialogTonalElevation: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() = PharmaTheme.elevation.modal
+
+    val sheetShape: Shape
+        @Composable
+        @ReadOnlyComposable
+        get() = PharmaTheme.shapes.extraLarge
+
+    val sheetContainerColor: Color
+        @Composable
+        @ReadOnlyComposable
+        get() = PharmaTheme.extendedColors.elevatedSurface
+
+    val sheetDragHandleColor: Color
+        @Composable
+        @ReadOnlyComposable
+        get() = PharmaTheme.extendedColors.borderStrong
+}
+
+/**
+ * Opt-in atmospheric emerald top wash for overview/catalog screens.
+ * Intentionally NOT forced onto every module so data-dense forms & ledgers stay calm.
+ */
+@Composable
+fun PharmaAmbientBackdrop(
+    modifier: Modifier = Modifier,
+    height: Dp = 180.dp
+) {
+    val glow = PharmaTheme.extendedColors.ambientGlow
+    val wash = remember(glow) {
+        Brush.verticalGradient(colors = listOf(glow, Color.Transparent))
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(wash)
+    )
+}
+
+/**
+ * Unified elevated modal dialog wrapper preserving light/dark contrast, corner radius, and spacing.
+ */
+@Composable
+fun PharmaFormDialog(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
+        icon = icon,
+        title = title,
+        text = text,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton
+    )
+}
+
+/**
+ * Unified elevated modal bottom sheet wrapper with consistent corner radius, surface contrast, and drag handle.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PharmaModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    skipPartiallyExpanded: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
+        shape = PharmaSurfaceDefaults.sheetShape,
+        containerColor = PharmaSurfaceDefaults.sheetContainerColor,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = PharmaSurfaceDefaults.sheetDragHandleColor) },
+        modifier = modifier,
+        content = content
+    )
+}
+
 @Composable
 fun ConfirmationDialog(
     title: String,
@@ -237,13 +352,13 @@ fun ConfirmationDialog(
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
-    val iconColor = if (isDestructive) extended.critical else extended.warning
     val iconBg = if (isDestructive) extended.criticalContainer else extended.warningContainer
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = PharmaTheme.shapes.large,
-        containerColor = extended.elevatedSurface,
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
         icon = {
             Box(
                 modifier = Modifier
@@ -252,9 +367,11 @@ fun ConfirmationDialog(
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
-                PharmaEmojiGlyph(
-                    emoji = PharmaEmoji.STATUS_WARNING,
-                    size = PharmaEmoji.Size.Hero
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = if (isDestructive) extended.critical else extended.warning,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         },
@@ -348,17 +465,17 @@ fun KpiStripCell(
                             .background(accentColor.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (emoji != null) {
-                            PharmaEmojiGlyph(
-                                emoji = emoji,
-                                size = PharmaEmoji.Size.Inline
-                            )
-                        } else if (icon != null) {
+                        if (icon != null) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = accentColor,
                                 modifier = Modifier.size(15.dp)
+                            )
+                        } else if (emoji != null) {
+                            PharmaEmojiGlyph(
+                                emoji = emoji,
+                                size = PharmaEmoji.Size.Inline
                             )
                         }
                     }
@@ -378,10 +495,11 @@ fun KpiStripCell(
                     modifier = Modifier.weight(1f)
                 )
                 if (showInfoHint) {
-                    PharmaEmojiGlyph(
-                        emoji = PharmaEmoji.STATUS_INFO,
-                        size = PharmaEmoji.Size.Badge,
-                        contentDescription = "عرض التفاصيل"
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "عرض التفاصيل",
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }

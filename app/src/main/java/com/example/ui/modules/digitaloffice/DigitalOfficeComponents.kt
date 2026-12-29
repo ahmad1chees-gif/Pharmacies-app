@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -47,8 +48,6 @@ import com.example.simulation.model.SimActionResult
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.StructuredFormSection
 
 fun documentStatusTone(status: SimDocumentStatus): BusinessStatusTone = when (status) {
@@ -143,7 +142,12 @@ fun OfficeDocumentDetailPanel(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PharmaEmojiGlyph(emoji = PharmaEmoji.DOC_LINK, size = PharmaEmoji.Size.Inline)
+                            Icon(
+                                imageVector = Icons.Outlined.Link,
+                                contentDescription = null,
+                                tint = scheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     "${rel.type.labelAr} • ${rel.docNumber}",

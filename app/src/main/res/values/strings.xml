@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Pharmaceutical Ecosystem</string>
+    <string name="app_name">المنظومة الصيدلانية</string>
     <string name="app_subtitle_ar">النظام المتكامل لإدارة وتشغيل الصيدليات</string>
     <string name="app_phase_badge">المرحلة الأولى • التأسيس الهندسي</string>
     <string name="app_version_label">الإصدار 1.0 (الأساس الأصلي)</string>

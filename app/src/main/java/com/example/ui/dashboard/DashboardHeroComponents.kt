@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,8 +56,6 @@ import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
 import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.engine.SimDailySalesPoint
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaMiniSparkline
 import com.example.ui.components.computeBaselineAverageIqd
 import com.example.ui.components.formatCompactIqd
@@ -137,12 +137,14 @@ fun DashboardHeroCard(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(PharmaTheme.shapes.small)
-                                    .background(Color.White.copy(alpha = 0.14f)),
+                                    .background(extended.heroIconSurface),
                                 contentAlignment = Alignment.Center
                             ) {
-                                PharmaEmojiGlyph(
-                                    emoji = PharmaEmoji.MODULE_POS,
-                                    size = PharmaEmoji.Size.Inline
+                                Icon(
+                                    imageVector = Icons.Filled.PointOfSale,
+                                    contentDescription = null,
+                                    tint = extended.heroOnSurface,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                             Text(
@@ -196,15 +198,15 @@ fun DashboardHeroCard(
                         ) {
                             HeroPillBadge(
                                 text = "$invoiceCount فاتورة مسجلة",
-                                background = Color.White.copy(alpha = 0.14f),
+                                background = extended.heroIconSurface,
                                 contentColor = extended.heroOnSurface
                             )
                             if (varianceIqd != null) {
                                 val sign = if (varianceIqd >= 0) "+" else ""
                                 val pillBg = if (varianceIqd >= 0) {
-                                    Color(0x337CE0B4)
+                                    extended.heroPositivePill
                                 } else {
-                                    Color(0x33F5B74C)
+                                    extended.heroWarningPill
                                 }
                                 HeroPillBadge(
                                     text = "$sign${formatCompactIqd(varianceIqd)} عن المتوسط",
@@ -230,13 +232,15 @@ fun DashboardHeroCard(
                                     .size(28.dp)
                                     .clip(PharmaTheme.shapes.small)
                                     .background(
-                                        if (hasActiveShift) Color.White.copy(alpha = 0.14f) else extended.warning.copy(alpha = 0.28f)
+                                        if (hasActiveShift) extended.heroIconSurface else extended.warning.copy(alpha = 0.28f)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                PharmaEmojiGlyph(
-                                    emoji = PharmaEmoji.MODULE_FINANCE,
-                                    size = PharmaEmoji.Size.Inline
+                                Icon(
+                                    imageVector = Icons.Filled.AccountBalanceWallet,
+                                    contentDescription = null,
+                                    tint = extended.heroOnSurface,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                             Text(
@@ -272,7 +276,7 @@ fun DashboardHeroCard(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (hasActiveShift) Color(0xFF7CE0B4) else extended.warning)
+                                    .background(if (hasActiveShift) extended.heroActiveDot else extended.warning)
                             )
                             Text(
                                 text = activeShiftSubtitle,
@@ -300,7 +304,7 @@ fun DashboardHeroCard(
                             ) {
                                 PharmaMiniSparkline(
                                     values = sparklineValues,
-                                    lineColor = Color(0xE695EFC7),
+                                    lineColor = extended.heroSparkline,
                                     fillAlpha = 0.24f,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -319,7 +323,7 @@ fun DashboardHeroCard(
                             modifier = Modifier
                                 .width(1.dp)
                                 .height(68.dp)
-                                .background(Color.White.copy(alpha = 0.16f))
+                                .background(extended.heroDivider)
                         )
                         shiftBlock(Modifier.weight(0.32f))
                     }
@@ -332,7 +336,7 @@ fun DashboardHeroCard(
                         if (sparklineValues.size >= 2) {
                             PharmaMiniSparkline(
                                 values = sparklineValues,
-                                lineColor = Color(0xE695EFC7),
+                                lineColor = extended.heroSparkline,
                                 fillAlpha = 0.20f,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -340,7 +344,7 @@ fun DashboardHeroCard(
                                     .testTag("dash_hero_sparkline")
                             )
                         }
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
+                        HorizontalDivider(color = extended.heroDivider)
                         shiftBlock(Modifier.fillMaxWidth())
                     }
                 }

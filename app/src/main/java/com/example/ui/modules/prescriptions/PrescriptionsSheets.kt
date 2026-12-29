@@ -18,6 +18,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -191,7 +193,11 @@ fun CreatePrescriptionSheet(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rx_add_line_button")
             ) {
-                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(Modifier.width(4.dp))
                 Text("إضافة الدواء للقائمة")
             }
@@ -209,10 +215,11 @@ fun CreatePrescriptionSheet(
                             Text(line.dosage, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { draftLines = draftLines.filterIndexed { i, _ -> i != idx } }) {
-                            PharmaEmojiGlyph(
-                                emoji = PharmaEmoji.ACTION_DELETE,
-                                size = PharmaEmoji.Size.Inline,
-                                contentDescription = "حذف السطر"
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = "حذف السطر",
+                                tint = extended.critical,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }

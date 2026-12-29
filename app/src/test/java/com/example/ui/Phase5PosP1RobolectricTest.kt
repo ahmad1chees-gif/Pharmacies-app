@@ -112,6 +112,8 @@ class Phase5PosP1RobolectricTest {
         assertEquals(2, state.activeCart.first().quantity)
 
         // Complete sale and close receipt sheet -> focus returns to pos_barcode_input
+        composeRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("pos_issued_receipt_sheet").assertIsDisplayed()

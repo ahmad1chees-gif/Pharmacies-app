@@ -17,10 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,14 +56,13 @@ import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.EmptyState
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTabItem
 import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.TableToolbar
+import com.example.ui.modules.finance.formatSimulationReference
 import com.example.ui.navigation.WorkspaceEntityType
 import com.example.ui.navigation.WorkspaceModule
 import com.example.ui.navigation.WorkspaceNavRequest
@@ -182,13 +184,17 @@ fun DigitalOfficeWorkspaceScreen(
         PharmaPageHeader(
             title = "المكتب الرقمي",
             subtitle = "مستعرض المستندات المشتقة من المحاكاة، سجل النشاط، والمذكرات الداخلية",
-            leadingEmoji = WorkspaceModule.DIGITAL_OFFICE.emoji,
+            icon = WorkspaceModule.DIGITAL_OFFICE.icon,
             actions = {
                 Button(
                     onClick = { showAddNoteDialog = true },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("office_add_note_button")
                 ) {
-                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(Modifier.width(4.dp))
                     Text("مذكرة جديدة", maxLines = 1)
                 }
@@ -394,35 +400,79 @@ fun DigitalOfficeWorkspaceScreen(
 
                 DigitalOfficeTab.ACTIVITY -> {
                     item {
-                        PharmaDataTable(
-                            items = activityLog.take(40),
-                            keyOf = { it.id },
-                            emptyTitle = "لا يوجد نشاط مسجل بعد",
-                            emptyMessage = "نفّذ عمليات شراء أو بيع أو إغلاق وردية لتظهر هنا تلقائياً.",
-                            columns = listOf(
-                                PharmaTableColumn("النوع", weight = 0.9f) { act ->
-                                    BusinessStatusChip(act.categoryLabel, BusinessStatusTone.INFO)
-                                },
-                                PharmaTableColumn("الحدث والمرجع", weight = 1.6f) { act ->
-                                    Column {
-                                        Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("المرجع: ${act.reference}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                        PharmaInlineBanner(
+                            message = "مجمّع حسب الفئة داخل الجلسة المحلية — بدون طابع زمني موحد بين المصادر.",
+                            tone = BusinessStatusTone.INFO,
+                            modifier = Modifier.testTag("office_activity_grouping_note")
+                        )
+                    }
+                    if (activityLog.isEmpty()) {
+                        item {
+                            PharmaDataTable(
+                                items = emptyList<com.example.simulation.engine.SimOfficeActivityItem>(),
+                                keyOf = { it.id },
+                                emptyTitle = "لا يوجد نشاط مسجل بعد",
+                                emptyMessage = "نفّذ عمليات شراء أو بيع أو إغلاق وردية لتظهر هنا تلقائياً.",
+                                columns = listOf(
+                                    PharmaTableColumn("الحدث والمرجع", weight = 1f) { }
+                                ),
+                                compactRowContent = { }
+                            )
+                        }
+                    } else {
+                        val preferredOrder = listOf("حركة مخزون", "قيد مالي", "مذكرة مكتب")
+                        val grouped = activityLog.groupBy { it.categoryLabel }
+                        val orderedCategories = preferredOrder.filter { grouped.containsKey(it) } +
+                            grouped.keys.filter { it !in preferredOrder }
+                        orderedCategories.forEach { categoryLabel ->
+                            val groupItems = grouped[categoryLabel].orEmpty().take(20)
+                            item(key = "activity_group_$categoryLabel") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = categoryLabel,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.onSurface
+                                        )
+                                        BusinessStatusChip("${groupItems.size} سجل", BusinessStatusTone.INFO)
                                     }
-                                },
-                                PharmaTableColumn("التفصيل", weight = 1.5f) { act ->
-                                    Text(act.detail, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
-                            ),
-                            compactRowContent = { act ->
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        BusinessStatusChip(act.categoryLabel, BusinessStatusTone.INFO)
-                                    }
-                                    Text("${act.reference} • ${act.detail}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    PharmaDataTable(
+                                        items = groupItems,
+                                        keyOf = { it.id },
+                                        emptyTitle = "لا يوجد نشاط في هذه الفئة",
+                                        emptyMessage = "",
+                                        columns = listOf(
+                                            PharmaTableColumn("الحدث والمرجع", weight = 1.6f) { act ->
+                                                val resolvedRef = remember(state, act.reference) {
+                                                    formatSimulationReference(state, act.reference)
+                                                }
+                                                Column {
+                                                    Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text("المرجع: $resolvedRef", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                            },
+                                            PharmaTableColumn("التفصيل", weight = 1.5f) { act ->
+                                                Text(act.detail, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        ),
+                                        compactRowContent = { act ->
+                                            val resolvedRef = remember(state, act.reference) {
+                                                formatSimulationReference(state, act.reference)
+                                            }
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("$resolvedRef • ${act.detail}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    )
                                 }
                             }
-                        )
+                        }
                     }
                 }
 

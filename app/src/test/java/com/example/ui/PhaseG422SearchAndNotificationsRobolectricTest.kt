@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -389,8 +390,8 @@ class PhaseG422SearchAndNotificationsRobolectricTest {
         val alertsList = composeRule.onNode(
             androidx.compose.ui.test.hasScrollToIndexAction() and hasAnyAncestor(hasTestTag("notifications_sheet"))
         )
-        syntheticAlerts.forEachIndexed { idx, alert ->
-            alertsList.performScrollToIndex(idx)
+        syntheticAlerts.forEach { alert ->
+            alertsList.performScrollToNode(hasTestTag("alert_item_${alert.id}"))
             composeRule.waitForIdle()
             composeRule.onNode(
                 hasText("فتح القسم") and hasAnyAncestor(hasTestTag("alert_item_${alert.id}"))

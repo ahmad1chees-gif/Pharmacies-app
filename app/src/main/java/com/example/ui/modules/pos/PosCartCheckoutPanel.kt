@@ -35,6 +35,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CallSplit
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -80,9 +94,24 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ConfirmationDialog
 import com.example.ui.components.EmptyState
 import com.example.ui.components.PharmaCountPill
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
+
+/**
+ * Hoisted payment draft state for POS checkout (Phase 2 — P1-3 Part A).
+ * Kept in [PosWorkspaceScreen] via `rememberSaveable` so draft inputs survive
+ * bottom-sheet close/reopen, responsive `isWide` flips, sidebar toggles,
+ * module roundtrips, and rejected sales.
+ */
+data class PosPaymentDraft(
+    val paymentModeName: String = SimPaymentMode.CASH.name,
+    val splitCashText: String = "",
+    val splitCardText: String = "",
+    val splitCreditText: String = "0",
+    val lastSplitNetTotal: Int = 0,
+    val creditCustomerName: String = "",
+    val cashReceivedDraft: String = "",
+    val cartCheckoutStepName: String = "CART"
+)
 
 /**
  * Persistent cart, discount, tender selection (CASH/CARD/SPLIT/CREDIT), and checkout panel
@@ -97,7 +126,15 @@ fun PosCartCheckoutPanel(
     modifier: Modifier = Modifier,
     onAssignInvoiceCustomer: (String, String) -> Unit = { _, _ -> },
     onOpenMedicine: (String) -> Unit = {},
-    onOpenInventoryForMedicine: (String) -> Unit = {}
+    onOpenInventoryForMedicine: (String) -> Unit = {},
+    onOpenPrescriptions: () -> Unit = {},
+    onOpenShifts: () -> Unit = {},
+    draft: PosPaymentDraft? = null,
+    onDraftChange: ((PosPaymentDraft) -> Unit)? = null,
+    onResetDraft: (() -> Unit)? = null,
+    saleAttemptEventIdOverride: String? = null,
+    showClearConfirmOverride: Boolean? = null,
+    onShowClearConfirmChange: ((Boolean) -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
@@ -124,15 +161,71 @@ fun PosCartCheckoutPanel(
         }
     }
 
-    var paymentModeName by rememberSaveable { mutableStateOf(SimPaymentMode.CASH.name) }
-    val paymentMode = SimPaymentMode.entries.firstOrNull { it.name == paymentModeName } ?: SimPaymentMode.CASH
+    var localPaymentModeName by rememberSaveable { mutableStateOf(SimPaymentMode.CASH.name) }
+    var localSplitCashText by rememberSaveable { mutableStateOf("") }
+    var localSplitCardText by rememberSaveable { mutableStateOf("") }
+    var localSplitCreditText by rememberSaveable { mutableStateOf("0") }
+    var localLastSplitNetTotal by rememberSaveable { mutableIntStateOf(0) }
+    var localCreditCustomerName by rememberSaveable { mutableStateOf("") }
+    var localCashReceivedDraft by rememberSaveable { mutableStateOf("") }
+    var localCartCheckoutStepName by rememberSaveable { mutableStateOf("CART") }
+    var localShowClearConfirm by rememberSaveable { mutableStateOf(false) }
 
-    var splitCashText by rememberSaveable { mutableStateOf("") }
-    var splitCardText by rememberSaveable { mutableStateOf("") }
-    var splitCreditText by rememberSaveable { mutableStateOf("0") }
-    var lastSplitNetTotal by rememberSaveable { mutableIntStateOf(0) }
-    var creditCustomerName by rememberSaveable { mutableStateOf("") }
-    var showClearConfirm by rememberSaveable { mutableStateOf(false) }
+    val isDraftHoisted = draft != null && onDraftChange != null
+    val activeDraft = draft ?: PosPaymentDraft(
+        paymentModeName = localPaymentModeName,
+        splitCashText = localSplitCashText,
+        splitCardText = localSplitCardText,
+        splitCreditText = localSplitCreditText,
+        lastSplitNetTotal = localLastSplitNetTotal,
+        creditCustomerName = localCreditCustomerName,
+        cashReceivedDraft = localCashReceivedDraft,
+        cartCheckoutStepName = localCartCheckoutStepName
+    )
+    val updateDraft: (PosPaymentDraft) -> Unit = { next ->
+        if (isDraftHoisted) {
+            onDraftChange.invoke(next)
+        } else {
+            localPaymentModeName = next.paymentModeName
+            localSplitCashText = next.splitCashText
+            localSplitCardText = next.splitCardText
+            localSplitCreditText = next.splitCreditText
+            localLastSplitNetTotal = next.lastSplitNetTotal
+            localCreditCustomerName = next.creditCustomerName
+            localCashReceivedDraft = next.cashReceivedDraft
+            localCartCheckoutStepName = next.cartCheckoutStepName
+        }
+    }
+    val resetActiveDraft: () -> Unit = {
+        if (onResetDraft != null) {
+            onResetDraft()
+        } else {
+            updateDraft(PosPaymentDraft())
+        }
+    }
+
+    val paymentModeName = activeDraft.paymentModeName
+    val splitCashText = activeDraft.splitCashText
+    val splitCardText = activeDraft.splitCardText
+    val splitCreditText = activeDraft.splitCreditText
+    val lastSplitNetTotal = activeDraft.lastSplitNetTotal
+    val creditCustomerName = activeDraft.creditCustomerName
+    val cashReceivedDraft = activeDraft.cashReceivedDraft
+    val checkoutStep = if (activeDraft.cartCheckoutStepName == "CHECKOUT" && state.activeCart.isNotEmpty()) {
+        "CHECKOUT"
+    } else {
+        "CART"
+    }
+    val showClearConfirm = showClearConfirmOverride ?: localShowClearConfirm
+    val setShowClearConfirm: (Boolean) -> Unit = { visible ->
+        if (onShowClearConfirmChange != null) {
+            onShowClearConfirmChange(visible)
+        } else {
+            localShowClearConfirm = visible
+        }
+    }
+
+    val paymentMode = SimPaymentMode.entries.firstOrNull { it.name == paymentModeName } ?: SimPaymentMode.CASH
 
     val splitCash = splitCashText.toIntOrNull() ?: 0
     val splitCard = splitCardText.toIntOrNull() ?: 0
@@ -141,15 +234,19 @@ fun PosCartCheckoutPanel(
     val splitDiff = cartTotals.netTotalIqd - splitSum
     val splitValid = paymentMode != SimPaymentMode.SPLIT || (splitDiff == 0 && cartTotals.netTotalIqd > 0)
 
-    // Sync split distribution when cart net total or discount changes (without overwriting manual edits while total is unchanged).
-    LaunchedEffect(paymentMode, cartTotals.netTotalIqd) {
-        if (paymentMode != SimPaymentMode.SPLIT) return@LaunchedEffect
+    // Standalone fallback split sync (when hoisted into PosWorkspaceScreen, PosWorkspaceScreen owns syncing).
+    LaunchedEffect(isDraftHoisted, paymentMode, cartTotals.netTotalIqd) {
+        if (isDraftHoisted || paymentMode != SimPaymentMode.SPLIT) return@LaunchedEffect
         val newTotal = cartTotals.netTotalIqd
         if (newTotal <= 0) {
-            splitCashText = "0"
-            splitCardText = "0"
-            splitCreditText = "0"
-            lastSplitNetTotal = 0
+            updateDraft(
+                activeDraft.copy(
+                    splitCashText = "0",
+                    splitCardText = "0",
+                    splitCreditText = "0",
+                    lastSplitNetTotal = 0
+                )
+            )
             return@LaunchedEffect
         }
         if (lastSplitNetTotal != newTotal) {
@@ -162,17 +259,28 @@ fun PosCartCheckoutPanel(
             if (wasUninitialized || wasBalanced) {
                 if (!wasUninitialized && prevCash + prevCredit <= newTotal) {
                     val nextCard = newTotal - prevCash - prevCredit
-                    splitCashText = prevCash.toString()
-                    splitCardText = nextCard.toString()
-                    splitCreditText = prevCredit.toString()
+                    updateDraft(
+                        activeDraft.copy(
+                            splitCashText = prevCash.toString(),
+                            splitCardText = nextCard.toString(),
+                            splitCreditText = prevCredit.toString(),
+                            lastSplitNetTotal = newTotal
+                        )
+                    )
                 } else {
                     val half = newTotal / 2
-                    splitCashText = half.toString()
-                    splitCardText = (newTotal - half).toString()
-                    splitCreditText = "0"
+                    updateDraft(
+                        activeDraft.copy(
+                            splitCashText = half.toString(),
+                            splitCardText = (newTotal - half).toString(),
+                            splitCreditText = "0",
+                            lastSplitNetTotal = newTotal
+                        )
+                    )
                 }
+            } else {
+                updateDraft(activeDraft.copy(lastSplitNetTotal = newTotal))
             }
-            lastSplitNetTotal = newTotal
         }
     }
 
@@ -198,9 +306,10 @@ fun PosCartCheckoutPanel(
     val cartAttemptKey = remember(state.activeCart, state.linkedPrescriptionId, state.activeShiftId) {
         "${state.activeShiftId}|${state.linkedPrescriptionId}|${state.activeCart.joinToString(",") { "${it.medicineId}:${it.quantity}" }}"
     }
-    val saleAttemptEventId = rememberSaveable(cartAttemptKey) {
+    val localSaleAttemptEventId = rememberSaveable(cartAttemptKey) {
         "ui_pos_sale_${System.nanoTime()}"
     }
+    val saleAttemptEventId = saleAttemptEventIdOverride?.takeIf { it.isNotBlank() } ?: localSaleAttemptEventId
     val requiresCustomerContext = paymentMode == SimPaymentMode.CREDIT ||
         (paymentMode == SimPaymentMode.SPLIT && splitCredit > 0)
     val trimmedCustomerName = creditCustomerName.trim()
@@ -248,44 +357,66 @@ fun PosCartCheckoutPanel(
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 // Header
+                val distinctMedicinesCount = state.activeCart.size
+                val totalUnitsCount = cartTotals.itemCount
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(PharmaTheme.shapes.small)
-                                .background(scheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            PharmaEmojiGlyph(
-                                emoji = PharmaEmoji.MODULE_POS,
-                                size = PharmaEmoji.Size.Inline
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(PharmaTheme.shapes.small)
+                                    .background(scheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ShoppingCart,
+                                    contentDescription = null,
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Text(
+                                "سلة المبيعات",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        Text(
-                            "سلة المبيعات",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        PharmaCountPill(
-                            text = cartTotals.itemCount.toString(),
-                            selected = cartTotals.itemCount > 0,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = badgeScale.value
-                                scaleY = badgeScale.value
-                            }
-                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            PharmaCountPill(
+                                text = "الأصناف: $distinctMedicinesCount",
+                                selected = distinctMedicinesCount > 0,
+                                modifier = Modifier.testTag("pos_cart_distinct_count")
+                            )
+                            PharmaCountPill(
+                                text = "الكمية الإجمالية: $totalUnitsCount عبوة",
+                                selected = totalUnitsCount > 0,
+                                tone = BusinessStatusTone.INFO,
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = badgeScale.value
+                                        scaleY = badgeScale.value
+                                    }
+                                    .testTag("pos_cart_total_units")
+                            )
+                        }
                     }
                     if (state.activeCart.isNotEmpty()) {
                         TextButton(
-                            onClick = { showClearConfirm = true },
+                            onClick = { setShowClearConfirm(true) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("تفريغ السلة", color = extended.critical)
@@ -293,6 +424,18 @@ fun PosCartCheckoutPanel(
                     }
                 }
                 HorizontalDivider(color = extended.divider)
+
+                if (state.activeCart.isNotEmpty()) {
+                    PosCheckoutStepBar(
+                        activeStep = checkoutStep,
+                        cartEnabled = state.activeCart.isNotEmpty(),
+                        onSelectStep = { nextStep ->
+                            if (nextStep != checkoutStep) {
+                                updateDraft(activeDraft.copy(cartCheckoutStepName = nextStep))
+                            }
+                        }
+                    )
+                }
 
                 if (linkedRx != null) {
                     PharmaInlineBanner(
@@ -303,22 +446,65 @@ fun PosCartCheckoutPanel(
                 }
                 if (hasUnlinkedRxItem) {
                     val rxNames = unlinkedRxMeds.joinToString("، ") { it.tradeName }
-                    PharmaInlineBanner(
-                        message = "يتطلب وصفة طبية معتمدة: $rxNames. يرجى ربط وصفة معتمدة من وحدة الوصفات قبل إتمام البيع.",
-                        tone = BusinessStatusTone.CRITICAL,
-                        modifier = Modifier.testTag("pos_rx_required_banner")
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PharmaInlineBanner(
+                            message = "يتطلب وصفة طبية معتمدة: $rxNames. يرجى ربط وصفة معتمدة من وحدة الوصفات قبل إتمام البيع.",
+                            tone = BusinessStatusTone.CRITICAL,
+                            modifier = Modifier.testTag("pos_rx_required_banner")
+                        )
+                        OutlinedButton(
+                            onClick = onOpenPrescriptions,
+                            shape = PharmaTheme.shapes.small,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("pos_open_prescriptions_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Description,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("الانتقال إلى الوصفات", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (state.activeCart.isNotEmpty() && state.activeShiftId == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PharmaInlineBanner(
+                            message = "لا توجد وردية مفتوحة حالياً. يمكنك تجهيز السلة ومسودة الدفع ثم فتح وردية لإتمام البيع.",
+                            tone = BusinessStatusTone.WARNING,
+                            modifier = Modifier.testTag("pos_shift_required_banner")
+                        )
+                        OutlinedButton(
+                            onClick = onOpenShifts,
+                            shape = PharmaTheme.shapes.small,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("pos_open_shifts_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("الانتقال إلى الورديات", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
 
                 if (state.activeCart.isEmpty()) {
                     EmptyState(
                         title = "السلة فارغة",
                         message = "أضف أدوية من القائمة لبدء عملية بيع تجريبية.",
-                        emoji = PharmaEmoji.MODULE_POS,
+                        icon = Icons.Outlined.ShoppingCart,
                         modifier = Modifier.padding(vertical = 22.dp)
                     )
-                } else {
-                    // Cart lines with emerald Start-edge accent and tactile steppers
+                } else if (checkoutStep == "CART") {
+                    // STEP 1 — CART: Full item review, quantity controls, discount selector, totals, proceed CTA
                     state.activeCart.forEach { line ->
                         val med = state.medicines.firstOrNull { it.id == line.medicineId }
                         if (med == null) {
@@ -340,9 +526,11 @@ fun PosCartCheckoutPanel(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    PharmaEmojiGlyph(
-                                        emoji = PharmaEmoji.STATUS_WARNING,
-                                        size = PharmaEmoji.Size.Nav
+                                    Icon(
+                                        imageVector = Icons.Outlined.WarningAmber,
+                                        contentDescription = null,
+                                        tint = extended.critical,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                     Column(
                                         modifier = Modifier.weight(1f),
@@ -371,10 +559,11 @@ fun PosCartCheckoutPanel(
                                         },
                                         modifier = Modifier.testTag("pos_cart_rm_missing_${line.medicineId}")
                                     ) {
-                                        PharmaEmojiGlyph(
-                                            emoji = PharmaEmoji.ACTION_DELETE,
-                                            size = PharmaEmoji.Size.Nav,
-                                            contentDescription = "إزالة الصنف المفقود من السلة"
+                                        Icon(
+                                            imageVector = Icons.Outlined.Delete,
+                                            contentDescription = "إزالة الصنف المفقود من السلة",
+                                            tint = extended.critical,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -382,6 +571,8 @@ fun PosCartCheckoutPanel(
                             return@forEach
                         }
                         val sellable = SimulationSelectors.sellableStockFor(state, med.id)
+                        val packName = med.unitSpec.packName
+                        val unitPriceText = SimulationCalculators.formatIqd(med.salePriceIqd)
                         val lineTotalText = SimulationCalculators.formatIqd(med.salePriceIqd * line.quantity)
                         Surface(
                             shape = PharmaTheme.shapes.small,
@@ -395,126 +586,125 @@ fun PosCartCheckoutPanel(
                                 Box(
                                     modifier = Modifier
                                         .width(3.dp)
-                                        .heightIn(min = 56.dp)
+                                        .heightIn(min = 84.dp)
                                         .background(scheme.primary.copy(alpha = 0.72f))
                                 )
-                                BoxWithConstraints(modifier = Modifier.weight(1f)) {
-                                    if (maxWidth < 410.dp) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                text = med.tradeName,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = "${SimulationCalculators.formatIqd(med.salePriceIqd)} للعلبة • متاح $sellable",
-                                                style = PharmaNumericStyles.tableCell,
-                                                color = scheme.onSurfaceVariant
-                                            )
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                CartStepperGroup(
-                                                    medId = med.id,
-                                                    quantity = line.quantity,
-                                                    reducedMotion = reducedMotion,
-                                                    onDec = {
-                                                        onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_dec_${med.id}_${System.nanoTime()}", med.id, line.quantity - 1))
-                                                    },
-                                                    onInc = {
-                                                        onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_inc_${med.id}_${System.nanoTime()}", med.id, line.quantity + 1))
-                                                    }
-                                                )
-                                                Spacer(modifier = Modifier.weight(1f))
-                                                Text(
-                                                    text = lineTotalText,
-                                                    style = PharmaNumericStyles.tableAmount,
-                                                    color = scheme.primary
-                                                )
-                                                IconButton(
-                                                    onClick = { onOpenMedicine(med.id) },
-                                                    modifier = Modifier.testTag("pos_cart_med_${med.id}")
-                                                ) {
-                                                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Nav, contentDescription = "تفاصيل الدواء")
-                                                }
-                                                IconButton(
-                                                    onClick = { onOpenInventoryForMedicine(med.id) },
-                                                    modifier = Modifier.testTag("pos_cart_inv_${med.id}")
-                                                ) {
-                                                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_INVENTORY, size = PharmaEmoji.Size.Nav, contentDescription = "دفعات المخزون")
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        onDispatch(SimulationAction.RemoveFromCart("ui_pos_rm_${med.id}_${System.nanoTime()}", med.id))
-                                                    },
-                                                    modifier = Modifier.testTag("pos_cart_rm_${med.id}")
-                                                ) {
-                                                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_DELETE, size = PharmaEmoji.Size.Nav, contentDescription = "حذف من السلة")
-                                                }
-                                            }
-                                        }
-                                    } else {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    // Row 1: Trade name + pack info & available stock
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Text(
+                                            text = med.tradeName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "$packName • متاح $sellable",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (sellable > 0) scheme.onSurfaceVariant else extended.critical,
+                                            maxLines = 1
+                                        )
+                                    }
+
+                                    // Row 2: Explicit unit price × qty = independent line total (wraps cleanly on narrow phones)
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        itemVerticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.padding(end = 6.dp)
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = med.tradeName,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = "$lineTotalText • متاح $sellable",
-                                                    style = PharmaNumericStyles.tableCell,
-                                                    color = scheme.onSurfaceVariant
-                                                )
-                                            }
-                                            CartStepperGroup(
-                                                medId = med.id,
-                                                quantity = line.quantity,
-                                                reducedMotion = reducedMotion,
-                                                onDec = {
-                                                    onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_dec_${med.id}_${System.nanoTime()}", med.id, line.quantity - 1))
-                                                },
-                                                onInc = {
-                                                    onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_inc_${med.id}_${System.nanoTime()}", med.id, line.quantity + 1))
-                                                }
+                                            Text(
+                                                text = "سعر الوحدة: $unitPriceText / $packName",
+                                                style = PharmaNumericStyles.tableCell,
+                                                color = scheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("pos_cart_unit_price_${med.id}")
                                             )
-                                            IconButton(
-                                                onClick = { onOpenMedicine(med.id) },
-                                                modifier = Modifier.testTag("pos_cart_med_${med.id}")
-                                            ) {
-                                                PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_MEDICINES, size = PharmaEmoji.Size.Nav, contentDescription = "تفاصيل الدواء")
+                                            Text(
+                                                text = "× ${line.quantity}",
+                                                style = PharmaNumericStyles.tableCell,
+                                                fontWeight = FontWeight.Bold,
+                                                color = scheme.onSurface,
+                                                modifier = Modifier.testTag("pos_cart_qty_${med.id}")
+                                            )
+                                        }
+                                        Text(
+                                            text = "الإجمالي: $lineTotalText",
+                                            style = PharmaNumericStyles.tableAmount,
+                                            fontWeight = FontWeight.Bold,
+                                            color = scheme.primary,
+                                            modifier = Modifier.testTag("pos_cart_line_total_${med.id}")
+                                        )
+                                    }
+
+                                    // Row 3: Quantity stepper & item actions on dedicated non-crowded row (all targets >= 48dp)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        CartStepperGroup(
+                                            medId = med.id,
+                                            quantity = line.quantity,
+                                            reducedMotion = reducedMotion,
+                                            onDec = {
+                                                onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_dec_${med.id}_${System.nanoTime()}", med.id, line.quantity - 1))
+                                            },
+                                            onInc = {
+                                                onDispatch(SimulationAction.UpdateCartQuantity("ui_pos_inc_${med.id}_${System.nanoTime()}", med.id, line.quantity + 1))
                                             }
-                                            IconButton(
-                                                onClick = { onOpenInventoryForMedicine(med.id) },
-                                                modifier = Modifier.testTag("pos_cart_inv_${med.id}")
-                                            ) {
-                                                PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_INVENTORY, size = PharmaEmoji.Size.Nav, contentDescription = "دفعات المخزون")
-                                            }
-                                            IconButton(
-                                                onClick = {
-                                                    onDispatch(SimulationAction.RemoveFromCart("ui_pos_rm_${med.id}_${System.nanoTime()}", med.id))
-                                                },
-                                                modifier = Modifier.testTag("pos_cart_rm_${med.id}")
-                                            ) {
-                                                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_DELETE, size = PharmaEmoji.Size.Nav, contentDescription = "حذف من السلة")
-                                            }
+                                        )
+                                        Spacer(modifier = Modifier.weight(1f))
+                                        IconButton(
+                                            onClick = { onOpenMedicine(med.id) },
+                                            modifier = Modifier.testTag("pos_cart_med_${med.id}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Medication,
+                                                contentDescription = "تفاصيل الدواء",
+                                                tint = scheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onOpenInventoryForMedicine(med.id) },
+                                            modifier = Modifier.testTag("pos_cart_inv_${med.id}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Inventory2,
+                                                contentDescription = "دفعات المخزون",
+                                                tint = scheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                onDispatch(SimulationAction.RemoveFromCart("ui_pos_rm_${med.id}_${System.nanoTime()}", med.id))
+                                            },
+                                            modifier = Modifier.testTag("pos_cart_rm_${med.id}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Delete,
+                                                contentDescription = "حذف من السلة",
+                                                tint = extended.critical,
+                                                modifier = Modifier.size(20.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -525,7 +715,12 @@ fun PosCartCheckoutPanel(
                     // Discount selector — FlowRow keeps all 5 percentages visible at once
                     HorizontalDivider(color = extended.divider)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.OFFER_DISCOUNT, size = PharmaEmoji.Size.Inline)
+                        Icon(
+                            imageVector = Icons.Outlined.LocalOffer,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Text("الخصم التجريبي (%)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
                     FlowRow(
@@ -561,13 +756,67 @@ fun PosCartCheckoutPanel(
                         subtotalIqd = cartTotals.subtotalIqd,
                         discountPercent = state.cartDiscountPercent,
                         discountIqd = cartTotals.discountIqd,
+                        netTotalIqd = cartTotals.netTotalIqd,
+                        distinctItemsCount = state.activeCart.size,
+                        totalUnitsCount = cartTotals.itemCount
+                    )
+
+                    Spacer(Modifier.size(2.dp))
+                    Button(
+                        onClick = {
+                            updateDraft(activeDraft.copy(cartCheckoutStepName = "CHECKOUT"))
+                        },
+                        enabled = state.activeCart.isNotEmpty(),
+                        shape = PharmaTheme.shapes.small,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("pos_proceed_to_checkout_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Payments,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "متابعة إلى الدفع (${SimulationCalculators.formatIqd(cartTotals.netTotalIqd)})",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    // STEP 2 — CHECKOUT: Compact summary only (no duplicated cart lines) + tender-specific controls
+                    OutlinedButton(
+                        onClick = {
+                            updateDraft(activeDraft.copy(cartCheckoutStepName = "CART"))
+                        },
+                        shape = PharmaTheme.shapes.small,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("pos_back_to_cart_button")
+                    ) {
+                        Text("العودة إلى السلة", fontWeight = FontWeight.SemiBold)
+                    }
+
+                    PosCheckoutSummaryStrip(
+                        distinctItemsCount = state.activeCart.size,
+                        totalUnitsCount = cartTotals.itemCount,
+                        subtotalIqd = cartTotals.subtotalIqd,
+                        discountPercent = state.cartDiscountPercent,
+                        discountIqd = cartTotals.discountIqd,
                         netTotalIqd = cartTotals.netTotalIqd
                     )
 
                     // Payment mode selector — FlowRow keeps all 4 tender modes visible at once with semantic icons
                     HorizontalDivider(color = extended.divider)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.PAY_CASH, size = PharmaEmoji.Size.Inline)
+                        Icon(
+                            imageVector = Icons.Outlined.Payments,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Text("طريقة الدفع (توضيحية)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
                     FlowRow(
@@ -580,19 +829,35 @@ fun PosCartCheckoutPanel(
                             FilterChip(
                                 selected = selected,
                                 onClick = {
-                                    paymentModeName = mode.name
-                                    if (mode == SimPaymentMode.SPLIT) {
+                                    if (mode == SimPaymentMode.SPLIT &&
+                                        activeDraft.splitCashText.isEmpty() &&
+                                        activeDraft.splitCardText.isEmpty()
+                                    ) {
                                         val half = cartTotals.netTotalIqd / 2
-                                        splitCashText = half.toString()
-                                        splitCardText = (cartTotals.netTotalIqd - half).toString()
-                                        splitCreditText = "0"
-                                        lastSplitNetTotal = cartTotals.netTotalIqd
+                                        updateDraft(
+                                            activeDraft.copy(
+                                                paymentModeName = mode.name,
+                                                splitCashText = half.toString(),
+                                                splitCardText = (cartTotals.netTotalIqd - half).toString(),
+                                                splitCreditText = "0",
+                                                lastSplitNetTotal = cartTotals.netTotalIqd
+                                            )
+                                        )
+                                    } else {
+                                        updateDraft(activeDraft.copy(paymentModeName = mode.name))
                                     }
                                 },
                                 leadingIcon = {
-                                    PharmaEmojiGlyph(
-                                        emoji = PharmaEmoji.forPaymentMode(mode),
-                                        size = PharmaEmoji.Size.Inline
+                                    val modeIcon = when (mode) {
+                                        SimPaymentMode.CASH -> Icons.Outlined.Payments
+                                        SimPaymentMode.CARD -> Icons.Outlined.CreditCard
+                                        SimPaymentMode.SPLIT -> Icons.Outlined.CallSplit
+                                        SimPaymentMode.CREDIT -> Icons.Outlined.AccountBalanceWallet
+                                    }
+                                    Icon(
+                                        imageVector = modeIcon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 },
                                 label = { Text(mode.labelAr, maxLines = 1) },
@@ -606,6 +871,33 @@ fun PosCartCheckoutPanel(
                                     .testTag("pos_pay_${mode.name}")
                             )
                         }
+                    }
+
+                    when (paymentMode) {
+                        SimPaymentMode.CASH -> {
+                            PosCashTenderPreviewCard(
+                                netTotalIqd = cartTotals.netTotalIqd,
+                                cashReceivedDraft = cashReceivedDraft,
+                                onCashReceivedChange = { next ->
+                                    updateDraft(activeDraft.copy(cashReceivedDraft = next))
+                                }
+                            )
+                        }
+                        SimPaymentMode.CARD -> {
+                            PharmaInlineBanner(
+                                message = "سيتم تسجيل كامل المبلغ (${SimulationCalculators.formatIqd(cartTotals.netTotalIqd)}) كدفع بالبطاقة في وضع المحاكاة دون معالجة بنكية حقيقية.",
+                                tone = BusinessStatusTone.INFO,
+                                modifier = Modifier.testTag("pos_card_info_banner")
+                            )
+                        }
+                        SimPaymentMode.CREDIT -> {
+                            PharmaInlineBanner(
+                                message = "سيتم تسجيل كامل المبلغ (${SimulationCalculators.formatIqd(cartTotals.netTotalIqd)}) كبيع آجل (ذمم). أدخل مرجع العميل لإتمام العملية.",
+                                tone = BusinessStatusTone.WARNING,
+                                modifier = Modifier.testTag("pos_credit_info_banner")
+                            )
+                        }
+                        SimPaymentMode.SPLIT -> Unit
                     }
 
                     AnimatedVisibility(
@@ -628,7 +920,7 @@ fun PosCartCheckoutPanel(
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedTextField(
                                             value = splitCashText,
-                                            onValueChange = { splitCashText = it.filter(Char::isDigit) },
+                                            onValueChange = { updateDraft(activeDraft.copy(splitCashText = it.filter(Char::isDigit))) },
                                             label = { Text("نقدي (IQD)") },
                                             supportingText = { Text(SimulationCalculators.formatIqd(splitCash), style = PharmaNumericStyles.badge) },
                                             singleLine = true,
@@ -638,7 +930,7 @@ fun PosCartCheckoutPanel(
                                         )
                                         OutlinedTextField(
                                             value = splitCardText,
-                                            onValueChange = { splitCardText = it.filter(Char::isDigit) },
+                                            onValueChange = { updateDraft(activeDraft.copy(splitCardText = it.filter(Char::isDigit))) },
                                             label = { Text("بطاقة (IQD)") },
                                             supportingText = { Text(SimulationCalculators.formatIqd(splitCard), style = PharmaNumericStyles.badge) },
                                             singleLine = true,
@@ -648,7 +940,7 @@ fun PosCartCheckoutPanel(
                                         )
                                         OutlinedTextField(
                                             value = splitCreditText,
-                                            onValueChange = { splitCreditText = it.filter(Char::isDigit) },
+                                            onValueChange = { updateDraft(activeDraft.copy(splitCreditText = it.filter(Char::isDigit))) },
                                             label = { Text("ذمم (IQD)") },
                                             supportingText = { Text(SimulationCalculators.formatIqd(splitCredit), style = PharmaNumericStyles.badge) },
                                             singleLine = true,
@@ -661,7 +953,7 @@ fun PosCartCheckoutPanel(
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedTextField(
                                             value = splitCashText,
-                                            onValueChange = { splitCashText = it.filter(Char::isDigit) },
+                                            onValueChange = { updateDraft(activeDraft.copy(splitCashText = it.filter(Char::isDigit))) },
                                             label = { Text("نقدي") },
                                             supportingText = { Text(SimulationCalculators.formatIqd(splitCash), style = PharmaNumericStyles.badge, maxLines = 1) },
                                             singleLine = true,
@@ -671,7 +963,7 @@ fun PosCartCheckoutPanel(
                                         )
                                         OutlinedTextField(
                                             value = splitCardText,
-                                            onValueChange = { splitCardText = it.filter(Char::isDigit) },
+                                            onValueChange = { updateDraft(activeDraft.copy(splitCardText = it.filter(Char::isDigit))) },
                                             label = { Text("بطاقة") },
                                             supportingText = { Text(SimulationCalculators.formatIqd(splitCard), style = PharmaNumericStyles.badge, maxLines = 1) },
                                             singleLine = true,
@@ -681,7 +973,7 @@ fun PosCartCheckoutPanel(
                                         )
                                         OutlinedTextField(
                                             value = splitCreditText,
-                                            onValueChange = { splitCreditText = it.filter(Char::isDigit) },
+                                            onValueChange = { updateDraft(activeDraft.copy(splitCreditText = it.filter(Char::isDigit))) },
                                             label = { Text("ذمم") },
                                             supportingText = { Text(SimulationCalculators.formatIqd(splitCredit), style = PharmaNumericStyles.badge, maxLines = 1) },
                                             singleLine = true,
@@ -704,10 +996,14 @@ fun PosCartCheckoutPanel(
                                                 val safeCash = splitCash.coerceIn(0, cartTotals.netTotalIqd)
                                                 val safeCredit = splitCredit.coerceIn(0, cartTotals.netTotalIqd - safeCash)
                                                 val safeCard = (cartTotals.netTotalIqd - safeCash - safeCredit).coerceAtLeast(0)
-                                                splitCashText = safeCash.toString()
-                                                splitCreditText = safeCredit.toString()
-                                                splitCardText = safeCard.toString()
-                                                lastSplitNetTotal = cartTotals.netTotalIqd
+                                                updateDraft(
+                                                    activeDraft.copy(
+                                                        splitCashText = safeCash.toString(),
+                                                        splitCreditText = safeCredit.toString(),
+                                                        splitCardText = safeCard.toString(),
+                                                        lastSplitNetTotal = cartTotals.netTotalIqd
+                                                    )
+                                                )
                                             },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pos_split_autobalance_button")
                                         ) { Text("توازن تلقائي") }
@@ -723,10 +1019,14 @@ fun PosCartCheckoutPanel(
                                                 val safeCash = splitCash.coerceIn(0, cartTotals.netTotalIqd)
                                                 val safeCredit = splitCredit.coerceIn(0, cartTotals.netTotalIqd - safeCash)
                                                 val safeCard = (cartTotals.netTotalIqd - safeCash - safeCredit).coerceAtLeast(0)
-                                                splitCashText = safeCash.toString()
-                                                splitCreditText = safeCredit.toString()
-                                                splitCardText = safeCard.toString()
-                                                lastSplitNetTotal = cartTotals.netTotalIqd
+                                                updateDraft(
+                                                    activeDraft.copy(
+                                                        splitCashText = safeCash.toString(),
+                                                        splitCreditText = safeCredit.toString(),
+                                                        splitCardText = safeCard.toString(),
+                                                        lastSplitNetTotal = cartTotals.netTotalIqd
+                                                    )
+                                                )
                                             },
                                             modifier = Modifier.heightIn(min = 48.dp).testTag("pos_split_autobalance_button")
                                         ) { Text("توازن تلقائي") }
@@ -757,11 +1057,16 @@ fun PosCartCheckoutPanel(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedTextField(
                                 value = creditCustomerName,
-                                onValueChange = { creditCustomerName = it },
+                                onValueChange = { updateDraft(activeDraft.copy(creditCustomerName = it)) },
                                 label = { Text("اسم العميل أو مرجع الذمة (مطلوب)") },
                                 placeholder = { Text("مثال: صيدلية الشفاء / حساب ذمم 1") },
                                 leadingIcon = {
-                                    PharmaEmojiGlyph(emoji = PharmaEmoji.CUSTOMER, size = PharmaEmoji.Size.Nav)
+                                    Icon(
+                                        imageVector = Icons.Outlined.Person,
+                                        contentDescription = null,
+                                        tint = scheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 },
                                 supportingText = {
                                     Text(
@@ -824,8 +1129,7 @@ fun PosCartCheckoutPanel(
                                 if (customerRefSnapshot.isNotEmpty() && res.referenceId != null) {
                                     onAssignInvoiceCustomer(res.referenceId, customerRefSnapshot)
                                 }
-                                creditCustomerName = ""
-                                lastSplitNetTotal = 0
+                                resetActiveDraft()
                             }
                         },
                         enabled = canCompleteSale,
@@ -840,9 +1144,10 @@ fun PosCartCheckoutPanel(
                             }
                             .testTag("pos_complete_sale_button")
                     ) {
-                        PharmaEmojiGlyph(
-                            emoji = if (state.activeShiftId == null) PharmaEmoji.STOCK_LOCKED else PharmaEmoji.STATUS_SUCCESS,
-                            size = PharmaEmoji.Size.Button
+                        Icon(
+                            imageVector = if (state.activeShiftId == null) Icons.Outlined.Lock else Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -863,10 +1168,13 @@ fun PosCartCheckoutPanel(
             confirmLabel = "تفريغ",
             isDestructive = true,
             onConfirm = {
-                showClearConfirm = false
-                onDispatch(SimulationAction.ClearCart("ui_pos_clear_${System.nanoTime()}"))
+                setShowClearConfirm(false)
+                val res = onDispatch(SimulationAction.ClearCart("ui_pos_clear_${System.nanoTime()}"))
+                if (res is SimActionResult.Accepted) {
+                    resetActiveDraft()
+                }
             },
-            onDismiss = { showClearConfirm = false }
+            onDismiss = { setShowClearConfirm(false) }
         )
     }
 }

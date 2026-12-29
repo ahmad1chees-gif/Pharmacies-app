@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +36,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.outlined.LocalPharmacy
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DrawerValue
@@ -95,8 +99,6 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ConfirmationDialog
 import com.example.ui.components.DemoDataIndicator
 import com.example.ui.components.PharmaCountPill
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.simulation.engine.SimDocumentType
 import com.example.simulation.engine.SimulationR4Selectors
 import com.example.ui.modules.admin.AdminWorkspaceScreen
@@ -175,6 +177,8 @@ fun WorkspaceShell(
     val saveableStateHolder = rememberSaveableStateHolder()
 
     var sidebarExpanded by rememberSaveable { mutableStateOf(true) }
+    var posSidebarAutoCollapsedOnce by rememberSaveable { mutableStateOf(false) }
+    var sidebarManuallyToggled by rememberSaveable { mutableStateOf(false) }
     var showSearchSheet by rememberSaveable { mutableStateOf(false) }
     var showAlertsSheet by rememberSaveable { mutableStateOf(false) }
     var showControlSheet by rememberSaveable { mutableStateOf(false) }
@@ -350,6 +354,17 @@ fun WorkspaceShell(
         val isMedium = maxWidth in 600.dp..839.dp
         val isCompact = maxWidth < 600.dp
 
+        LaunchedEffect(currentModule, isExpanded) {
+            if (currentModule == WorkspaceModule.POS &&
+                isExpanded &&
+                !posSidebarAutoCollapsedOnce &&
+                !sidebarManuallyToggled
+            ) {
+                sidebarExpanded = false
+                posSidebarAutoCollapsedOnce = true
+            }
+        }
+
         val mainContentPane: @Composable (Modifier) -> Unit = { paneMod ->
             Box(
                 modifier = paneMod
@@ -474,6 +489,8 @@ fun WorkspaceShell(
                                         WorkspaceModule.POS
                                     )
                                 },
+                                onOpenPrescriptions = { navigateTo(WorkspaceModule.PRESCRIPTIONS) },
+                                onOpenShifts = { navigateTo(WorkspaceModule.STAFF_SHIFTS) },
                                 onReturnToModule = returnToSource
                             )
                             WorkspaceModule.PURCHASING -> PurchasingWorkspaceScreen(
@@ -509,11 +526,17 @@ fun WorkspaceShell(
                             )
                             WorkspaceModule.FINANCE -> FinanceWorkspaceScreen(
                                 state = simState,
-                                onDispatch = dispatchAction
+                                onDispatch = dispatchAction,
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onReturnToModule = returnToSource
                             )
                             WorkspaceModule.STAFF_SHIFTS -> StaffShiftsWorkspaceScreen(
                                 state = simState,
-                                onDispatch = dispatchAction
+                                onDispatch = dispatchAction,
+                                navRequest = activeRequest,
+                                onConsumeNavRequest = consumeNavRequest,
+                                onReturnToModule = returnToSource
                             )
                             WorkspaceModule.DIGITAL_OFFICE -> DigitalOfficeWorkspaceScreen(
                                 state = simState,
@@ -564,6 +587,7 @@ fun WorkspaceShell(
                         onLeadingAction = {
                             if (isExpanded) {
                                 sidebarExpanded = !sidebarExpanded
+                                sidebarManuallyToggled = true
                             } else {
                                 scope.launch { drawerState.open() }
                             }
@@ -887,7 +911,7 @@ private fun WorkspaceTopUtilityBar(
                         .padding(end = 4.dp)
                 ) {
                     Text(
-                        text = "Pharmaceutical Ecosystem",
+                        text = "المنظومة الصيدلانية",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = scheme.primary,
@@ -927,6 +951,7 @@ private fun WorkspaceTopUtilityBar(
                         border = BorderStroke(1.dp, shiftChipBorder),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
+                            .widthIn(max = if (isExpanded) 280.dp else 184.dp)
                             .padding(horizontal = 4.dp)
                             .testTag("ws_topbar_shift_chip")
                     ) {
@@ -957,10 +982,10 @@ private fun WorkspaceTopUtilityBar(
                     onClick = onOpenSearch,
                     modifier = Modifier.testTag("ws_search_button")
                 ) {
-                    PharmaEmojiGlyph(
-                        emoji = PharmaEmoji.ACTION_SEARCH,
-                        size = PharmaEmoji.Size.Nav,
-                        contentDescription = "البحث الشامل"
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "البحث الشامل",
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
@@ -980,10 +1005,10 @@ private fun WorkspaceTopUtilityBar(
                             }
                         }
                     ) {
-                        PharmaEmojiGlyph(
-                            emoji = PharmaEmoji.ALERT_BELL,
-                            size = PharmaEmoji.Size.Nav,
-                            contentDescription = "التنبيهات"
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = "التنبيهات",
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -1028,11 +1053,10 @@ private fun WorkspaceBottomBar(
                                     }
                                 }
                             ) {
-                                PharmaEmojiGlyph(
-                                    emoji = module.emoji,
-                                    size = PharmaEmoji.Size.Nav,
+                                Icon(
+                                    imageVector = module.icon,
                                     contentDescription = module.titleAr,
-                                    alpha = if (currentModule == module) 1f else 0.85f
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         },
@@ -1114,11 +1138,10 @@ private fun WorkspaceMediumRail(
                             }
                         }
                     ) {
-                        PharmaEmojiGlyph(
-                            emoji = module.emoji,
-                            size = PharmaEmoji.Size.Nav,
+                        Icon(
+                            imageVector = module.icon,
                             contentDescription = module.titleAr,
-                            alpha = if (currentModule == module) 1f else 0.85f
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 },
@@ -1205,16 +1228,17 @@ private fun WorkspaceSidebar(
                     .background(scheme.primary),
                 contentAlignment = Alignment.Center
             ) {
-                PharmaEmojiGlyph(
-                    emoji = PharmaEmoji.MODULE_ADMIN,
-                    size = PharmaEmoji.Size.HeaderWide,
-                    contentDescription = "شعار النظام"
+                Icon(
+                    imageVector = Icons.Outlined.LocalPharmacy,
+                    contentDescription = "شعار النظام",
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             if (expanded) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "صيدلية النخيل",
+                        text = "المنظومة الصيدلانية",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = scheme.onSurface,
@@ -1297,14 +1321,16 @@ private fun DrawerModuleList(
                     .background(scheme.primary),
                 contentAlignment = Alignment.Center
             ) {
-                PharmaEmojiGlyph(
-                    emoji = PharmaEmoji.MODULE_ADMIN,
-                    size = PharmaEmoji.Size.HeaderWide
+                Icon(
+                    imageVector = Icons.Outlined.LocalPharmacy,
+                    contentDescription = "شعار النظام",
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("Pharmaceutical Ecosystem", style = MaterialTheme.typography.titleSmall, color = scheme.primary, maxLines = 1)
-                Text("صيدلية النخيل النموذجية • 10 أقسام", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text("المنظومة الصيدلانية", style = MaterialTheme.typography.titleSmall, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("صيدلية النخيل النموذجية • 10 أقسام", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         HorizontalDivider(color = extended.divider, modifier = Modifier.padding(vertical = 4.dp))
@@ -1387,11 +1413,11 @@ private fun SidebarNavItem(
                         .background(scheme.primary, PharmaTheme.shapes.extraSmall)
                 )
             }
-            PharmaEmojiGlyph(
-                emoji = module.emoji,
-                size = PharmaEmoji.Size.Nav,
+            Icon(
+                imageVector = module.icon,
                 contentDescription = module.titleAr,
-                alpha = if (selected) 1f else 0.85f
+                tint = fg,
+                modifier = Modifier.size(20.dp)
             )
             if (expanded) {
                 Text(

@@ -50,8 +50,42 @@ import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimExpenseCategory
 import com.example.simulation.model.SimFinancialEntry
 import com.example.simulation.model.SimFinancialEntryType
+import com.example.simulation.model.SimulationState
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.StructuredFormSection
+
+/**
+ * Resolves internal simulation reference IDs to human-readable document numbers
+ * strictly from current [SimulationState] without inventing numbers or leaking raw IDs.
+ */
+internal fun formatSimulationReference(state: SimulationState, referenceId: String): String {
+    val ref = referenceId.trim()
+    if (ref.isEmpty()) return "—"
+    if (ref.equals("SEED", ignoreCase = true)) return "رصيد افتتاحي"
+
+    state.invoices.firstOrNull { it.id == ref }?.invoiceNumber?.let { return it }
+    state.purchaseOrders.firstOrNull { it.id == ref }?.poNumber?.let { return it }
+    state.goodsReceipts.firstOrNull { it.id == ref }?.grnNumber?.let { return it }
+    state.saleReturns.firstOrNull { it.id == ref }?.returnNumber?.let { return it }
+    state.prescriptions.firstOrNull { it.id == ref }?.rxNumber?.let { return it }
+    state.shifts.firstOrNull { it.id == ref }?.shiftCode?.let { return it }
+    state.batches.firstOrNull { it.id == ref }?.batchNumber?.let { return it }
+    state.demoExpenses.firstOrNull { it.id == ref }?.expenseNumber?.let { return it }
+    state.officeNotes.firstOrNull { it.id == ref }?.noteNumber?.let { return it }
+
+    val upper = ref.uppercase()
+    val humanPrefixes = listOf("INV-", "PO-", "GRN-", "RET-", "RX-", "SH-", "SHF-", "SHIFT-", "EXP-", "MEMO-")
+    if (humanPrefixes.any { upper.startsWith(it) }) return ref
+
+    val lower = ref.lowercase()
+    val internalPrefixes = listOf(
+        "inv_", "po_", "grn_", "ret_", "rx_", "shf_", "shift_",
+        "fin_", "bat_", "med_", "sup_", "ui_", "note_", "exp_", "seed_"
+    )
+    if (internalPrefixes.any { lower.startsWith(it) }) return "مرجع داخلي"
+
+    return ref
+}
 
 @Composable
 fun FinanceSummaryRow(
@@ -373,12 +407,30 @@ fun FinanceSupplierPayDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinancialEntryPreviewSheet(
+    state: SimulationState,
     entry: SimFinancialEntry,
     supplierName: String?,
     onDismiss: () -> Unit,
     invoiceSummary: SimSupplierInvoicePaymentSummary? = null
 ) {
     val extended = PharmaTheme.extendedColors
+    val resolvedReference = remember(state, entry.referenceId) {
+        formatSimulationReference(state, entry.referenceId)
+    }
+    val resolvedShift = remember(state.shifts, entry.shiftId) {
+        entry.shiftId?.let { id ->
+            state.shifts.firstOrNull { it.id == id }?.let { "${it.shiftCode} • ${it.labelAr}" }
+        }
+    }
+    val resolvedAllocation = remember(state, entry.linkedInvoiceEntryId) {
+        entry.linkedInvoiceEntryId?.let { linkedId ->
+            state.financialEntries.firstOrNull { it.id == linkedId }
+                ?.let { formatSimulationReference(state, it.referenceId) }
+                ?.takeIf { it != "—" && it != "مرجع داخلي" }
+                ?.let { "مخصصة للفاتورة $it" }
+                ?: "مخصصة لفاتورة مورد"
+        } ?: "غير مخصصة (حساب عام)"
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -398,14 +450,13 @@ fun FinancialEntryPreviewSheet(
             }
             DocumentPreviewSurface(
                 documentType = entry.type.labelAr,
-                documentNumber = entry.id.uppercase(),
+                documentNumber = resolvedReference,
                 dateLabel = if (entry.isLiveToday) "اليوم (حي)" else "فترة سابقة",
-                headerSubtitle = "مرجع العملية: ${entry.referenceId}"
+                headerSubtitle = "مرجع العملية: $resolvedReference"
             ) {
                 FinanceSummaryRow("المبلغ", SimulationCalculators.formatIqd(entry.amountIqd), MaterialTheme.colorScheme.primary)
-                FinanceSummaryRow("معرّف الحدث", entry.eventId, MaterialTheme.colorScheme.onSurfaceVariant)
-                if (entry.shiftId != null) {
-                    FinanceSummaryRow("الوردية المرتبطة", entry.shiftId, MaterialTheme.colorScheme.onSurface)
+                if (resolvedShift != null) {
+                    FinanceSummaryRow("الوردية المرتبطة", resolvedShift, MaterialTheme.colorScheme.onSurface)
                 }
                 if (supplierName != null) {
                     FinanceSummaryRow("المورد", supplierName, MaterialTheme.colorScheme.onSurface)
@@ -413,7 +464,7 @@ fun FinancialEntryPreviewSheet(
                 if (entry.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH) {
                     FinanceSummaryRow(
                         "التخصيص",
-                        entry.linkedInvoiceEntryId?.let { "مخصصة للفاتورة $it" } ?: "غير مخصصة (حساب عام)",
+                        resolvedAllocation,
                         if (entry.linkedInvoiceEntryId != null) extended.success else extended.warning
                     )
                 }

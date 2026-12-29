@@ -26,10 +26,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FilterAltOff
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,11 +91,11 @@ private enum class MedicineSort(val labelAr: String) {
     STOCK_DESC("الأعلى رصيداً")
 }
 
-private enum class MedicineRxFilter(val key: String, val labelAr: String, val emoji: String?) {
+private enum class MedicineRxFilter(val key: String, val labelAr: String, val icon: ImageVector?) {
     ALL("ALL", "الكل", null),
-    RX("RX", "بوصفة Rx", PharmaEmoji.MODULE_PRESCRIPTIONS),
-    OTC("OTC", "بدون وصفة", PharmaEmoji.MED_RX_PROTECTED),
-    LOW("LOW", "منخفض المخزون", PharmaEmoji.STATUS_WARNING)
+    RX("RX", "بوصفة Rx", Icons.Outlined.Description),
+    OTC("OTC", "بدون وصفة", Icons.Outlined.HealthAndSafety),
+    LOW("LOW", "منخفض المخزون", Icons.Outlined.WarningAmber)
 }
 
 /**
@@ -228,7 +237,7 @@ fun MedicinesWorkspaceScreen(
             PharmaPageHeader(
                 title = "إدارة الأدوية والمنتجات",
                 subtitle = "الدليل الدوائي، الأسعار، والرصيد الحي الصالح للبيع",
-                leadingEmoji = WorkspaceModule.MEDICINES.emoji,
+                icon = WorkspaceModule.MEDICINES.icon,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 actions = {
                     Button(
@@ -240,7 +249,11 @@ fun MedicinesWorkspaceScreen(
                             .heightIn(min = 48.dp)
                             .testTag("med_add_button")
                     ) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.size(4.dp))
                         Text("إضافة دواء", maxLines = 1)
                     }
@@ -342,8 +355,14 @@ fun MedicinesWorkspaceScreen(
                                     FilterChip(
                                         selected = selected,
                                         onClick = { rxFilterKey = rf.key },
-                                        leadingIcon = rf.emoji?.let { em ->
-                                            { PharmaEmojiGlyph(emoji = em, size = PharmaEmoji.Size.Badge) }
+                                        leadingIcon = rf.icon?.let { ic ->
+                                            {
+                                                Icon(
+                                                    imageVector = ic,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         },
                                         label = {
                                             Text(rf.labelAr, style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -363,7 +382,12 @@ fun MedicinesWorkspaceScreen(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     modifier = Modifier.padding(start = 4.dp)
                                 ) {
-                                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_SORT, size = PharmaEmoji.Size.Badge)
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Sort,
+                                        contentDescription = null,
+                                        tint = scheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Text("فرز:", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                                 }
                                 MedicineSort.entries.forEach { s ->
@@ -394,7 +418,11 @@ fun MedicinesWorkspaceScreen(
                                             .heightIn(min = 48.dp)
                                             .testTag("med_reset_filters_button")
                                     ) {
-                                        PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_CLEAR_FILTER, size = PharmaEmoji.Size.Badge)
+                                        Icon(
+                                            imageVector = Icons.Outlined.FilterAltOff,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                         Spacer(Modifier.size(4.dp))
                                         Text("مسح", style = MaterialTheme.typography.labelSmall)
                                     }

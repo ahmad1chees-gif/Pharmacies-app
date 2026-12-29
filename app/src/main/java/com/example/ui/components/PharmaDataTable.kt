@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -77,7 +79,7 @@ fun BusinessStatusChip(
         shape = PharmaTheme.shapes.extraSmall,
         color = bg,
         contentColor = fg,
-        border = BorderStroke(0.5.dp, borderAlpha.copy(alpha = if (tone == BusinessStatusTone.NEUTRAL) 0.9f else 0.2f))
+        border = BorderStroke(0.5.dp, borderAlpha.copy(alpha = if (tone == BusinessStatusTone.NEUTRAL) 0.9f else 0.30f))
     ) {
         Text(
             text = label,
@@ -184,9 +186,11 @@ fun TableToolbar(
                     )
                 },
                 leadingIcon = {
-                    PharmaEmojiGlyph(
-                        emoji = PharmaEmoji.ACTION_SEARCH,
-                        size = PharmaEmoji.Size.Inline
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 },
                 trailingIcon = {
@@ -205,7 +209,7 @@ fun TableToolbar(
                 shape = PharmaTheme.shapes.small,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = scheme.primary,
-                    unfocusedBorderColor = extended.divider,
+                    unfocusedBorderColor = extended.borderStrong.copy(alpha = 0.65f),
                     focusedContainerColor = extended.cardSurface,
                     unfocusedContainerColor = extended.subtleSurface.copy(alpha = 0.45f)
                 ),
@@ -321,7 +325,7 @@ fun <T> PharmaDataTable(
                                 )
                             }
                         }
-                        HorizontalDivider(color = extended.divider)
+                        HorizontalDivider(color = extended.borderStrong.copy(alpha = 0.55f))
                     }
 
                     items.forEachIndexed { index, item ->
@@ -405,14 +409,14 @@ fun EmptyState(
                 .background(extended.subtleSurface),
             contentAlignment = Alignment.Center
         ) {
-            if (emoji != null || icon == null) {
+            if (emoji != null) {
                 PharmaEmojiGlyph(
-                    emoji = emoji ?: PharmaEmoji.EMPTY_INBOX,
+                    emoji = emoji,
                     size = PharmaEmoji.Size.Empty
                 )
             } else {
                 Icon(
-                    imageVector = icon,
+                    imageVector = icon ?: Icons.Outlined.Inbox,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(26.dp)

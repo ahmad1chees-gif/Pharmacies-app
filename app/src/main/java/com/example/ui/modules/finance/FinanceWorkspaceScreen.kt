@@ -3,6 +3,7 @@ package com.example.ui.modules.finance
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,15 +19,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,10 +57,9 @@ import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaDataTable
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
@@ -63,7 +68,9 @@ import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.components.TableToolbar
+import com.example.ui.navigation.WorkspaceEntityType
 import com.example.ui.navigation.WorkspaceModule
+import com.example.ui.navigation.WorkspaceNavRequest
 
 private enum class FinanceTab(val labelAr: String, val testTag: String) {
     OVERVIEW("لوحة المالية", "fin_tab_overview"),
@@ -84,7 +91,10 @@ private enum class FinanceTab(val labelAr: String, val testTag: String) {
 fun FinanceWorkspaceScreen(
     state: SimulationState,
     onDispatch: (SimulationAction) -> SimActionResult,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    navRequest: WorkspaceNavRequest? = null,
+    onConsumeNavRequest: (Long) -> Unit = {},
+    onReturnToModule: (WorkspaceModule) -> Unit = {}
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
@@ -103,9 +113,33 @@ fun FinanceWorkspaceScreen(
     var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
     var showCollectDialog by rememberSaveable { mutableStateOf(false) }
     var paySupplierId by rememberSaveable { mutableStateOf<String?>(null) }
+    var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(navRequest?.requestId) {
+        if (navRequest != null) {
+            originModuleId = navRequest.sourceModule?.id
+            if (navRequest.entityType == WorkspaceEntityType.EXPENSE) {
+                val targetId = navRequest.entityId
+                val exists = !targetId.isNullOrBlank() && state.demoExpenses.any { it.id == targetId }
+                selectedTabName = FinanceTab.EXPENSES.name
+                if (!exists) {
+                    feedbackMessage = "المصروف التجريبي المطلوب غير موجود حالياً."
+                    feedbackIsError = true
+                } else if (feedbackIsError) {
+                    feedbackMessage = null
+                    feedbackIsError = false
+                }
+            }
+            onConsumeNavRequest(navRequest.requestId)
+        }
+    }
+
+    val originModule = remember(originModuleId) {
+        originModuleId?.let { WorkspaceModule.fromId(it) }
+    }
 
     BackHandler(
         enabled = selectedTab != FinanceTab.OVERVIEW &&
@@ -149,7 +183,7 @@ fun FinanceWorkspaceScreen(
         PharmaPageHeader(
             title = "الإدارة المالية",
             subtitle = "ملخص الإيرادات والتكلفة، القيود، المصروفات التجريبية المعزولة، والذمم",
-            leadingEmoji = WorkspaceModule.FINANCE.emoji
+            icon = WorkspaceModule.FINANCE.icon
         )
 
         PharmaTabStrip(
@@ -157,6 +191,18 @@ fun FinanceWorkspaceScreen(
             selectedTabId = selectedTab.name,
             onSelectTab = { selectedTabName = it }
         )
+
+        if (originModule != null) {
+            ContextualOriginBar(
+                sourceModule = originModule,
+                onReturn = {
+                    originModuleId = null
+                    onReturnToModule(originModule)
+                },
+                onDismiss = { originModuleId = null },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
 
         if (feedbackMessage != null) {
             PharmaInlineBanner(
@@ -259,23 +305,69 @@ fun FinanceWorkspaceScreen(
                             title = "الإجراءات المالية السريعة",
                             subtitle = "تحديث مباشر لذمم العملاء والموردين وبنود المصروفات التجريبية"
                         ) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { showCollectDialog = true },
-                                    enabled = finance.customerReceivablesIqd > 0,
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("fin_collect_ar_button")
-                                ) {
-                                    PharmaEmojiGlyph(emoji = PharmaEmoji.PAY_CASH, size = PharmaEmoji.Size.Button)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("تحصيل ذمة عميل", maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { showExpenseDialog = true },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("fin_add_expense_button")
-                                ) {
-                                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("مصروف تجريبي", maxLines = 1)
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                if (maxWidth < 360.dp) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { showCollectDialog = true },
+                                            enabled = finance.customerReceivablesIqd > 0,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fin_collect_ar_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Payments,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("تحصيل ذمة عميل", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { showExpenseDialog = true },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fin_add_expense_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("مصروف تجريبي", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { showCollectDialog = true },
+                                            enabled = finance.customerReceivablesIqd > 0,
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("fin_collect_ar_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Payments,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("تحصيل ذمة عميل", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { showExpenseDialog = true },
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("fin_add_expense_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("مصروف تجريبي", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -341,10 +433,13 @@ fun FinanceWorkspaceScreen(
                             emptyMessage = "عدّل مرشحات الفترة أو التصنيف لعرض الحركات.",
                             onRowClick = { previewEntryId = it.id },
                             columns = listOf(
-                                PharmaTableColumn("القيد / المرجع", weight = 1.2f) { entry ->
+                                PharmaTableColumn("المرجع", weight = 1.2f) { entry ->
+                                    val resolvedRef = remember(state, entry.referenceId) {
+                                        formatSimulationReference(state, entry.referenceId)
+                                    }
                                     Column {
-                                        Text(entry.id.uppercase(), style = PharmaNumericStyles.tableAmount)
-                                        Text(entry.referenceId, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                        Text(resolvedRef, style = PharmaNumericStyles.tableAmount, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(if (entry.isLiveToday) "اليوم" else "فترة سابقة", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                                     }
                                 },
                                 PharmaTableColumn("النوع والوصف", weight = 1.8f) { entry ->
@@ -368,10 +463,13 @@ fun FinanceWorkspaceScreen(
                                 }
                             ),
                             compactRowContent = { entry ->
+                                val resolvedRef = remember(state, entry.referenceId) {
+                                    formatSimulationReference(state, entry.referenceId)
+                                }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(entry.type.labelAr, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${entry.referenceId} • ${if (entry.isLiveToday) "اليوم" else "سابقة"}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                        Text("$resolvedRef • ${if (entry.isLiveToday) "اليوم" else "سابقة"}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Text(
                                         SimulationCalculators.formatIqd(entry.amountIqd),
@@ -393,7 +491,11 @@ fun FinanceWorkspaceScreen(
                                 onClick = { showExpenseDialog = true },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fin_expenses_tab_add")
                             ) {
-                                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(4.dp))
                                 Text("تسجيل مصروف تشغيلي تجريبي")
                             }
@@ -560,6 +662,7 @@ fun FinanceWorkspaceScreen(
             } else null
         }
         FinancialEntryPreviewSheet(
+            state = state,
             entry = previewEntry,
             supplierName = previewEntry.supplierId?.let { supplierNameById[it] },
             onDismiss = { previewEntryId = null },

@@ -81,6 +81,8 @@ class PhaseG3APosRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_cart_line_${med.id}").assertIsDisplayed()
         composeTestRule.onNodeWithTag("pos_cart_total_box").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         SimPaymentMode.entries.forEach { mode ->
             composeTestRule.onNodeWithTag("pos_pay_${mode.name}").performScrollTo().assertIsDisplayed()
         }
@@ -111,6 +113,8 @@ class PhaseG3APosRobolectricTest {
         composeTestRule.onNodeWithTag("pos_net_total").performScrollTo()
             .assertTextContains(SimulationCalculators.formatIqd(totals.netTotalIqd), substring = true)
 
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_pay_SPLIT").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_split_allocation_bar").performScrollTo().assertIsDisplayed()
@@ -186,6 +190,8 @@ class PhaseG3APosRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_cart_sheet_container").assertIsDisplayed()
         composeTestRule.onNodeWithTag("pos_cart_total_box").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_pay_CARD").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().assertIsEnabled()
@@ -213,7 +219,11 @@ class PhaseG3APosRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_add_${med.id}").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pos_open_cart_button").performClick()
+        composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_pay_CREDIT").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_credit_customer_input").performScrollTo().performTextInput("عميل اختبار لوحي")

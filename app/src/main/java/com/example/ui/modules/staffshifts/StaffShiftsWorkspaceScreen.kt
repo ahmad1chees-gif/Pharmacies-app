@@ -18,14 +18,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,11 +52,10 @@ import com.example.simulation.model.SimShiftStatus
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
+import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
@@ -60,7 +64,9 @@ import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 import com.example.ui.modules.admin.AdminReferenceData
+import com.example.ui.navigation.WorkspaceEntityType
 import com.example.ui.navigation.WorkspaceModule
+import com.example.ui.navigation.WorkspaceNavRequest
 
 private enum class ShiftTab(val labelAr: String, val testTag: String) {
     ACTIVE("الوردية النشطة والصندوق", "shift_tab_active"),
@@ -81,7 +87,10 @@ private enum class ShiftTab(val labelAr: String, val testTag: String) {
 fun StaffShiftsWorkspaceScreen(
     state: SimulationState,
     onDispatch: (SimulationAction) -> SimActionResult,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    navRequest: WorkspaceNavRequest? = null,
+    onConsumeNavRequest: (Long) -> Unit = {},
+    onReturnToModule: (WorkspaceModule) -> Unit = {}
 ) {
     val spacing = PharmaTheme.spacing
     val scheme = MaterialTheme.colorScheme
@@ -94,9 +103,46 @@ fun StaffShiftsWorkspaceScreen(
     var showBlindCloseDialog by rememberSaveable { mutableStateOf(false) }
     var reportShiftId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedStaffId by rememberSaveable { mutableStateOf<String?>(null) }
+    var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackIsError by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(navRequest?.requestId) {
+        if (navRequest != null) {
+            originModuleId = navRequest.sourceModule?.id
+            if (navRequest.entityType == WorkspaceEntityType.SHIFT) {
+                val targetId = navRequest.entityId
+                val shift = targetId?.let { id -> state.shifts.firstOrNull { it.id == id } }
+                when {
+                    shift == null -> {
+                        feedbackMessage = "تقرير الوردية المطلوب غير موجود حالياً."
+                        feedbackIsError = true
+                    }
+                    shift.id == state.activeShiftId -> {
+                        selectedTabName = ShiftTab.ACTIVE.name
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
+                    }
+                    else -> {
+                        selectedTabName = ShiftTab.HISTORY.name
+                        reportShiftId = shift.id
+                        if (feedbackIsError) {
+                            feedbackMessage = null
+                            feedbackIsError = false
+                        }
+                    }
+                }
+            }
+            onConsumeNavRequest(navRequest.requestId)
+        }
+    }
+
+    val originModule = remember(originModuleId) {
+        originModuleId?.let { WorkspaceModule.fromId(it) }
+    }
 
     val noOverlayOpen = !showOpenDialog && !showBlindCloseDialog && reportShiftId == null
     BackHandler(enabled = selectedTab == ShiftTab.STAFF && selectedStaffId != null && noOverlayOpen) {
@@ -144,7 +190,7 @@ fun StaffShiftsWorkspaceScreen(
         PharmaPageHeader(
             title = "الموظفون والورديات",
             subtitle = "الوردية النشطة، الصندوق المتوقع، الجرد الأعمى، ودليل الأدوار المرجعي",
-            leadingEmoji = WorkspaceModule.STAFF_SHIFTS.emoji,
+            icon = WorkspaceModule.STAFF_SHIFTS.icon,
             statusBadge = {
                 BusinessStatusChip(
                     label = activeShift?.let { "وردية مفتوحة • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
@@ -158,6 +204,18 @@ fun StaffShiftsWorkspaceScreen(
             selectedTabId = selectedTab.name,
             onSelectTab = { selectedTabName = it }
         )
+
+        if (originModule != null) {
+            ContextualOriginBar(
+                sourceModule = originModule,
+                onReturn = {
+                    originModuleId = null
+                    onReturnToModule(originModule)
+                },
+                onDismiss = { originModuleId = null },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
 
         if (feedbackMessage != null) {
             PharmaInlineBanner(
@@ -261,7 +319,11 @@ fun StaffShiftsWorkspaceScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = extended.critical),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_close_blind_button")
                                 ) {
-                                    PharmaEmojiGlyph(emoji = PharmaEmoji.STOCK_LOCKED, size = PharmaEmoji.Size.Button)
+                                    Icon(
+                                        imageVector = Icons.Outlined.Lock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(Modifier.width(6.dp))
                                     Text("إغلاق الوردية (جرد أعمى)")
                                 }
@@ -275,7 +337,11 @@ fun StaffShiftsWorkspaceScreen(
                                     onClick = { showOpenDialog = true },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_open_button")
                                 ) {
-                                    PharmaEmojiGlyph(emoji = PharmaEmoji.STOCK_UNLOCKED, size = PharmaEmoji.Size.Button)
+                                    Icon(
+                                        imageVector = Icons.Outlined.LockOpen,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(Modifier.width(6.dp))
                                     Text("فتح وردية جديدة")
                                 }

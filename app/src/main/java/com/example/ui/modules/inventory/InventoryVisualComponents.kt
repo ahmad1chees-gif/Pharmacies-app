@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,8 +43,6 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaBarSegment
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaResponsiveKpiGrid
 import com.example.ui.components.PharmaStackedSegmentBar
 
@@ -91,7 +96,7 @@ fun InventoryBucketOverviewCard(
                         value = buckets.available.toString(),
                         supportingText = "القيمة ${SimulationCalculators.formatIqd(valuationIqd)}",
                         accentColor = scheme.primary,
-                        emoji = PharmaEmoji.MODULE_INVENTORY,
+                        icon = Icons.Outlined.Inventory2,
                         modifier = m
                     )
                 },
@@ -101,7 +106,7 @@ fun InventoryBucketOverviewCard(
                         value = buckets.reserved.toString(),
                         supportingText = "مستبعد من الحر",
                         accentColor = extended.info,
-                        emoji = PharmaEmoji.STOCK_LOCKED,
+                        icon = Icons.Outlined.Lock,
                         modifier = m
                     )
                 },
@@ -111,7 +116,7 @@ fun InventoryBucketOverviewCard(
                         value = buckets.isolated.toString(),
                         supportingText = "ممنوع بيعه",
                         accentColor = extended.warning,
-                        emoji = PharmaEmoji.STATUS_WARNING,
+                        icon = Icons.Outlined.WarningAmber,
                         modifier = m
                     )
                 },
@@ -121,7 +126,7 @@ fun InventoryBucketOverviewCard(
                         value = "${buckets.damaged} / $nearExpiryCount",
                         supportingText = "تالف • دفعات ≤90ي",
                         accentColor = extended.critical,
-                        emoji = PharmaEmoji.STOCK_BLOCKED,
+                        icon = Icons.Outlined.Block,
                         modifier = m
                     )
                 }
@@ -307,7 +312,12 @@ fun FefoStepCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.STOCK_NEAR_EXPIRY, size = PharmaEmoji.Size.Badge)
+                        Icon(
+                            imageVector = Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
                         Text(
                             text = "تكلفة الوحدة: ${SimulationCalculators.formatIqd(unitCostIqd)}",
                             style = PharmaNumericStyles.tableCell,

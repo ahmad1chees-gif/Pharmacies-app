@@ -29,8 +29,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AssignmentReturn
+import androidx.compose.material.icons.outlined.AddShoppingCart
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,7 +70,6 @@ import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaBarSegment
 import com.example.ui.components.PharmaCountPill
 import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaResponsiveKpiGrid
 import com.example.ui.components.PharmaStackedSegmentBar
 
@@ -103,9 +112,11 @@ fun PosShiftStatusStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                PharmaEmojiGlyph(
-                    emoji = if (isShiftOpen) PharmaEmoji.STOCK_UNLOCKED else PharmaEmoji.STOCK_LOCKED,
-                    size = PharmaEmoji.Size.Inline
+                Icon(
+                    imageVector = if (isShiftOpen) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                    contentDescription = null,
+                    tint = if (isShiftOpen) extended.onSuccessContainer else extended.onWarningContainer,
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = activeShift?.let { "${it.labelAr} • ${it.shiftCode} • ${it.pharmacistName}" }
@@ -127,7 +138,7 @@ fun PosShiftStatusStrip(
                 )
                 if (cartItemCount > 0) {
                     PharmaCountPill(
-                        text = "بالسلة: $cartItemCount",
+                        text = "عبوات بالسلة: $cartItemCount",
                         selected = true
                     )
                 }
@@ -195,10 +206,10 @@ fun PosAddButton(
             }
             .testTag(testTag)
     ) {
-        PharmaEmojiGlyph(
-            emoji = PharmaEmoji.POS_QUICK_ADD,
-            size = PharmaEmoji.Size.Inline,
-            contentDescription = if (inCart) "إضافة وحدة أخرى من $medicineName" else "إضافة $medicineName"
+        Icon(
+            imageVector = Icons.Outlined.AddShoppingCart,
+            contentDescription = if (inCart) "إضافة وحدة أخرى من $medicineName" else "إضافة $medicineName",
+            modifier = Modifier.size(18.dp)
         )
         if (showLabel) {
             Spacer(Modifier.width(5.dp))
@@ -230,7 +241,9 @@ fun PosCartSummaryTotalBox(
     discountPercent: Int,
     discountIqd: Int,
     netTotalIqd: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    distinctItemsCount: Int? = null,
+    totalUnitsCount: Int? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
@@ -260,25 +273,65 @@ fun PosCartSummaryTotalBox(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (distinctItemsCount != null && totalUnitsCount != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "الأصناف: $distinctItemsCount",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("pos_cart_summary_distinct")
+                    )
+                    Text(
+                        text = "الكمية الإجمالية: $totalUnitsCount عبوة",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("pos_cart_summary_units")
+                    )
+                }
+                HorizontalDivider(
+                    thickness = PharmaTheme.elevation.hairlineWidth,
+                    color = scheme.primary.copy(alpha = 0.16f)
+                )
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("المجموع الفرعي", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                Text(SimulationCalculators.formatIqd(subtotalIqd), style = PharmaNumericStyles.tableAmount, color = scheme.onSurface)
+                Text(
+                    text = SimulationCalculators.formatIqd(subtotalIqd),
+                    style = PharmaNumericStyles.tableAmount,
+                    color = scheme.onSurface,
+                    modifier = Modifier.testTag("pos_cart_subtotal")
+                )
             }
             if (discountIqd > 0) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("الخصم ($discountPercent%)", style = MaterialTheme.typography.bodySmall, color = extended.warning)
-                    Text("-${SimulationCalculators.formatIqd(discountIqd)}", style = PharmaNumericStyles.tableAmount, color = extended.warning)
+                    Text(
+                        text = "-${SimulationCalculators.formatIqd(discountIqd)}",
+                        style = PharmaNumericStyles.tableAmount,
+                        color = extended.warning,
+                        modifier = Modifier.testTag("pos_cart_discount_amount")
+                    )
                 }
             }
+            HorizontalDivider(
+                thickness = PharmaTheme.elevation.hairlineWidth,
+                color = scheme.primary.copy(alpha = 0.22f)
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "الصافي المستحق",
+                    text = "الإجمالي النهائي",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface
@@ -420,10 +473,11 @@ fun PosReceiptHeaderSuccess(
                 .background(extended.successContainer),
             contentAlignment = Alignment.Center
         ) {
-            PharmaEmojiGlyph(
-                emoji = PharmaEmoji.STATUS_SUCCESS,
-                size = PharmaEmoji.Size.Hero,
-                contentDescription = "تم إصدار الإيصال"
+            Icon(
+                imageVector = Icons.Outlined.CheckCircle,
+                contentDescription = "تم إصدار الإيصال",
+                tint = extended.onSuccessContainer,
+                modifier = Modifier.size(26.dp)
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -468,7 +522,7 @@ fun PosInvoicesSummaryHeader(
                     value = "$invoiceCount فاتورة",
                     supportingText = "إجمالي السجل التجريبي",
                     accentColor = scheme.primary,
-                    emoji = PharmaEmoji.INVOICE_RECEIPT,
+                    icon = Icons.Outlined.ReceiptLong,
                     modifier = mod
                 )
             },
@@ -478,7 +532,7 @@ fun PosInvoicesSummaryHeader(
                     value = SimulationCalculators.formatIqd(netSalesIqd),
                     supportingText = "بعد الخصم (بدون طرح المرتجع)",
                     accentColor = extended.info,
-                    emoji = PharmaEmoji.PAY_CASH,
+                    icon = Icons.Outlined.Payments,
                     modifier = mod
                 )
             },
@@ -488,7 +542,7 @@ fun PosInvoicesSummaryHeader(
                     value = "$returnCount مرتجع",
                     supportingText = "الإجمالي: ${SimulationCalculators.formatIqd(refundTotalIqd)}",
                     accentColor = if (returnCount > 0) extended.critical else scheme.primary,
-                    emoji = PharmaEmoji.SALE_RETURN,
+                    icon = Icons.AutoMirrored.Outlined.AssignmentReturn,
                     modifier = mod
                 )
             }

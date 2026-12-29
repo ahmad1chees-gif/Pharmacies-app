@@ -25,9 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,8 +65,6 @@ import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.EmptyState
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaLifecycleStrip
 import com.example.ui.components.PharmaPageHeader
@@ -229,7 +230,7 @@ fun PurchasingWorkspaceScreen(
             PharmaPageHeader(
                 title = "المشتريات والموردون",
                 subtitle = "دورة PO ← GRN (شاملة FOC) ← فاتورة المورد ← السداد تنعكس على المخزون والمالية",
-                leadingEmoji = WorkspaceModule.PURCHASING.emoji,
+                icon = WorkspaceModule.PURCHASING.icon,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 actions = {
                     Button(
@@ -238,7 +239,11 @@ fun PurchasingWorkspaceScreen(
                             .heightIn(min = 48.dp)
                             .testTag("po_create_button")
                     ) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.size(4.dp))
                         Text("طلب شراء", maxLines = 1)
                     }

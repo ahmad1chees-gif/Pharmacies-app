@@ -61,7 +61,9 @@ class PhaseP1CriticalCorrectionsRobolectricTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("pos_rx_required_banner").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pos_complete_sale_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().assertIsNotEnabled()
         assertEquals(invoicesBefore, store.state.value.invoices.size)
     }
 

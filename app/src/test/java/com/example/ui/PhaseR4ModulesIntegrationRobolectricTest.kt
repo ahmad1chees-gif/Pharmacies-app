@@ -80,7 +80,9 @@ class PhaseR4ModulesIntegrationRobolectricTest {
         composeTestRule.onNodeWithTag("workspace_module_sec_04").assertIsDisplayed()
         composeTestRule.onNodeWithTag("pos_linked_rx_banner").assertIsDisplayed()
 
-        // Complete cash sale inside split POS panel
+        // Proceed to CHECKOUT and complete cash sale inside split POS panel
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         ShadowLooper.idleMainLooper()

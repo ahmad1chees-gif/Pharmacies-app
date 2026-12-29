@@ -212,7 +212,9 @@ class PhaseUnifiedDirectiveRobolectricTest {
         assertEquals(1, afterScanState.activeCart.size)
         assertEquals(2, afterScanState.activeCart.first().quantity)
 
-        // Complete sale via existing POS checkout button
+        // Proceed to CHECKOUT and complete sale via existing POS checkout button
+        composeRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().performClick()
         composeRule.waitForIdle()
 

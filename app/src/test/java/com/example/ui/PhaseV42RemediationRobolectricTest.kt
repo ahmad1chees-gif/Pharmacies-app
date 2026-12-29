@@ -89,6 +89,8 @@ class PhaseV42RemediationRobolectricTest {
         composeTestRule.onNodeWithTag("pos_add_${med.id}").performClick()
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo()
         val splitChip = composeTestRule.onNodeWithTag("pos_pay_SPLIT")
         splitChip.performScrollTo().performClick()
@@ -96,8 +98,12 @@ class PhaseV42RemediationRobolectricTest {
         splitChip.assertIsSelected()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().assertIsEnabled()
 
-        // Increase quantity -> netTotal doubles -> split must rebalance automatically
+        // Return to CART to increase quantity -> netTotal doubles -> split must rebalance automatically
+        composeTestRule.onNodeWithTag("pos_back_to_cart_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_cart_inc_${med.id}").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         val expectedTotal = med.salePriceIqd * 2
@@ -120,6 +126,8 @@ class PhaseV42RemediationRobolectricTest {
         composeTestRule.onNodeWithTag("pos_add_${med.id}").performClick()
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo()
         val splitChip = composeTestRule.onNodeWithTag("pos_pay_SPLIT")
         splitChip.performScrollTo().performClick()
@@ -127,9 +135,13 @@ class PhaseV42RemediationRobolectricTest {
         splitChip.assertIsSelected()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().assertIsEnabled()
 
-        // Apply 10% discount
+        // Return to CART to apply 10% discount, then return to CHECKOUT
+        composeTestRule.onNodeWithTag("pos_back_to_cart_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("الخصم التجريبي (%)").performScrollTo()
         composeTestRule.onNodeWithText("10%").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         assertSplitBannerContains("متوازن")
@@ -145,6 +157,8 @@ class PhaseV42RemediationRobolectricTest {
         composeTestRule.onNodeWithTag("ws_nav_sec_04").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_add_${med.id}").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo()
         val splitChip = composeTestRule.onNodeWithTag("pos_pay_SPLIT")
@@ -191,6 +205,8 @@ class PhaseV42RemediationRobolectricTest {
         composeTestRule.onNodeWithTag("ws_nav_sec_04").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_add_${med.id}").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo()
         val creditChip = composeTestRule.onNodeWithTag("pos_pay_CREDIT")

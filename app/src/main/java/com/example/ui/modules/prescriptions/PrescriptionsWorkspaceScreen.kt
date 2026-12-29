@@ -17,9 +17,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.PointOfSale
+import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -55,8 +61,6 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
@@ -227,13 +231,17 @@ fun PrescriptionsWorkspaceScreen(
         PharmaPageHeader(
             title = "الوصفات والخدمات الصيدلانية",
             subtitle = "مراجعة الوصفات الافتراضية، التحقق من التوفر، وإرسالها للصرف عبر نقطة البيع",
-            leadingEmoji = WorkspaceModule.PRESCRIPTIONS.emoji,
+            icon = WorkspaceModule.PRESCRIPTIONS.icon,
             actions = {
                 Button(
                     onClick = { showCreateSheet = true },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("rx_create_button")
                 ) {
-                    PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_ADD, size = PharmaEmoji.Size.Button)
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(Modifier.width(4.dp))
                     Text("وصفة جديدة", maxLines = 1)
                 }
@@ -579,7 +587,11 @@ private fun PrescriptionDetailPanel(
                         onClick = onStartReview,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("rx_start_review_button")
                     ) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.SERVICE_REVIEW, size = PharmaEmoji.Size.Button)
+                        Icon(
+                            imageVector = Icons.Outlined.RateReview,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
                         Text("بدء المراجعة", maxLines = 1)
                     }
@@ -589,7 +601,11 @@ private fun PrescriptionDetailPanel(
                         onClick = onApprove,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("rx_approve_button")
                     ) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.STATUS_SUCCESS, size = PharmaEmoji.Size.Button)
+                        Icon(
+                            imageVector = Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
                         Text("اعتماد", maxLines = 1)
                     }
@@ -601,7 +617,11 @@ private fun PrescriptionDetailPanel(
                     onClick = onSendToPos,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rx_send_to_pos_button")
                 ) {
-                    PharmaEmojiGlyph(emoji = PharmaEmoji.MODULE_POS, size = PharmaEmoji.Size.Button)
+                    Icon(
+                        imageVector = Icons.Outlined.PointOfSale,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("إرسال الأدوية المعتمدة إلى نقطة البيع POS")
                 }

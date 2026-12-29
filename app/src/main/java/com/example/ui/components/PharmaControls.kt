@@ -1,9 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +29,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +81,8 @@ fun PharmaTabStrip(
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
+    val reducedMotion = PharmaTheme.reducedMotion
+    val animDuration = if (reducedMotion) 0 else PharmaMotion.FAST_MS
 
     Surface(
         color = extended.cardSurface,
@@ -83,12 +93,12 @@ fun PharmaTabStrip(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LazyRow(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     items(tabs, key = { it.id }) { tab ->
@@ -101,21 +111,34 @@ fun PharmaTabStrip(
                                 hovered -> scheme.onSurface
                                 else -> scheme.onSurfaceVariant
                             },
-                            animationSpec = tween(durationMillis = PharmaMotion.FAST_MS),
+                            animationSpec = tween(durationMillis = animDuration),
                             label = "tab_text"
                         )
                         val indicatorColor by animateColorAsState(
                             targetValue = if (selected) scheme.primary else Color.Transparent,
-                            animationSpec = tween(durationMillis = PharmaMotion.FAST_MS),
+                            animationSpec = tween(durationMillis = animDuration),
                             label = "tab_indicator"
                         )
-                        val hoverBg = if (hovered && !selected) extended.subtleSurface.copy(alpha = 0.65f) else Color.Transparent
+                        val indicatorWidth by animateDpAsState(
+                            targetValue = if (selected) 44.dp else 0.dp,
+                            animationSpec = tween(durationMillis = animDuration),
+                            label = "tab_indicator_width"
+                        )
+                        val tabBg by animateColorAsState(
+                            targetValue = when {
+                                selected -> scheme.primaryContainer.copy(alpha = 0.28f)
+                                hovered -> extended.subtleSurface.copy(alpha = 0.65f)
+                                else -> Color.Transparent
+                            },
+                            animationSpec = tween(durationMillis = animDuration),
+                            label = "tab_bg"
+                        )
 
                         Column(
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .clip(PharmaTheme.shapes.small)
-                                .background(hoverBg)
+                                .background(tabBg)
                                 .hoverable(interactionSource)
                                 .clickable(
                                     interactionSource = interactionSource,
@@ -133,17 +156,17 @@ fun PharmaTabStrip(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier.padding(vertical = 10.dp)
                             ) {
-                                if (tab.emoji != null) {
-                                    PharmaEmojiGlyph(
-                                        emoji = tab.emoji,
-                                        size = PharmaEmoji.Size.Inline
-                                    )
-                                } else if (tab.icon != null) {
+                                if (tab.icon != null) {
                                     Icon(
                                         imageVector = tab.icon,
                                         contentDescription = null,
                                         tint = textColor,
                                         modifier = Modifier.size(16.dp)
+                                    )
+                                } else if (tab.emoji != null) {
+                                    PharmaEmojiGlyph(
+                                        emoji = tab.emoji,
+                                        size = PharmaEmoji.Size.Inline
                                     )
                                 }
                                 Text(
@@ -163,7 +186,7 @@ fun PharmaTabStrip(
                             }
                             Box(
                                 modifier = Modifier
-                                    .width(if (selected) 36.dp else 18.dp)
+                                    .width(indicatorWidth)
                                     .height(3.dp)
                                     .background(indicatorColor, PharmaTheme.shapes.extraSmall)
                             )
@@ -306,21 +329,21 @@ fun PharmaInlineBanner(
     onDismiss: (() -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
-    val (bg, fg, iconColor, emoji) = when (tone) {
+    val (bg, fg, iconColor, iconVec) = when (tone) {
         BusinessStatusTone.SUCCESS -> BannerPalette(
-            extended.successContainer, extended.onSuccessContainer, extended.success, PharmaEmoji.STATUS_SUCCESS
+            extended.successContainer, extended.onSuccessContainer, extended.success, Icons.Outlined.CheckCircle
         )
         BusinessStatusTone.WARNING -> BannerPalette(
-            extended.warningContainer, extended.onWarningContainer, extended.warning, PharmaEmoji.STATUS_WARNING
+            extended.warningContainer, extended.onWarningContainer, extended.warning, Icons.Outlined.WarningAmber
         )
         BusinessStatusTone.CRITICAL -> BannerPalette(
-            extended.criticalContainer, extended.onCriticalContainer, extended.critical, PharmaEmoji.STATUS_ERROR
+            extended.criticalContainer, extended.onCriticalContainer, extended.critical, Icons.Outlined.ErrorOutline
         )
         BusinessStatusTone.INFO -> BannerPalette(
-            extended.infoContainer, extended.onInfoContainer, extended.info, PharmaEmoji.STATUS_INFO
+            extended.infoContainer, extended.onInfoContainer, extended.info, Icons.Outlined.Info
         )
         BusinessStatusTone.NEUTRAL -> BannerPalette(
-            extended.subtleSurface, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, PharmaEmoji.STATUS_INFO
+            extended.subtleSurface, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, Icons.Outlined.Info
         )
     }
 
@@ -338,9 +361,11 @@ fun PharmaInlineBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            PharmaEmojiGlyph(
-                emoji = emoji,
-                size = PharmaEmoji.Size.Inline
+            Icon(
+                imageVector = iconVec,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(18.dp)
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (!title.isNullOrBlank()) {
@@ -375,7 +400,7 @@ private data class BannerPalette(
     val bg: Color,
     val fg: Color,
     val iconColor: Color,
-    val emoji: String
+    val icon: ImageVector
 )
 
 /**
@@ -383,6 +408,7 @@ private data class BannerPalette(
  * Renders cleanly directly on the workspace canvas (no unnecessary card wrapper)
  * with consistent hierarchy: Title (+ optional badge) -> Context Description -> Actions.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PharmaPageHeader(
     title: String,
@@ -418,20 +444,21 @@ fun PharmaPageHeader(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(PharmaTheme.shapes.small)
-                                .background(scheme.primaryContainer),
+                                .background(scheme.primaryContainer)
+                                .border(1.dp, scheme.primary.copy(alpha = 0.14f), PharmaTheme.shapes.small),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (leadingEmoji != null) {
-                                PharmaEmojiGlyph(
-                                    emoji = leadingEmoji,
-                                    size = PharmaEmoji.Size.HeaderWide
-                                )
-                            } else if (icon != null) {
+                            if (icon != null) {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
                                     tint = scheme.primary,
                                     modifier = Modifier.size(20.dp)
+                                )
+                            } else if (leadingEmoji != null) {
+                                PharmaEmojiGlyph(
+                                    emoji = leadingEmoji,
+                                    size = PharmaEmoji.Size.HeaderWide
                                 )
                             }
                         }
@@ -474,64 +501,63 @@ fun PharmaPageHeader(
         } else {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (leadingEmoji != null || icon != null) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(28.dp)
                                     .clip(PharmaTheme.shapes.small)
-                                    .background(scheme.primaryContainer),
+                                    .background(scheme.primaryContainer)
+                                    .border(1.dp, scheme.primary.copy(alpha = 0.14f), PharmaTheme.shapes.small),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (leadingEmoji != null) {
-                                    PharmaEmojiGlyph(
-                                        emoji = leadingEmoji,
-                                        size = PharmaEmoji.Size.HeaderCompact
-                                    )
-                                } else if (icon != null) {
+                                if (icon != null) {
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = null,
                                         tint = scheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else if (leadingEmoji != null) {
+                                    PharmaEmojiGlyph(
+                                        emoji = leadingEmoji,
+                                        size = PharmaEmoji.Size.Inline
                                     )
                                 }
                             }
                         }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = scheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     if (statusBadge != null) {
-                        Spacer(modifier = Modifier.width(6.dp))
                         statusBadge()
                     }
                 }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 if (actions != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

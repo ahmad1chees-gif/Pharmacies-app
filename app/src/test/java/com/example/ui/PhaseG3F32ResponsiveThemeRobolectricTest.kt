@@ -143,6 +143,8 @@ class PhaseG3F32ResponsiveThemeRobolectricTest {
             composeTestRule.onNodeWithTag("pos_cart_sheet_container").assertIsDisplayed()
         }
 
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_pay_SPLIT").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
@@ -395,8 +397,8 @@ class PhaseG3F32ResponsiveThemeRobolectricTest {
 
     @Test
     @Config(sdk = [36], qualifiers = "ar-rIQ-ldrtl-w768dp-h1024dp-mdpi")
-    fun `medium 768dp light switches pos into split mode without overlap`() =
-        verifyPosViewport(widthDp = 768, darkTheme = false, expectWideSplit = true)
+    fun `medium 768dp light uses mobile cart bar below 840dp split threshold`() =
+        verifyPosViewport(widthDp = 768, darkTheme = false, expectWideSplit = false)
 
     @Test
     fun `theme color tokens maintain accessible contrast ratios in dark and light modes`() {

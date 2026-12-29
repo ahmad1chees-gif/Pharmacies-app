@@ -97,6 +97,12 @@ data class PharmaExtendedColors(
     val heroBorder: Color,
     val heroOnSurface: Color,
     val heroOnSurfaceMuted: Color,
+    val heroIconSurface: Color,
+    val heroPositivePill: Color,
+    val heroWarningPill: Color,
+    val heroActiveDot: Color,
+    val heroSparkline: Color,
+    val heroDivider: Color,
     val ambientGlow: Color,
     val specularBorder: Color
 )
@@ -133,6 +139,12 @@ val LightPharmaExtendedColors = PharmaExtendedColors(
     heroBorder = Color(0x2EFFFFFF),
     heroOnSurface = PureWhite,
     heroOnSurfaceMuted = Color(0xD1E6F5EE),
+    heroIconSurface = Color(0x24FFFFFF),
+    heroPositivePill = Color(0x337CE0B4),
+    heroWarningPill = Color(0x33F5B74C),
+    heroActiveDot = Color(0xFF7CE0B4),
+    heroSparkline = Color(0xE695EFC7),
+    heroDivider = Color(0x29FFFFFF),
     ambientGlow = Color(0x120B5D42),
     specularBorder = Color(0x99FFFFFF)
 )
@@ -169,6 +181,12 @@ val DarkPharmaExtendedColors = PharmaExtendedColors(
     heroBorder = Color(0x3D5BC999),
     heroOnSurface = DarkTextPrimary,
     heroOnSurfaceMuted = Color(0xCCB9D8CB),
+    heroIconSurface = Color(0x225BC999),
+    heroPositivePill = Color(0x385BC999),
+    heroWarningPill = Color(0x3DF5B74C),
+    heroActiveDot = Color(0xFF7CE0B4),
+    heroSparkline = Color(0xE683E4BA),
+    heroDivider = Color(0x2E5BC999),
     ambientGlow = Color(0x175BC999),
     specularBorder = Color(0x265BC999)
 )

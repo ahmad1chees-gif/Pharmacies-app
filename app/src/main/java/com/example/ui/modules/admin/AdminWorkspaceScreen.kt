@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.designsystem.theme.PharmaNumericStyles
@@ -103,7 +106,7 @@ fun AdminWorkspaceScreen(
         PharmaPageHeader(
             title = "صيدلية النخيل النموذجية",
             subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
-            leadingEmoji = WorkspaceModule.ADMIN.emoji,
+            icon = WorkspaceModule.ADMIN.icon,
             statusBadge = if (showShiftBadge) {
                 {
                     BusinessStatusChip(
@@ -224,6 +227,7 @@ private fun ProfileAndBranchesTab() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RolesAndPermissionsTab() {
     val spacing = PharmaTheme.spacing
@@ -297,7 +301,10 @@ private fun RolesAndPermissionsTab() {
                     compactRowContent = { row ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(row.moduleLabel, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 if (row.owner) BusinessStatusChip("مالك", BusinessStatusTone.SUCCESS)
                                 if (row.manager) BusinessStatusChip("مدير", BusinessStatusTone.INFO)
                                 if (row.pharmacist) BusinessStatusChip("مبيعات", BusinessStatusTone.NEUTRAL)
@@ -328,7 +335,15 @@ private fun ShiftAndAlertsTab(
     val expectedCash = remember(state, activeShift) {
         activeShift?.let { SimulationSelectors.shiftExpectedCashIqd(state, it.id) } ?: 0
     }
-    val alerts = remember(state) { SimulationSelectors.activeAlerts(state) }
+    val alerts = remember(state) {
+        SimulationSelectors.activeAlerts(state).sortedBy {
+            when (it.severity) {
+                SimAlertSeverity.CRITICAL -> 0
+                SimAlertSeverity.WARNING -> 1
+                SimAlertSeverity.INFO -> 2
+            }
+        }
+    }
     val allAlertsById = remember(state) {
         SimulationSelectors.activeAlerts(state.copy(reviewedAlertIds = emptySet())).associateBy { it.id }
     }
@@ -460,12 +475,23 @@ private fun ProfileDetailRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.40f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.60f)
+        )
     }
 }
 

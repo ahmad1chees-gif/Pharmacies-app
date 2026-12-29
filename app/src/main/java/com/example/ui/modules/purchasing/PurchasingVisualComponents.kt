@@ -18,6 +18,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.outlined.MoveToInbox
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,7 +60,6 @@ import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaBarSegment
 import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaResponsiveKpiGrid
 import com.example.ui.components.PharmaStackedSegmentBar
 import com.example.ui.modules.inventory.BatchExpiryBadge
@@ -64,12 +76,12 @@ fun poStatusEmoji(status: SimPurchaseOrderStatus): String =
     PharmaEmoji.forPurchaseOrderStatus(status)
 
 /**
- * Status badge pairing emoji + semantic color + Arabic text label (never color alone).
+ * Status badge pairing vector icon + semantic color + Arabic text label (never color alone).
  */
 @Composable
 fun PurchasingIconStatusPill(
     label: String,
-    emoji: String,
+    icon: ImageVector,
     tone: BusinessStatusTone,
     modifier: Modifier = Modifier
 ) {
@@ -94,7 +106,12 @@ fun PurchasingIconStatusPill(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PharmaEmojiGlyph(emoji = emoji, size = PharmaEmoji.Size.Badge)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp)
+            )
             Text(
                 text = label,
                 style = PharmaNumericStyles.badge,
@@ -111,9 +128,17 @@ fun PoStatusBadge(
     status: SimPurchaseOrderStatus,
     modifier: Modifier = Modifier
 ) {
+    val statusIcon = when (status) {
+        SimPurchaseOrderStatus.DRAFT -> Icons.Outlined.EditNote
+        SimPurchaseOrderStatus.ORDERED -> Icons.Outlined.LocalShipping
+        SimPurchaseOrderStatus.PARTIALLY_RECEIVED -> Icons.Outlined.MoveToInbox
+        SimPurchaseOrderStatus.RECEIVED -> Icons.Outlined.CheckCircle
+        SimPurchaseOrderStatus.INVOICED -> Icons.Outlined.ReceiptLong
+        SimPurchaseOrderStatus.CANCELLED -> Icons.Outlined.Cancel
+    }
     PurchasingIconStatusPill(
         label = status.labelAr,
-        emoji = poStatusEmoji(status),
+        icon = statusIcon,
         tone = poTone(status),
         modifier = modifier
     )
@@ -165,7 +190,7 @@ fun PurchasingOverviewCard(
                         value = (openPosCount + partialPosCount).toString(),
                         supportingText = if (partialPosCount > 0) "منها $partialPosCount جزئي" else "جاهزة للاستلام GRN",
                         accentColor = extended.warning,
-                        emoji = PharmaEmoji.PO_DRAFT,
+                        icon = Icons.Outlined.EditNote,
                         modifier = m
                     )
                 },
@@ -175,7 +200,7 @@ fun PurchasingOverviewCard(
                         value = grnCount.toString(),
                         supportingText = "استلام مسجل",
                         accentColor = scheme.primary,
-                        emoji = PharmaEmoji.GOODS_RECEIPT,
+                        icon = Icons.Outlined.MoveToInbox,
                         modifier = m
                     )
                 },
@@ -185,7 +210,7 @@ fun PurchasingOverviewCard(
                         value = supplierCount.toString(),
                         supportingText = "جهات توريد",
                         accentColor = extended.info,
-                        emoji = PharmaEmoji.SUPPLIER_STORE,
+                        icon = Icons.Outlined.Storefront,
                         modifier = m
                     )
                 },
@@ -195,7 +220,7 @@ fun PurchasingOverviewCard(
                         value = SimulationCalculators.formatIqd(totalPayablesIqd),
                         supportingText = "مستحقة للموردين",
                         accentColor = if (totalPayablesIqd > 0) extended.critical else scheme.primary,
-                        emoji = PharmaEmoji.PAY_CASH,
+                        icon = Icons.Outlined.Payments,
                         modifier = m
                     )
                 }
@@ -251,7 +276,7 @@ fun PoStageStepper(
     if (status == SimPurchaseOrderStatus.CANCELLED) {
         PurchasingIconStatusPill(
             label = "تم إلغاء دورة الشراء لهذا الطلب",
-            emoji = PharmaEmoji.STATUS_ERROR,
+            icon = Icons.Outlined.ErrorOutline,
             tone = BusinessStatusTone.CRITICAL,
             modifier = modifier
         )
@@ -275,10 +300,10 @@ fun PoStageStepper(
     }
 
     val stages = listOf(
-        "PO" to PharmaEmoji.PO_DRAFT,
-        "GRN" to PharmaEmoji.GOODS_RECEIPT,
-        "فاتورة" to PharmaEmoji.INVOICE_RECEIPT,
-        paymentStageLabel to PharmaEmoji.PAY_CASH
+        "PO" to Icons.Outlined.EditNote,
+        "GRN" to Icons.Outlined.MoveToInbox,
+        "فاتورة" to Icons.Outlined.ReceiptLong,
+        paymentStageLabel to Icons.Outlined.Payments
     )
 
     Row(
@@ -288,7 +313,7 @@ fun PoStageStepper(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        stages.forEachIndexed { idx, (label, emoji) ->
+        stages.forEachIndexed { idx, (label, stageIcon) ->
             val done = idx < activeStage
             val current = idx == activeStage && activeStage < 4
             val isUnpaidInvoiceStage = idx == 3 &&
@@ -331,13 +356,15 @@ fun PoStageStepper(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    PharmaEmojiGlyph(
-                        emoji = when {
-                            done -> PharmaEmoji.STATUS_SUCCESS
-                            isUnpaidInvoiceStage -> PharmaEmoji.STATUS_WARNING
-                            else -> emoji
+                    Icon(
+                        imageVector = when {
+                            done -> Icons.Outlined.CheckCircle
+                            isUnpaidInvoiceStage -> Icons.Outlined.WarningAmber
+                            else -> stageIcon
                         },
-                        size = PharmaEmoji.Size.Inline
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = label,
@@ -401,7 +428,7 @@ fun PoLineProgressCard(
                 )
                 PurchasingIconStatusPill(
                     label = if (complete) "مكتمل" else "متبقي ${line.remainingPaidPacks + line.remainingFocPacks}",
-                    emoji = if (complete) PharmaEmoji.STATUS_SUCCESS else PharmaEmoji.STOCK_NEAR_EXPIRY,
+                    icon = if (complete) Icons.Outlined.CheckCircle else Icons.Outlined.Schedule,
                     tone = if (complete) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
                 )
             }
@@ -521,9 +548,11 @@ fun GrnDocumentCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PharmaEmojiGlyph(
-                                emoji = PharmaEmoji.MODULE_INVENTORY,
-                                size = PharmaEmoji.Size.Inline
+                            Icon(
+                                imageVector = Icons.Outlined.Inventory2,
+                                contentDescription = null,
+                                tint = extended.onInfoContainer,
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "عرض الدفعة ${line.batchNumber}",
@@ -579,7 +608,7 @@ fun SupplierLedgerEntryRow(
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
     val isPayment = entry.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH
-    val emoji = if (isPayment) PharmaEmoji.PAY_CASH else PharmaEmoji.INVOICE_RECEIPT
+    val rowIcon = if (isPayment) Icons.Outlined.Payments else Icons.Outlined.ReceiptLong
     val tone = when {
         isPayment -> BusinessStatusTone.SUCCESS
         invoiceStatus == SimSupplierInvoicePaymentStatus.PAID -> BusinessStatusTone.SUCCESS
@@ -612,7 +641,12 @@ fun SupplierLedgerEntryRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PharmaEmojiGlyph(emoji = emoji, size = PharmaEmoji.Size.Inline)
+            Icon(
+                imageVector = rowIcon,
+                contentDescription = null,
+                tint = if (isPayment) extended.success else scheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = if (isPayment) "سداد نقدي" else "فاتورة مورد (${linkedPoNumber ?: entry.id})",
@@ -630,11 +664,11 @@ fun SupplierLedgerEntryRow(
             }
             PurchasingIconStatusPill(
                 label = "${if (isPayment) "-" else "+"}${SimulationCalculators.formatIqd(entry.amountIqd)}",
-                emoji = when {
-                    isPayment -> PharmaEmoji.STATUS_SUCCESS
-                    invoiceStatus == SimSupplierInvoicePaymentStatus.PAID -> PharmaEmoji.STATUS_SUCCESS
-                    invoiceStatus == SimSupplierInvoicePaymentStatus.PARTIALLY_PAID -> PharmaEmoji.STOCK_NEAR_EXPIRY
-                    else -> PharmaEmoji.STATUS_WARNING
+                icon = when {
+                    isPayment -> Icons.Outlined.CheckCircle
+                    invoiceStatus == SimSupplierInvoicePaymentStatus.PAID -> Icons.Outlined.CheckCircle
+                    invoiceStatus == SimSupplierInvoicePaymentStatus.PARTIALLY_PAID -> Icons.Outlined.Schedule
+                    else -> Icons.Outlined.WarningAmber
                 },
                 tone = tone
             )

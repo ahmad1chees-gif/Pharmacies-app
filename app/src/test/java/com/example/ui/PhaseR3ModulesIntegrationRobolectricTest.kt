@@ -133,6 +133,8 @@ class PhaseR3ModulesIntegrationRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_cart_line_med_01").assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_issued_receipt_sheet").assertIsDisplayed()

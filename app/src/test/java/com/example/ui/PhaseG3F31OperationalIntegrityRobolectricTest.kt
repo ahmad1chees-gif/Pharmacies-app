@@ -244,15 +244,21 @@ class PhaseG3F31OperationalIntegrityRobolectricTest {
 
         composeTestRule.onNodeWithTag("pos_cart_missing_line_med_missing_999").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("pos_cart_line_med_01").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_checkout_validation_hint").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().assertIsNotEnabled()
 
+        composeTestRule.onNodeWithTag("pos_back_to_cart_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_cart_rm_missing_med_missing_999").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(listOf(SimCartLine(medicineId = "med_01", quantity = 2)), currentState.activeCart)
         assertTrue(composeTestRule.onAllNodesWithText("med_missing_999", substring = true).fetchSemanticsNodes().isEmpty())
         composeTestRule.onNodeWithTag("pos_cart_line_med_01").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").performScrollTo().assertIsEnabled()
     }
 }

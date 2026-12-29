@@ -17,6 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,12 +66,12 @@ import com.example.ui.modules.inventory.batchStatusTone
 fun categoryEmoji(category: SimMedicineCategory): String = PharmaEmoji.forMedicineCategory(category)
 
 /**
- * Status pill that always pairs emoji + color + text label (never color alone).
+ * Status pill that always pairs vector icon + color + text label (never color alone).
  */
 @Composable
 fun MedicineIconStatusPill(
     label: String,
-    emoji: String,
+    icon: ImageVector,
     tone: BusinessStatusTone,
     modifier: Modifier = Modifier
 ) {
@@ -90,9 +99,11 @@ fun MedicineIconStatusPill(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PharmaEmojiGlyph(
-                emoji = emoji,
-                size = PharmaEmoji.Size.Badge
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
@@ -120,13 +131,13 @@ fun MedicineRxStatusChip(
         compact -> "OTC"
         else -> "صرف حر OTC"
     }
-    val emoji = if (requiresPrescription) PharmaEmoji.MODULE_PRESCRIPTIONS else PharmaEmoji.MED_RX_PROTECTED
+    val icon = if (requiresPrescription) Icons.Outlined.Description else Icons.Outlined.HealthAndSafety
     val tone = if (requiresPrescription) BusinessStatusTone.WARNING else BusinessStatusTone.SUCCESS
-    MedicineIconStatusPill(label = label, emoji = emoji, tone = tone, modifier = modifier)
+    MedicineIconStatusPill(label = label, icon = icon, tone = tone, modifier = modifier)
 }
 
 /**
- * Compact live stock health badge combining emoji + semantic tone + label.
+ * Compact live stock health badge combining icon + semantic tone + label.
  */
 @Composable
 fun MedicineStockBadge(
@@ -135,12 +146,12 @@ fun MedicineStockBadge(
     modifier: Modifier = Modifier,
     suffix: String = "علبة"
 ) {
-    val (label, emoji, tone) = when {
-        sellablePacks <= 0 -> Triple("نفذ (0)", PharmaEmoji.STATUS_ERROR, BusinessStatusTone.CRITICAL)
-        sellablePacks <= reorderLevelPacks -> Triple("منخفض • $sellablePacks", PharmaEmoji.STATUS_WARNING, BusinessStatusTone.WARNING)
-        else -> Triple("$sellablePacks $suffix", PharmaEmoji.STATUS_SUCCESS, BusinessStatusTone.SUCCESS)
+    val (label, icon, tone) = when {
+        sellablePacks <= 0 -> Triple("نفذ (0)", Icons.Outlined.ErrorOutline, BusinessStatusTone.CRITICAL)
+        sellablePacks <= reorderLevelPacks -> Triple("منخفض • $sellablePacks", Icons.Outlined.WarningAmber, BusinessStatusTone.WARNING)
+        else -> Triple("$sellablePacks $suffix", Icons.Outlined.CheckCircle, BusinessStatusTone.SUCCESS)
     }
-    MedicineIconStatusPill(label = label, emoji = emoji, tone = tone, modifier = modifier)
+    MedicineIconStatusPill(label = label, icon = icon, tone = tone, modifier = modifier)
 }
 
 /**
@@ -188,7 +199,7 @@ fun MedicinesKpiOverview(
                         value = totalSkus.toString(),
                         supportingText = "في الدليل الحي",
                         accentColor = scheme.primary,
-                        emoji = PharmaEmoji.MODULE_MEDICINES,
+                        icon = Icons.Outlined.Medication,
                         modifier = m
                     )
                 },
@@ -198,7 +209,7 @@ fun MedicinesKpiOverview(
                         value = "$totalSellablePacks علبة",
                         supportingText = "محسوب من الدفعات",
                         accentColor = scheme.secondary,
-                        emoji = PharmaEmoji.MODULE_INVENTORY,
+                        icon = Icons.Outlined.Inventory2,
                         modifier = m
                     )
                 },
@@ -208,7 +219,7 @@ fun MedicinesKpiOverview(
                         value = rxCount.toString(),
                         supportingText = "مراقبة الصرف",
                         accentColor = extended.warning,
-                        emoji = PharmaEmoji.MODULE_PRESCRIPTIONS,
+                        icon = Icons.Outlined.Description,
                         modifier = m
                     )
                 },
@@ -218,7 +229,7 @@ fun MedicinesKpiOverview(
                         value = needsReorderCount.toString(),
                         supportingText = if (outSkuCount > 0) "منها $outSkuCount نافد" else "تتطلب متابعة",
                         accentColor = if (needsReorderCount > 0) extended.critical else scheme.primary,
-                        emoji = PharmaEmoji.STATUS_WARNING,
+                        icon = Icons.Outlined.WarningAmber,
                         modifier = m
                     )
                 }
@@ -291,9 +302,11 @@ fun MedicineUnitHierarchyCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                PharmaEmojiGlyph(
-                    emoji = PharmaEmoji.MED_UNIT_LAYERS,
-                    size = PharmaEmoji.Size.Inline
+                Icon(
+                    imageVector = Icons.Outlined.Straighten,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "هرم التعبئة والوحدات",
@@ -409,10 +422,10 @@ fun MedicineLinkedBatchCard(
         BusinessStatusTone.WARNING -> extended.warning
         else -> extended.critical
     }
-    val statusEmoji = when (batch.status) {
-        SimBatchStatus.AVAILABLE -> PharmaEmoji.STATUS_SUCCESS
-        SimBatchStatus.NEAR_EXPIRY -> PharmaEmoji.STATUS_WARNING
-        else -> PharmaEmoji.STATUS_ERROR
+    val statusIcon = when (batch.status) {
+        SimBatchStatus.AVAILABLE -> Icons.Outlined.CheckCircle
+        SimBatchStatus.NEAR_EXPIRY -> Icons.Outlined.WarningAmber
+        else -> Icons.Outlined.ErrorOutline
     }
 
     Surface(
@@ -462,7 +475,7 @@ fun MedicineLinkedBatchCard(
                         if (isFefoNext) {
                             MedicineIconStatusPill(
                                 label = "أولوية FEFO",
-                                emoji = PharmaEmoji.STATUS_SUCCESS,
+                                icon = Icons.Outlined.CheckCircle,
                                 tone = BusinessStatusTone.SUCCESS
                             )
                         }
@@ -485,7 +498,7 @@ fun MedicineLinkedBatchCard(
                     )
                     MedicineIconStatusPill(
                         label = batch.status.labelAr,
-                        emoji = statusEmoji,
+                        icon = statusIcon,
                         tone = tone
                     )
                 }

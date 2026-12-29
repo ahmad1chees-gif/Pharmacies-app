@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -122,9 +124,11 @@ class PhaseV3PrecisionPolishRobolectricTest {
         assertEquals(medId, cartAfterAdd.first().medicineId)
         assertEquals(1, cartAfterAdd.first().quantity)
 
-        // Confirm the bottom-most product can be scrolled into view without being hidden by pinned chrome
+        // Confirm the bottom-most product can be scrolled into view inside LazyColumn without being hidden by pinned chrome
+        composeTestRule.onNodeWithTag("pos_catalog_list")
+            .performScrollToNode(hasTestTag("pos_add_$lastMedId"))
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_add_$lastMedId")
-            .performScrollTo()
             .assertIsDisplayed()
         assertNotObscuredByPinnedPosChrome("pos_add_$lastMedId")
 
@@ -158,6 +162,8 @@ class PhaseV3PrecisionPolishRobolectricTest {
         composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_cart_line_$medId").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_complete_sale_button").assertIsEnabled()
     }
 
@@ -224,6 +230,8 @@ class PhaseV3PrecisionPolishRobolectricTest {
         composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("pos_proceed_to_checkout_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("pos_pay_SPLIT").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 

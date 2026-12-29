@@ -22,6 +22,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,8 +73,6 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DemoDataIndicator
 import com.example.ui.components.EmptyState
-import com.example.ui.components.PharmaEmoji
-import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.navigation.WorkspaceEntityType
 import com.example.ui.navigation.WorkspaceModule
@@ -272,7 +279,12 @@ fun GlobalSearchSheet(
                             .background(extended.infoContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_SEARCH, size = PharmaEmoji.Size.HeaderCompact)
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = extended.info,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                     Column {
                         Text("البحث الشامل في المحاكاة", style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
@@ -287,7 +299,7 @@ fun GlobalSearchSheet(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("ابحث عن دواء، دفعة، مورد، PO، GRN، فاتورة، مرتجع، وصفة، وردية...") },
-                leadingIcon = { PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_SEARCH, size = PharmaEmoji.Size.Inline) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
@@ -354,6 +366,15 @@ fun NotificationsPanelSheet(
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
+    val sortedAlerts = remember(alerts) {
+        alerts.sortedBy {
+            when (it.severity) {
+                SimAlertSeverity.CRITICAL -> 0
+                SimAlertSeverity.WARNING -> 1
+                SimAlertSeverity.INFO -> 2
+            }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -381,10 +402,15 @@ fun NotificationsPanelSheet(
                             .background(extended.warningContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        PharmaEmojiGlyph(emoji = PharmaEmoji.ALERT_BELL, size = PharmaEmoji.Size.HeaderCompact)
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = null,
+                            tint = extended.warning,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                     Column {
-                        Text("مركز التنبيهات الحية (${alerts.size})", style = MaterialTheme.typography.titleMedium)
+                        Text("مركز التنبيهات الحية (${sortedAlerts.size})", style = MaterialTheme.typography.titleMedium)
                         Text("مشتقة مباشرةً من المخزون والمشتريات والورديات", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                     }
                 }
@@ -394,11 +420,11 @@ fun NotificationsPanelSheet(
             }
             HorizontalDivider(color = extended.divider)
 
-            if (alerts.isEmpty()) {
+            if (sortedAlerts.isEmpty()) {
                 EmptyState(
                     title = "لا توجد تنبيهات نشطة",
                     message = "تمت مراجعة جميع التنبيهات الحالية في المحاكاة.",
-                    emoji = PharmaEmoji.STATUS_SUCCESS
+                    icon = Icons.Outlined.CheckCircle
                 )
             } else {
                 LazyColumn(
@@ -407,7 +433,7 @@ fun NotificationsPanelSheet(
                         .heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(alerts, key = { it.id }) { alert ->
+                    items(sortedAlerts, key = { it.id }) { alert ->
                         val (tone, accent) = when (alert.severity) {
                             SimAlertSeverity.CRITICAL -> BusinessStatusTone.CRITICAL to extended.critical
                             SimAlertSeverity.WARNING -> BusinessStatusTone.WARNING to extended.warning
@@ -529,15 +555,15 @@ fun SimulationControlSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    Triple(ThemePreference.SYSTEM, "تلقائي", PharmaEmoji.THEME_SYSTEM),
-                    Triple(ThemePreference.LIGHT, "فاتح", PharmaEmoji.THEME_LIGHT),
-                    Triple(ThemePreference.DARK, "داكن", PharmaEmoji.THEME_DARK)
-                ).forEach { (pref, label, emoji) ->
+                    Triple(ThemePreference.SYSTEM, "تلقائي", Icons.Outlined.BrightnessAuto),
+                    Triple(ThemePreference.LIGHT, "فاتح", Icons.Outlined.LightMode),
+                    Triple(ThemePreference.DARK, "داكن", Icons.Outlined.DarkMode)
+                ).forEach { (pref, label, iconVec) ->
                     val selected = themePreference == pref
                     FilterChip(
                         selected = selected,
                         onClick = { onSelectTheme(pref) },
-                        leadingIcon = { PharmaEmojiGlyph(emoji = emoji, size = PharmaEmoji.Size.Inline) },
+                        leadingIcon = { Icon(iconVec, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
                         shape = PharmaTheme.shapes.small,
                         border = FilterChipDefaults.filterChipBorder(
@@ -568,14 +594,14 @@ fun SimulationControlSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    Triple(MotionPreference.AUTO, "تلقائي", PharmaEmoji.MOTION_DEFAULT),
-                    Triple(MotionPreference.REDUCED, "مخففة", PharmaEmoji.MOTION_REDUCED)
-                ).forEach { (pref, label, emoji) ->
+                    Triple(MotionPreference.AUTO, "تلقائي", Icons.Outlined.AutoAwesome),
+                    Triple(MotionPreference.REDUCED, "مخففة", Icons.Outlined.Bolt)
+                ).forEach { (pref, label, iconVec) ->
                     val selected = motionPreference == pref
                     FilterChip(
                         selected = selected,
                         onClick = { onSelectMotionPreference(pref) },
-                        leadingIcon = { PharmaEmojiGlyph(emoji = emoji, size = PharmaEmoji.Size.Inline) },
+                        leadingIcon = { Icon(iconVec, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
                         shape = PharmaTheme.shapes.small,
                         border = FilterChipDefaults.filterChipBorder(
@@ -608,7 +634,7 @@ fun SimulationControlSheet(
                     .heightIn(min = 48.dp)
                     .testTag("control_sheet_reset_demo_button")
             ) {
-                PharmaEmojiGlyph(emoji = PharmaEmoji.ACTION_REFRESH, size = PharmaEmoji.Size.Button)
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(8.dp))
                 Text("إعادة ضبط بيانات المحاكاة (Reset Demo)")
             }
