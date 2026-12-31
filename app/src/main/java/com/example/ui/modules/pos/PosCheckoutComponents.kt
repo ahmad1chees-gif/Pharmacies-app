@@ -118,7 +118,7 @@ private fun StepTabButton(
         shape = PharmaTheme.shapes.small,
         color = if (isSelected) activeContainer else Color.Transparent,
         border = if (isSelected) {
-            BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.4f))
+            BorderStroke(1.dp, scheme.primary.copy(alpha = 0.45f))
         } else null,
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -168,8 +168,8 @@ fun PosCheckoutSummaryStrip(
             .fillMaxWidth()
             .testTag("pos_checkout_summary_strip"),
         shape = PharmaTheme.shapes.medium,
-        color = scheme.primaryContainer.copy(alpha = 0.42f),
-        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.28f)),
+        color = scheme.primaryContainer.copy(alpha = 0.48f),
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.30f)),
         tonalElevation = PharmaTheme.elevation.flat
     ) {
         Column(
@@ -237,7 +237,7 @@ fun PosCheckoutSummaryStrip(
                 )
                 Text(
                     text = SimulationCalculators.formatIqd(netTotalIqd),
-                    style = PharmaNumericStyles.kpiValue,
+                    style = PharmaNumericStyles.kpiHero,
                     color = scheme.primary,
                     modifier = Modifier.testTag("pos_net_total")
                 )
@@ -270,8 +270,8 @@ fun PosCashTenderPreviewCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("pos_cash_tender_card"),
-        shape = PharmaTheme.shapes.small,
-        color = extended.subtleSurface.copy(alpha = 0.55f),
+        shape = PharmaTheme.shapes.medium,
+        color = extended.subtleSurface.copy(alpha = 0.50f),
         border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
         tonalElevation = PharmaTheme.elevation.flat
     ) {
@@ -393,6 +393,7 @@ fun PosCashTenderPreviewCard(
                 Surface(
                     shape = PharmaTheme.shapes.small,
                     color = toneBg,
+                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, toneFg.copy(alpha = 0.28f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("pos_cash_change_preview")

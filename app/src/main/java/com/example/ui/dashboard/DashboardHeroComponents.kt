@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,11 +63,12 @@ import com.example.ui.components.computeBaselineAverageIqd
 import com.example.ui.components.formatCompactIqd
 
 /**
- * Single focal Operational Hero Card for WorkspaceDashboardScreen (Phase G2).
- * Visual style: "Clinical Depth. Calm Precision." — layered emerald gradient, subtle corner glow,
- * specular hairline border, real sparkline derived from [series], and two live tappable zones
- * preserving `dash_kpi_sales` and `dash_kpi_shift_cash`.
+ * Executive focal Hero Card for [WorkspaceDashboardScreen].
+ * Highlights today's live net sales as the dominant primary figure, pairs it with the active
+ * shift expected cashbox and 7-day trend sparkline, and adapts cleanly across compact (360dp),
+ * medium (600dp), expanded (840dp+), dark mode, and 1.3x font scale without duplicating metrics.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardHeroCard(
     liveTodayNetSalesIqd: Int,
@@ -106,21 +109,29 @@ fun DashboardHeroCard(
                 .fillMaxWidth()
                 .background(heroGradient)
                 .drawBehind {
+                    // Restrained atmospheric corner glow for visual depth in light & dark modes
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(extended.heroGlow, Color.Transparent),
-                            center = Offset(size.width * 0.14f, size.height * 0.18f),
-                            radius = size.maxDimension * 0.58f
+                            center = Offset(size.width * 0.14f, size.height * 0.16f),
+                            radius = size.maxDimension * 0.62f
                         ),
-                        center = Offset(size.width * 0.14f, size.height * 0.18f),
-                        radius = size.maxDimension * 0.58f
+                        center = Offset(size.width * 0.14f, size.height * 0.16f),
+                        radius = size.maxDimension * 0.62f
+                    )
+                    // Subtle top specular hairline for crisp executive finish in dark mode
+                    drawLine(
+                        color = extended.specularBorder.copy(alpha = 0.45f),
+                        start = Offset(24f, 0.5f),
+                        end = Offset(size.width - 24f, 0.5f),
+                        strokeWidth = 1.5f
                     )
                 }
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 val wideHero = maxWidth >= 600.dp
 
@@ -130,12 +141,13 @@ fun DashboardHeroCard(
                         modifier = m.testTag("dash_kpi_sales")
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(30.dp)
                                     .clip(PharmaTheme.shapes.small)
                                     .background(extended.heroIconSurface),
                                 contentAlignment = Alignment.Center
@@ -162,10 +174,11 @@ fun DashboardHeroCard(
                                 modifier = Modifier.size(16.dp)
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
+                        val formattedSales = SimulationCalculators.formatIqd(liveTodayNetSalesIqd)
                         if (!reducedMotion) {
                             AnimatedContent(
-                                targetState = SimulationCalculators.formatIqd(liveTodayNetSalesIqd),
+                                targetState = formattedSales,
                                 transitionSpec = {
                                     (fadeIn(tween(PharmaMotion.FAST_MS)) + slideInVertically(tween(PharmaMotion.FAST_MS)) { it / 4 }) togetherWith
                                         (fadeOut(tween(PharmaMotion.PRESS_MS)) + slideOutVertically(tween(PharmaMotion.PRESS_MS)) { -it / 4 })
@@ -174,8 +187,7 @@ fun DashboardHeroCard(
                             ) { text ->
                                 Text(
                                     text = text,
-                                    style = MaterialTheme.typography.headlineSmall.merge(PharmaNumericStyles.kpiValue),
-                                    fontWeight = FontWeight.Bold,
+                                    style = PharmaNumericStyles.kpiHero,
                                     color = extended.heroOnSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -183,21 +195,20 @@ fun DashboardHeroCard(
                             }
                         } else {
                             Text(
-                                text = SimulationCalculators.formatIqd(liveTodayNetSalesIqd),
-                                style = MaterialTheme.typography.headlineSmall.merge(PharmaNumericStyles.kpiValue),
-                                fontWeight = FontWeight.Bold,
+                                text = formattedSales,
+                                style = PharmaNumericStyles.kpiHero,
                                 color = extended.heroOnSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Spacer(Modifier.height(6.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             HeroPillBadge(
-                                text = "$invoiceCount فاتورة مسجلة",
+                                text = "$invoiceCount فاتورة",
                                 background = extended.heroIconSurface,
                                 contentColor = extended.heroOnSurface
                             )
@@ -224,15 +235,20 @@ fun DashboardHeroCard(
                         modifier = m.testTag("dash_kpi_shift_cash")
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(30.dp)
                                     .clip(PharmaTheme.shapes.small)
                                     .background(
-                                        if (hasActiveShift) extended.heroIconSurface else extended.warning.copy(alpha = 0.28f)
+                                        if (hasActiveShift) {
+                                            extended.heroIconSurface
+                                        } else {
+                                            extended.warning.copy(alpha = 0.30f)
+                                        }
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -281,8 +297,8 @@ fun DashboardHeroCard(
                             Text(
                                 text = activeShiftSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = extended.heroOnSurfaceMuted,
-                                maxLines = 1,
+                                color = if (hasActiveShift) extended.heroOnSurfaceMuted else extended.heroOnSurface,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -295,20 +311,20 @@ fun DashboardHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        salesBlock(Modifier.weight(0.46f))
+                        salesBlock(Modifier.weight(0.45f))
                         if (sparklineValues.size >= 2) {
                             Column(
-                                modifier = Modifier.weight(0.22f),
+                                modifier = Modifier.weight(0.21f),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 PharmaMiniSparkline(
                                     values = sparklineValues,
                                     lineColor = extended.heroSparkline,
-                                    fillAlpha = 0.24f,
+                                    fillAlpha = 0.22f,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(54.dp)
+                                        .height(50.dp)
                                         .testTag("dash_hero_sparkline")
                                 )
                                 Text(
@@ -322,25 +338,25 @@ fun DashboardHeroCard(
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
-                                .height(68.dp)
+                                .height(72.dp)
                                 .background(extended.heroDivider)
                         )
-                        shiftBlock(Modifier.weight(0.32f))
+                        shiftBlock(Modifier.weight(0.34f))
                     }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         salesBlock(Modifier.fillMaxWidth())
                         if (sparklineValues.size >= 2) {
                             PharmaMiniSparkline(
                                 values = sparklineValues,
                                 lineColor = extended.heroSparkline,
-                                fillAlpha = 0.20f,
+                                fillAlpha = 0.18f,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(34.dp)
+                                    .height(28.dp)
                                     .testTag("dash_hero_sparkline")
                             )
                         }
@@ -381,7 +397,7 @@ private fun HeroInteractiveZone(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(4.dp)
+            .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         content()
     }

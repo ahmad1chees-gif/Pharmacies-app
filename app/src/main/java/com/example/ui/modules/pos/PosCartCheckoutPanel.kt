@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -582,11 +584,15 @@ fun PosCartCheckoutPanel(
                                 .fillMaxWidth()
                                 .testTag("pos_cart_line_${med.id}")
                         ) {
-                            Row(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .width(3.dp)
-                                        .heightIn(min = 84.dp)
+                                        .fillMaxHeight()
                                         .background(scheme.primary.copy(alpha = 0.72f))
                                 )
                                 Column(
@@ -613,7 +619,11 @@ fun PosCartCheckoutPanel(
                                         Text(
                                             text = "$packName • متاح $sellable",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (sellable > 0) scheme.onSurfaceVariant else extended.critical,
+                                            color = when {
+                                                sellable == 0 -> extended.critical
+                                                sellable <= med.reorderLevelPacks -> extended.warning
+                                                else -> scheme.onSurfaceVariant
+                                            },
                                             maxLines = 1
                                         )
                                     }
@@ -712,42 +722,69 @@ fun PosCartCheckoutPanel(
                         }
                     }
 
-                    // Discount selector — FlowRow keeps all 5 percentages visible at once
-                    HorizontalDivider(color = extended.divider)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocalOffer,
-                            contentDescription = null,
-                            tint = scheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text("الخصم التجريبي (%)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    // Discount selector — quiet framed container keeps all 5 percentages visible without competing with net total
+                    Surface(
+                        shape = PharmaTheme.shapes.small,
+                        color = extended.subtleSurface.copy(alpha = 0.45f),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        listOf(0, 5, 10, 15, 20).forEach { pct ->
-                            val selected = state.cartDiscountPercent == pct
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    onDispatch(SimulationAction.SetCartDiscount("ui_pos_disc_${pct}_${System.nanoTime()}", pct))
-                                },
-                                label = {
-                                    Text(
-                                        "$pct%",
-                                        style = PharmaNumericStyles.badge,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocalOffer,
+                                    contentDescription = null,
+                                    tint = scheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "الخصم التجريبي (%)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onSurfaceVariant
+                                )
+                            }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(0, 5, 10, 15, 20).forEach { pct ->
+                                    val selected = state.cartDiscountPercent == pct
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            onDispatch(SimulationAction.SetCartDiscount("ui_pos_disc_${pct}_${System.nanoTime()}", pct))
+                                        },
+                                        label = {
+                                            Text(
+                                                "$pct%",
+                                                style = PharmaNumericStyles.badge,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = scheme.primaryContainer,
+                                            selectedLabelColor = scheme.primary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = selected,
+                                            borderColor = extended.divider,
+                                            selectedBorderColor = scheme.primary.copy(alpha = 0.45f)
+                                        ),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = scheme.primaryContainer,
-                                    selectedLabelColor = scheme.primary
-                                ),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
+                                }
+                            }
                         }
                     }
 
@@ -860,11 +897,26 @@ fun PosCartCheckoutPanel(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
-                                label = { Text(mode.labelAr, maxLines = 1) },
+                                label = {
+                                    Text(
+                                        mode.labelAr,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = extended.successContainer,
                                     selectedLabelColor = scheme.primary,
-                                    selectedLeadingIconColor = scheme.primary
+                                    selectedLeadingIconColor = scheme.primary,
+                                    containerColor = extended.cardSurface,
+                                    labelColor = scheme.onSurfaceVariant
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = extended.divider,
+                                    selectedBorderColor = scheme.primary.copy(alpha = 0.65f),
+                                    selectedBorderWidth = 1.5.dp
                                 ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -905,7 +957,18 @@ fun PosCartCheckoutPanel(
                         enter = fadeIn(tween(if (reducedMotion) 0 else PharmaMotion.FAST_MS)),
                         exit = fadeOut(tween(if (reducedMotion) 0 else PharmaMotion.PRESS_MS))
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = PharmaTheme.shapes.medium,
+                            color = extended.subtleSurface.copy(alpha = 0.50f),
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                             // Live visual proportion bar for Cash / Card / Credit
                             if (cartTotals.netTotalIqd > 0) {
                                 PosSplitAllocationBar(
@@ -1050,46 +1113,66 @@ fun PosCartCheckoutPanel(
                                     modifier = Modifier.testTag("pos_split_diff_banner")
                                 )
                             }
+                            }
                         }
                     }
 
                     if (requiresCustomerContext) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(
-                                value = creditCustomerName,
-                                onValueChange = { updateDraft(activeDraft.copy(creditCustomerName = it)) },
-                                label = { Text("اسم العميل أو مرجع الذمة (مطلوب)") },
-                                placeholder = { Text("مثال: صيدلية الشفاء / حساب ذمم 1") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Person,
-                                        contentDescription = null,
-                                        tint = scheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                supportingText = {
-                                    Text(
-                                        if (trimmedCustomerName.isEmpty()) {
-                                            "مطلوب لإتمام البيع الآجل كمرجع عرض محلي على الفاتورة (تبقى الذمم تجميعية في السجل المالي)."
-                                        } else {
-                                            "سيظهر هذا المرجع بوضوح في الفاتورة والإيصال."
-                                        },
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                isError = trimmedCustomerName.isEmpty(),
-                                singleLine = true,
+                        Surface(
+                            shape = PharmaTheme.shapes.medium,
+                            color = if (trimmedCustomerName.isEmpty()) {
+                                extended.warningContainer.copy(alpha = 0.25f)
+                            } else {
+                                extended.subtleSurface.copy(alpha = 0.50f)
+                            },
+                            border = BorderStroke(
+                                PharmaTheme.elevation.hairlineWidth,
+                                if (trimmedCustomerName.isEmpty()) extended.warning.copy(alpha = 0.45f) else extended.divider
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("pos_credit_customer_input")
-                            )
-                            if (trimmedCustomerName.isEmpty()) {
-                                PharmaInlineBanner(
-                                    message = "يرجى إدخال اسم العميل أو مرجع الذمة قبل إتمام البيع الآجل.",
-                                    tone = BusinessStatusTone.WARNING,
-                                    modifier = Modifier.testTag("pos_credit_customer_error")
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = creditCustomerName,
+                                    onValueChange = { updateDraft(activeDraft.copy(creditCustomerName = it)) },
+                                    label = { Text("اسم العميل أو مرجع الذمة (مطلوب)") },
+                                    placeholder = { Text("مثال: صيدلية الشفاء / حساب ذمم 1") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Person,
+                                            contentDescription = null,
+                                            tint = scheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    supportingText = {
+                                        Text(
+                                            if (trimmedCustomerName.isEmpty()) {
+                                                "مطلوب لإتمام البيع الآجل كمرجع عرض محلي على الفاتورة (تبقى الذمم تجميعية في السجل المالي)."
+                                            } else {
+                                                "سيظهر هذا المرجع بوضوح في الفاتورة والإيصال."
+                                            },
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    isError = trimmedCustomerName.isEmpty(),
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pos_credit_customer_input")
                                 )
+                                if (trimmedCustomerName.isEmpty()) {
+                                    PharmaInlineBanner(
+                                        message = "يرجى إدخال اسم العميل أو مرجع الذمة قبل إتمام البيع الآجل.",
+                                        tone = BusinessStatusTone.WARNING,
+                                        modifier = Modifier.testTag("pos_credit_customer_error")
+                                    )
+                                }
                             }
                         }
                     }

@@ -237,7 +237,7 @@ fun MedicinesWorkspaceScreen(
             PharmaPageHeader(
                 title = "إدارة الأدوية والمنتجات",
                 subtitle = "الدليل الدوائي، الأسعار، والرصيد الحي الصالح للبيع",
-                icon = WorkspaceModule.MEDICINES.icon,
+                leadingEmoji = WorkspaceModule.MEDICINES.emoji,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 actions = {
                     Button(

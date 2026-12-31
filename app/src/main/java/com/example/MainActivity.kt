@@ -11,12 +11,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.designsystem.theme.PharmaceuticalEcosystemTheme
 import com.example.domain.model.ShowcasePreferences
 import com.example.domain.model.ThemePreference
-import com.example.ui.shell.WorkspaceShell
+import com.example.shell.EcosystemEntryHost
 import kotlinx.coroutines.launch
 
 /**
  * Single Activity host for Pharmaceutical Ecosystem.
- * Launches directly into the unified simulation [WorkspaceShell] while keeping
+ * Launches into the dual-system [EcosystemEntryHost] portal while keeping
  * theme preferences strictly local in DataStore.
  */
 class MainActivity : ComponentActivity() {
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 motionPreference = prefs.motionPreference
             ) {
-                WorkspaceShell(
+                EcosystemEntryHost(
                     appContainer = appContainer,
                     themePreference = prefs.themePreference,
                     onSelectTheme = { nextTheme ->

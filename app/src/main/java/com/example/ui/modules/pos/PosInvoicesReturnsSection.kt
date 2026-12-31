@@ -36,12 +36,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +71,7 @@ import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.PharmaCountPill
 import com.example.ui.components.PharmaDataTable
 import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaModalBottomSheet
 import com.example.ui.components.PharmaTableColumn
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -315,10 +314,8 @@ fun PosInvoicesReturnsSection(
             "ui_ret_${selectedInvoice.id}_${System.nanoTime()}"
         }
         var returnAccepted by remember(selectedInvoice.id) { mutableStateOf(false) }
-        ModalBottomSheet(
-            onDismissRequest = { selectedInvoiceId = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = extended.cardSurface
+        PharmaModalBottomSheet(
+            onDismissRequest = { selectedInvoiceId = null }
         ) {
             InvoiceReturnSheetContent(
                 invoice = selectedInvoice,
@@ -360,10 +357,8 @@ fun PosInvoicesReturnsSection(
     }
 
     if (selectedReturn != null) {
-        ModalBottomSheet(
-            onDismissRequest = { selectedReturnId = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = extended.cardSurface
+        PharmaModalBottomSheet(
+            onDismissRequest = { selectedReturnId = null }
         ) {
             ReturnDetailSheetContent(
                 saleReturn = selectedReturn,
@@ -417,12 +412,33 @@ private fun ReturnDetailSheetContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant
             )
-            Text(
-                text = "إجمالي الاسترداد: ${SimulationCalculators.formatIqd(saleReturn.refundTotalIqd)}",
-                style = PharmaNumericStyles.tableAmount,
-                fontWeight = FontWeight.Bold,
-                color = extended.critical
-            )
+            Surface(
+                shape = PharmaTheme.shapes.small,
+                color = extended.criticalContainer.copy(alpha = 0.42f),
+                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.critical.copy(alpha = 0.30f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "إجمالي الاسترداد",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.onCriticalContainer
+                    )
+                    Text(
+                        text = SimulationCalculators.formatIqd(saleReturn.refundTotalIqd),
+                        style = PharmaNumericStyles.kpiValue,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.critical
+                    )
+                }
+            }
             HorizontalDivider(color = extended.divider)
             saleReturn.lines.forEach { line ->
                 Column(
@@ -558,9 +574,18 @@ private fun InvoiceReturnSheetContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                BusinessStatusChip("نقد: ${SimulationCalculators.formatIqd(invoice.paymentAllocation.cashIqd)}", BusinessStatusTone.SUCCESS)
-                BusinessStatusChip("بطاقة: ${SimulationCalculators.formatIqd(invoice.paymentAllocation.cardIqd)}", BusinessStatusTone.INFO)
-                BusinessStatusChip("ذمم: ${SimulationCalculators.formatIqd(invoice.paymentAllocation.creditIqd)}", BusinessStatusTone.WARNING)
+                BusinessStatusChip(
+                    "نقد: ${SimulationCalculators.formatIqd(invoice.paymentAllocation.cashIqd)}",
+                    if (invoice.paymentAllocation.cashIqd > 0) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL
+                )
+                BusinessStatusChip(
+                    "بطاقة: ${SimulationCalculators.formatIqd(invoice.paymentAllocation.cardIqd)}",
+                    if (invoice.paymentAllocation.cardIqd > 0) BusinessStatusTone.INFO else BusinessStatusTone.NEUTRAL
+                )
+                BusinessStatusChip(
+                    "ذمم: ${SimulationCalculators.formatIqd(invoice.paymentAllocation.creditIqd)}",
+                    if (invoice.paymentAllocation.creditIqd > 0) BusinessStatusTone.WARNING else BusinessStatusTone.NEUTRAL
+                )
             }
             if (!customerRef.isNullOrBlank()) {
                 Text(
@@ -699,14 +724,27 @@ private fun InvoiceReturnSheetContent(
                     )
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("الإجمالي النهائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    text = SimulationCalculators.formatIqd(invoice.netTotalIqd),
-                    style = PharmaNumericStyles.kpiValue,
-                    color = scheme.primary,
-                    modifier = Modifier.testTag("pos_invoice_net_total")
-                )
+            Surface(
+                shape = PharmaTheme.shapes.small,
+                color = scheme.primaryContainer.copy(alpha = 0.42f),
+                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("الإجمالي النهائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = SimulationCalculators.formatIqd(invoice.netTotalIqd),
+                        style = PharmaNumericStyles.kpiHero,
+                        color = scheme.primary,
+                        modifier = Modifier.testTag("pos_invoice_net_total")
+                    )
+                }
             }
         }
 

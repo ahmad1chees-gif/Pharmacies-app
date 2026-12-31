@@ -308,8 +308,16 @@ class PhaseG423MinRobolectricTest {
     @Test
     fun `admin alert open buttons forward referenceId and sourceModule = ADMIN`() {
         val state = app.appContainer.simulationStore.state.value
-        val batAlert = SimulationSelectors.activeAlerts(state).firstOrNull { it.referenceId.startsWith("bat_") }
-        assertNotNull("Expected an active batch alert in seed state", batAlert)
+        val sortedAlerts = SimulationSelectors.activeAlerts(state).sortedBy {
+            when (it.severity) {
+                com.example.simulation.model.SimAlertSeverity.CRITICAL -> 0
+                com.example.simulation.model.SimAlertSeverity.WARNING -> 1
+                com.example.simulation.model.SimAlertSeverity.INFO -> 2
+            }
+        }
+        val firstBatchAlert = sortedAlerts.firstOrNull { it.referenceId.startsWith("bat_") }
+        assertNotNull("Expected an active batch alert in seed state", firstBatchAlert)
+        assertEquals("First sorted alert should be critical quarantined batch alert", firstBatchAlert, sortedAlerts.first())
 
         var capturedTarget: WorkspaceModule? = null
         var capturedRefId: String? = null
@@ -331,13 +339,13 @@ class PhaseG423MinRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        // Switch to SHIFT_ALERTS tab and click "فتح" on the first alert
+        // Switch to SHIFT_ALERTS tab and click "فتح" on the first (highest-severity) alert
         composeRule.onNodeWithTag("admin_tab_shift_alerts").performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("فتح")[0].performScrollTo().performClick()
         composeRule.waitForIdle()
-        assertEquals(WorkspaceModule.fromId(batAlert!!.relatedSectionId), capturedTarget)
-        assertEquals(batAlert.referenceId, capturedRefId)
-        assertTrue(capturedRefId!!.startsWith("bat_"))
+        assertEquals(WorkspaceModule.fromId(firstBatchAlert!!.relatedSectionId), capturedTarget)
+        assertEquals(firstBatchAlert.referenceId, capturedRefId)
+        assertEquals("bat_03", capturedRefId)
     }
 }

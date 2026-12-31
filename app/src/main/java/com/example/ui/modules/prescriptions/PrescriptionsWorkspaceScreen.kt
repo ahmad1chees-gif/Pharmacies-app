@@ -1,22 +1,24 @@
 package com.example.ui.modules.prescriptions
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -39,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -223,34 +227,57 @@ fun PrescriptionsWorkspaceScreen(
         res
     }
 
-    Column(
+    val activeQueueCount = stats.newCount + stats.underReviewCount + stats.approvedCount
+    val historyCount = stats.dispensedCount + stats.rejectedCount
+    val ambientWash = remember(extended) {
+        Brush.verticalGradient(colors = listOf(extended.ambientGlow, Color.Transparent))
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("workspace_module_sec_06")
     ) {
-        PharmaPageHeader(
-            title = "الوصفات والخدمات الصيدلانية",
-            subtitle = "مراجعة الوصفات الافتراضية، التحقق من التوفر، وإرسالها للصرف عبر نقطة البيع",
-            icon = WorkspaceModule.PRESCRIPTIONS.icon,
-            actions = {
-                Button(
-                    onClick = { showCreateSheet = true },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("rx_create_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("وصفة جديدة", maxLines = 1)
-                }
-            }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .background(ambientWash)
         )
 
-        val activeQueueCount = stats.newCount + stats.underReviewCount + stats.approvedCount
-        val historyCount = stats.dispensedCount + stats.rejectedCount
-        PharmaTabStrip(
+        Column(modifier = Modifier.fillMaxSize()) {
+            PharmaPageHeader(
+                title = "الوصفات والخدمات الصيدلانية",
+                subtitle = "مراجعة الوصفات الافتراضية، التحقق من التوفر، وإرسالها للصرف عبر نقطة البيع",
+                leadingEmoji = WorkspaceModule.PRESCRIPTIONS.emoji,
+                statusBadge = {
+                    BusinessStatusChip(
+                        label = if (stats.approvedCount > 0) {
+                            "$activeQueueCount معلّقة • ${stats.approvedCount} جاهزة لـ POS"
+                        } else {
+                            "$activeQueueCount معلّقة"
+                        },
+                        tone = if (stats.approvedCount > 0) BusinessStatusTone.SUCCESS else BusinessStatusTone.INFO
+                    )
+                },
+                actions = {
+                    Button(
+                        onClick = { showCreateSheet = true },
+                        shape = PharmaTheme.shapes.small,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("rx_create_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("وصفة جديدة", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            )
+
+            PharmaTabStrip(
             tabs = RxTab.entries.map { tab ->
                 PharmaTabItem(
                     id = tab.name,
@@ -384,19 +411,19 @@ fun PrescriptionsWorkspaceScreen(
                                     onRowClick = { rx -> selectedRxId = rx.id },
                                     columns = listOf(
                                         PharmaTableColumn("الوصفة", weight = 1.2f) { rx ->
-                                            Column {
-                                                Text(rx.rxNumber, style = PharmaNumericStyles.tableAmount)
-                                                Text(rx.dateLabel, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(rx.rxNumber, style = PharmaNumericStyles.tableAmount, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(rx.dateLabel, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         },
                                         PharmaTableColumn("المريض (افتراضي)", weight = 1.4f) { rx ->
-                                            Column {
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(rx.patientAlias, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(rx.doctorName, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                                                Text(rx.doctorName, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         },
                                         PharmaTableColumn("الأصناف", weight = 0.6f, alignEnd = true) { rx ->
-                                            Text(rx.lines.size.toString(), style = PharmaNumericStyles.tableAmount)
+                                            Text(rx.lines.size.toString(), style = PharmaNumericStyles.tableAmount, maxLines = 1)
                                         },
                                         PharmaTableColumn("الحالة", weight = 1.0f, alignEnd = true) { rx ->
                                             BusinessStatusChip(rx.status.labelAr, prescriptionTone(rx.status))
@@ -404,13 +431,25 @@ fun PrescriptionsWorkspaceScreen(
                                     ),
                                     compactRowContent = { rx ->
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text("${rx.rxNumber} • ${rx.patientAlias}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text("${rx.doctorName} • ${rx.lines.size} أصناف", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    "${rx.rxNumber} • ${rx.patientAlias}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    "${rx.doctorName} • ${rx.lines.size} أصناف • ${rx.dateLabel}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = scheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                             }
                                             BusinessStatusChip(rx.status.labelAr, prescriptionTone(rx.status))
                                         }
@@ -465,6 +504,7 @@ fun PrescriptionsWorkspaceScreen(
             }
         }
     }
+    }
 
     if (showCreateSheet) {
         CreatePrescriptionSheet(
@@ -503,6 +543,7 @@ fun PrescriptionsWorkspaceScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PrescriptionDetailPanel(
     rx: SimPrescription,
@@ -521,7 +562,7 @@ private fun PrescriptionDetailPanel(
 
     Column(
         modifier = Modifier.fillMaxWidth().testTag("rx_detail_panel"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DocumentPreviewSurface(
             documentType = "وصفة طبية افتراضية",
@@ -530,10 +571,26 @@ private fun PrescriptionDetailPanel(
             headerSubtitle = "${rx.clinicName} • ${rx.doctorName}",
             stampText = rx.status.labelAr
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("المريض (افتراضي): ${rx.patientAlias}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                    Text("العمر التقريبي: ${rx.patientAgeLabel}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "المريض (افتراضي): ${rx.patientAlias}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "العمر التقريبي: ${rx.patientAgeLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 BusinessStatusChip(rx.status.labelAr, prescriptionTone(rx.status))
             }
@@ -546,60 +603,114 @@ private fun PrescriptionDetailPanel(
             }
 
             HorizontalDivider(color = extended.divider)
-            Text("الأدوية الموصوفة (${rx.lines.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "الأدوية الموصوفة (${rx.lines.size})",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
 
             rx.lines.forEach { line ->
                 val avail = SimulationSelectors.sellableStockFor(state, line.medicineId)
                 val sufficient = avail >= line.quantityPacks
                 Surface(
                     shape = PharmaTheme.shapes.small,
-                    color = extended.subtleSurface.copy(alpha = 0.6f),
-                    border = BorderStroke(1.dp, extended.divider),
+                    color = extended.subtleSurface.copy(alpha = 0.7f),
+                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("${medName(line.medicineId)} × ${line.quantityPacks}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${medName(line.medicineId)} × ${line.quantityPacks}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
                             BusinessStatusChip(
                                 if (sufficient) "متاح: $avail" else "نقص: $avail",
                                 if (sufficient) BusinessStatusTone.SUCCESS else BusinessStatusTone.CRITICAL
                             )
                         }
-                        Text("الجرعة الافتراضية: ${line.dosageInstructions}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                        Text(
+                            "الجرعة الافتراضية: ${line.dosageInstructions}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant
+                        )
                     }
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("القيمة التقديرية عند الصرف", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                Text(SimulationCalculators.formatIqd(estimatedTotal), style = PharmaNumericStyles.tableAmount, color = scheme.primary)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = PharmaTheme.shapes.small,
+                color = scheme.primaryContainer.copy(alpha = 0.24f),
+                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.22f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "القيمة التقديرية عند الصرف",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        SimulationCalculators.formatIqd(estimatedTotal),
+                        style = PharmaNumericStyles.tableAmount,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                        maxLines = 1
+                    )
+                }
             }
 
             if (rx.reviewNote.isNotBlank()) {
-                Text("ملاحظة المراجعة: ${rx.reviewNote}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                Text(
+                    "ملاحظة المراجعة: ${rx.reviewNote}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
             }
         }
 
         StructuredFormSection(title = "إجراءات دورة الوصفة") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (rx.status == SimPrescriptionStatus.NEW) {
-                    OutlinedButton(
-                        onClick = onStartReview,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("rx_start_review_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.RateReview,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("بدء المراجعة", maxLines = 1)
+            if (rx.status == SimPrescriptionStatus.NEW || rx.status == SimPrescriptionStatus.UNDER_REVIEW) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (rx.status == SimPrescriptionStatus.NEW) {
+                        OutlinedButton(
+                            onClick = onStartReview,
+                            shape = PharmaTheme.shapes.small,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("rx_start_review_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RateReview,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("بدء المراجعة", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                }
-                if (rx.status == SimPrescriptionStatus.NEW || rx.status == SimPrescriptionStatus.UNDER_REVIEW) {
                     Button(
                         onClick = onApprove,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("rx_approve_button")
+                        shape = PharmaTheme.shapes.small,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("rx_approve_button")
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
@@ -607,7 +718,7 @@ private fun PrescriptionDetailPanel(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("اعتماد", maxLines = 1)
+                        Text("اعتماد", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -615,6 +726,7 @@ private fun PrescriptionDetailPanel(
             if (rx.status == SimPrescriptionStatus.APPROVED) {
                 Button(
                     onClick = onSendToPos,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rx_send_to_pos_button")
                 ) {
                     Icon(
@@ -623,25 +735,27 @@ private fun PrescriptionDetailPanel(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("إرسال الأدوية المعتمدة إلى نقطة البيع POS")
+                    Text("إرسال الأدوية المعتمدة إلى نقطة البيع POS", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
             if (rx.status == SimPrescriptionStatus.NEW || rx.status == SimPrescriptionStatus.UNDER_REVIEW || rx.status == SimPrescriptionStatus.APPROVED) {
                 OutlinedButton(
                     onClick = onReject,
+                    shape = PharmaTheme.shapes.small,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = extended.critical),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rx_reject_button")
                 ) {
-                    Text("رفض الوصفة مع ذكر السبب")
+                    Text("رفض الوصفة مع ذكر السبب", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
             OutlinedButton(
                 onClick = onBackToList,
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Text("العودة لقائمة الوصفات")
+                Text("العودة لقائمة الوصفات", maxLines = 1)
             }
         }
     }

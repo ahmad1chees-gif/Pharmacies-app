@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -515,7 +517,8 @@ fun SimulationControlSheet(
     onRequestResetDemo: () -> Unit,
     onDismiss: () -> Unit,
     motionPreference: MotionPreference = MotionPreference.AUTO,
-    onSelectMotionPreference: (MotionPreference) -> Unit = {}
+    onSelectMotionPreference: (MotionPreference) -> Unit = {},
+    onSwitchSystem: (() -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -622,6 +625,23 @@ fun SimulationControlSheet(
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
+            if (onSwitchSystem != null) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onSwitchSystem()
+                    },
+                    shape = PharmaTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("control_sheet_switch_system_button")
+                ) {
+                    Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text("تبديل النظام (العودة للبوابة)", maxLines = 1)
+                }
+            }
             Button(
                 onClick = {
                     onDismiss()

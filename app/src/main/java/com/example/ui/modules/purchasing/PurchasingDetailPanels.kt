@@ -9,6 +9,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -78,6 +79,7 @@ import com.example.ui.components.EmptyState
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.MasterDetailPane
 import com.example.ui.components.PharmaDataTable
+import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaTableColumn
 import com.example.ui.components.StructuredFormSection
 
@@ -123,10 +125,12 @@ fun PoDetailPanel(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PoStatusBadge(status = po.status)
+            Box(modifier = Modifier.weight(1f)) {
+                PoStatusBadge(status = po.status)
+            }
             IconButton(onClick = onClose) {
                 Icon(Icons.Filled.Close, contentDescription = "إغلاق")
             }
@@ -180,13 +184,13 @@ fun PoDetailPanel(
                     val grnPaid = grn.lines.sumOf { it.receivedPaidPacks }
                     val grnFoc = grn.lines.sumOf { it.receivedFocPacks }
                     Surface(
-                        shape = PharmaTheme.shapes.extraSmall,
-                        color = extended.subtleSurface.copy(alpha = 0.6f),
-                        border = BorderStroke(0.5.dp, extended.divider),
+                        shape = PharmaTheme.shapes.small,
+                        color = extended.subtleSurface.copy(alpha = 0.65f),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clip(PharmaTheme.shapes.extraSmall)
+                            .clip(PharmaTheme.shapes.small)
                             .clickable { onOpenGrn(grn.id) }
                             .testTag("po_open_grn_${grn.id}")
                     ) {
@@ -252,13 +256,15 @@ fun PoDetailPanel(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = linkedInvoice.note.ifBlank { "فاتورة ذمة دائنة مسجلة" },
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     PurchasingIconStatusPill(
@@ -303,23 +309,39 @@ fun PoDetailPanel(
                             modifier = Modifier.testTag("po_invoice_paid_amount")
                         )
                     }
-                    Row(
+                    val hasRemaining = invoicePaymentSummary.remainingIqd > 0
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        shape = PharmaTheme.shapes.small,
+                        color = if (hasRemaining) extended.criticalContainer.copy(alpha = 0.25f) else extended.successContainer.copy(alpha = 0.25f),
+                        border = BorderStroke(
+                            PharmaTheme.elevation.hairlineWidth,
+                            if (hasRemaining) extended.critical.copy(alpha = 0.24f) else extended.success.copy(alpha = 0.24f)
+                        )
                     ) {
-                        Text(
-                            text = "المتبقي من الفاتورة",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = SimulationCalculators.formatIqd(invoicePaymentSummary.remainingIqd),
-                            style = PharmaNumericStyles.tableAmount,
-                            fontWeight = FontWeight.Bold,
-                            color = if (invoicePaymentSummary.remainingIqd > 0) extended.critical else extended.success,
-                            modifier = Modifier.testTag("po_invoice_remaining_amount")
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "المتبقي من الفاتورة",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = SimulationCalculators.formatIqd(invoicePaymentSummary.remainingIqd),
+                                style = PharmaNumericStyles.tableAmount,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasRemaining) extended.critical else extended.success,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("po_invoice_remaining_amount")
+                            )
+                        }
                     }
                     if (invoicePaymentSummary.remainingIqd > 0 && supplierOutstandingIqd < invoicePaymentSummary.remainingIqd) {
                         Text(
@@ -333,30 +355,41 @@ fun PoDetailPanel(
         }
 
         HorizontalDivider(color = extended.divider)
-        Row(
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            shape = PharmaTheme.shapes.small,
+            color = scheme.primaryContainer.copy(alpha = 0.22f),
+            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.22f))
         ) {
-            Column {
-                Text("إجمالي قيمة الطلب", style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("إجمالي قيمة الطلب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "${po.totalOrderedPaidPacks} مدفوع + ${po.totalOrderedFocPacks} FOC",
+                        style = PharmaNumericStyles.tableCell,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
                 Text(
-                    text = "${po.totalOrderedPaidPacks} مدفوع + ${po.totalOrderedFocPacks} FOC",
-                    style = PharmaNumericStyles.tableCell,
-                    color = scheme.onSurfaceVariant
+                    text = SimulationCalculators.formatIqd(po.totalOrderedCostIqd),
+                    style = PharmaNumericStyles.kpiValue,
+                    color = scheme.primary,
+                    maxLines = 1
                 )
             }
-            Text(
-                text = SimulationCalculators.formatIqd(po.totalOrderedCostIqd),
-                style = PharmaNumericStyles.kpiValue,
-                color = scheme.primary
-            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canReceive) {
                 Button(
                     onClick = onReceive,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -368,12 +401,13 @@ fun PoDetailPanel(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.size(6.dp))
-                    Text("استلام بضاعة (GRN)")
+                    Text("استلام بضاعة (GRN)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (canInvoice) {
                 Button(
                     onClick = onInvoice,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -385,12 +419,13 @@ fun PoDetailPanel(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.size(6.dp))
-                    Text("إصدار فاتورة مورد تجريبية")
+                    Text("إصدار فاتورة مورد تجريبية", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (canPayInvoice) {
                 Button(
                     onClick = { onPayInvoice?.invoke() },
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -402,12 +437,13 @@ fun PoDetailPanel(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.size(6.dp))
-                    Text("سداد هذه الفاتورة")
+                    Text("سداد هذه الفاتورة", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onOpenInventory,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -423,6 +459,7 @@ fun PoDetailPanel(
                 if (canCancel) {
                     OutlinedButton(
                         onClick = onCancel,
+                        shape = PharmaTheme.shapes.small,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = extended.critical),
                         modifier = Modifier
                             .weight(1f)
@@ -593,13 +630,14 @@ fun SuppliersSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(vertical = 2.dp)
                                 .testTag("sup_row_${s.id}"),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(s.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${s.city} • توريد ${s.leadTimeDays} يوم", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                Text("${s.city} • توريد ${s.leadTimeDays} يوم", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             PurchasingIconStatusPill(
                                 label = if (due > 0) SimulationCalculators.formatIqd(due) else "مسدد",
@@ -788,26 +826,17 @@ fun SupplierDetailPanel(
         }
 
         if (unallocatedPaymentsIqd > 0) {
-            Surface(
-                shape = PharmaTheme.shapes.extraSmall,
-                color = extended.warningContainer.copy(alpha = 0.6f),
-                border = BorderStroke(0.5.dp, extended.warning.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("sup_unallocated_payments_banner")
-            ) {
-                Text(
-                    text = "دفعات عامة غير مخصصة على فواتير: ${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)} — تُخصم من رصيد المورد الكلي دون نسبتها لفاتورة بعينها.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = extended.onWarningContainer,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
+            PharmaInlineBanner(
+                message = "دفعات عامة غير مخصصة على فواتير: ${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)} — تُخصم من رصيد المورد الكلي دون نسبتها لفاتورة بعينها.",
+                tone = BusinessStatusTone.WARNING,
+                modifier = Modifier.testTag("sup_unallocated_payments_banner")
+            )
         }
 
         Button(
             onClick = onRecordPayment,
             enabled = outstandingIqd > 0,
+            shape = PharmaTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -819,7 +848,7 @@ fun SupplierDetailPanel(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.size(6.dp))
-            Text("تسجيل سداد نقدي للمورد")
+            Text("تسجيل سداد نقدي للمورد", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         HorizontalDivider(color = extended.divider)
@@ -834,23 +863,30 @@ fun SupplierDetailPanel(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 linkedPos.forEach { po ->
                     Surface(
-                        shape = PharmaTheme.shapes.extraSmall,
-                        color = extended.subtleSurface.copy(alpha = 0.6f),
-                        border = BorderStroke(0.5.dp, extended.divider),
+                        shape = PharmaTheme.shapes.small,
+                        color = extended.subtleSurface.copy(alpha = 0.65f),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clip(PharmaTheme.shapes.extraSmall)
+                            .clip(PharmaTheme.shapes.small)
                             .clickable { onOpenPo(po.id) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(po.poNumber, style = PharmaNumericStyles.tableAmount, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                po.poNumber,
+                                style = PharmaNumericStyles.tableAmount,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 PoStatusBadge(status = po.status)
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "فتح الطلب", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))

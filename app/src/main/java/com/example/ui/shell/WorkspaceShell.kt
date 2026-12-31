@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.LocalPharmacy
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DrawerValue
@@ -54,6 +55,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -137,7 +139,8 @@ fun WorkspaceShell(
     onSelectTheme: (ThemePreference) -> Unit,
     modifier: Modifier = Modifier,
     motionPreference: MotionPreference = MotionPreference.AUTO,
-    onSelectMotionPreference: (MotionPreference) -> Unit = {}
+    onSelectMotionPreference: (MotionPreference) -> Unit = {},
+    onSwitchSystem: (() -> Unit)? = null
 ) {
     val store = appContainer.simulationStore
     val simState by store.state.collectAsStateWithLifecycle()
@@ -619,7 +622,8 @@ fun WorkspaceShell(
                             currentModule = currentModule,
                             expanded = sidebarExpanded,
                             badgeCountFor = badgeCountFor,
-                            onSelectModule = navigateTo
+                            onSelectModule = navigateTo,
+                            onSwitchSystem = onSwitchSystem
                         )
                         VerticalDivider(color = PharmaTheme.extendedColors.divider)
                     } else if (isMedium) {
@@ -651,7 +655,13 @@ fun WorkspaceShell(
                         DrawerModuleList(
                             currentModule = currentModule,
                             badgeCountFor = badgeCountFor,
-                            onSelectModule = navigateTo
+                            onSelectModule = navigateTo,
+                            onSwitchSystem = onSwitchSystem?.let { switchFn ->
+                                {
+                                    scope.launch { drawerState.close() }
+                                    switchFn()
+                                }
+                            }
                         )
                     }
                 }
@@ -697,7 +707,8 @@ fun WorkspaceShell(
             onRequestResetDemo = { showResetConfirm = true },
             onDismiss = { showControlSheet = false },
             motionPreference = motionPreference,
-            onSelectMotionPreference = onSelectMotionPreference
+            onSelectMotionPreference = onSelectMotionPreference,
+            onSwitchSystem = onSwitchSystem
         )
     }
 
@@ -1199,7 +1210,8 @@ private fun WorkspaceSidebar(
     currentModule: WorkspaceModule,
     expanded: Boolean,
     badgeCountFor: (WorkspaceModule) -> Int,
-    onSelectModule: (WorkspaceModule) -> Unit
+    onSelectModule: (WorkspaceModule) -> Unit,
+    onSwitchSystem: (() -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -1287,6 +1299,45 @@ private fun WorkspaceSidebar(
                 }
             }
         }
+        if (onSwitchSystem != null) {
+            HorizontalDivider(color = extended.divider)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (expanded) {
+                    OutlinedButton(
+                        onClick = onSwitchSystem,
+                        shape = PharmaTheme.shapes.small,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("ws_sidebar_switch_system")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SwapHoriz,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("تبديل النظام", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else {
+                    IconButton(
+                        onClick = onSwitchSystem,
+                        modifier = Modifier.testTag("ws_sidebar_switch_system")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SwapHoriz,
+                            contentDescription = "تبديل النظام",
+                            tint = scheme.primary
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1294,7 +1345,8 @@ private fun WorkspaceSidebar(
 private fun DrawerModuleList(
     currentModule: WorkspaceModule,
     badgeCountFor: (WorkspaceModule) -> Int,
-    onSelectModule: (WorkspaceModule) -> Unit
+    onSelectModule: (WorkspaceModule) -> Unit,
+    onSwitchSystem: (() -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -1351,6 +1403,25 @@ private fun DrawerModuleList(
                     badgeCount = badgeCountFor(module),
                     onClick = { onSelectModule(module) }
                 )
+            }
+        }
+        if (onSwitchSystem != null) {
+            HorizontalDivider(color = extended.divider, modifier = Modifier.padding(vertical = 6.dp))
+            OutlinedButton(
+                onClick = onSwitchSystem,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("ws_drawer_switch_system")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.SwapHoriz,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("تبديل النظام (البوابة)", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

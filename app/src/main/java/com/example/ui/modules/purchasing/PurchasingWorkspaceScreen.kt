@@ -59,6 +59,7 @@ import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimGoodsReceipt
 import com.example.simulation.model.SimPurchaseOrderStatus
 import com.example.simulation.model.SimulationState
+import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ConfirmationDialog
 import com.example.ui.components.ContextualOriginBar
@@ -230,11 +231,23 @@ fun PurchasingWorkspaceScreen(
             PharmaPageHeader(
                 title = "المشتريات والموردون",
                 subtitle = "دورة PO ← GRN (شاملة FOC) ← فاتورة المورد ← السداد تنعكس على المخزون والمالية",
-                icon = WorkspaceModule.PURCHASING.icon,
+                leadingEmoji = WorkspaceModule.PURCHASING.emoji,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                statusBadge = {
+                    val activePending = openPosCount + partialPosCount
+                    BusinessStatusChip(
+                        label = if (activePending > 0) {
+                            "$activePending بانتظار الاستلام"
+                        } else {
+                            "${state.purchaseOrders.size} طلب • ${state.suppliers.size} مورد"
+                        },
+                        tone = if (activePending > 0) BusinessStatusTone.WARNING else BusinessStatusTone.SUCCESS
+                    )
+                },
                 actions = {
                     Button(
                         onClick = { showCreatePoSheet = true },
+                        shape = PharmaTheme.shapes.small,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("po_create_button")
@@ -245,7 +258,7 @@ fun PurchasingWorkspaceScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.size(4.dp))
-                        Text("طلب شراء", maxLines = 1)
+                        Text("طلب شراء", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             )
@@ -481,6 +494,8 @@ private fun OrdersSection(
                             Text(
                                 it.poNumber,
                                 style = PharmaNumericStyles.tableAmount,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("po_row_${it.poNumber}")
                             )
                         },
@@ -493,10 +508,10 @@ private fun OrdersSection(
                             )
                         },
                         PharmaTableColumn("مدفوع / FOC", weight = 1f) {
-                            Text("${it.totalOrderedPaidPacks} + ${it.totalOrderedFocPacks}", style = PharmaNumericStyles.tableCell)
+                            Text("${it.totalOrderedPaidPacks} + ${it.totalOrderedFocPacks}", style = PharmaNumericStyles.tableCell, maxLines = 1)
                         },
                         PharmaTableColumn("القيمة", weight = 1f, alignEnd = true) {
-                            Text(SimulationCalculators.formatIqd(it.totalOrderedCostIqd), style = PharmaNumericStyles.tableAmount)
+                            Text(SimulationCalculators.formatIqd(it.totalOrderedCostIqd), style = PharmaNumericStyles.tableAmount, maxLines = 1)
                         },
                         PharmaTableColumn("الحالة", weight = 1.25f, alignEnd = true) {
                             PoStatusBadge(status = it.status)
@@ -506,14 +521,15 @@ private fun OrdersSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(vertical = 2.dp)
                                 .testTag("po_row_${po.poNumber}"),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(po.poNumber, style = PharmaNumericStyles.tableAmount)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(po.poNumber, style = PharmaNumericStyles.tableAmount, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    "${supNameById[po.supplierId] ?: po.supplierId} • ${SimulationCalculators.formatIqd(po.totalOrderedCostIqd)}",
+                                    "${supNameById[po.supplierId] ?: po.supplierId} • ${po.totalOrderedPaidPacks}+${po.totalOrderedFocPacks} FOC • ${SimulationCalculators.formatIqd(po.totalOrderedCostIqd)}",
                                     style = PharmaNumericStyles.tableCell,
                                     color = scheme.onSurfaceVariant,
                                     maxLines = 1,

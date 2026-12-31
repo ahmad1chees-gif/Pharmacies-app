@@ -1,24 +1,30 @@
 package com.example.ui.modules.digitaloffice
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -36,6 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +89,7 @@ private enum class DigitalOfficeTab(val labelAr: String, val testTag: String) {
  * - POs, GRNs, Sale Invoices, Returns, Shift Reports, Prescriptions, Demo Expenses, and Virtual Memos.
  * - Zero fabricated operation documents, zero cloud upload, zero e-signature, zero external sync.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DigitalOfficeWorkspaceScreen(
     state: SimulationState,
@@ -176,30 +186,49 @@ fun DigitalOfficeWorkspaceScreen(
         res
     }
 
-    Column(
+    val ambientWash = remember(extended) {
+        Brush.verticalGradient(colors = listOf(extended.ambientGlow, Color.Transparent))
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("workspace_module_sec_09")
     ) {
-        PharmaPageHeader(
-            title = "المكتب الرقمي",
-            subtitle = "مستعرض المستندات المشتقة من المحاكاة، سجل النشاط، والمذكرات الداخلية",
-            icon = WorkspaceModule.DIGITAL_OFFICE.icon,
-            actions = {
-                Button(
-                    onClick = { showAddNoteDialog = true },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("office_add_note_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("مذكرة جديدة", maxLines = 1)
-                }
-            }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .background(ambientWash)
         )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            PharmaPageHeader(
+                title = "المكتب الرقمي",
+                subtitle = "مستعرض المستندات المشتقة من المحاكاة، سجل النشاط، والمذكرات الداخلية",
+                leadingEmoji = WorkspaceModule.DIGITAL_OFFICE.emoji,
+                statusBadge = {
+                    BusinessStatusChip(
+                        label = "${stats.totalCount} مستند • ${state.officeNotes.size} مذكرة",
+                        tone = BusinessStatusTone.INFO
+                    )
+                },
+                actions = {
+                    Button(
+                        onClick = { showAddNoteDialog = true },
+                        shape = PharmaTheme.shapes.small,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("office_add_note_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("مذكرة جديدة", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            )
 
         PharmaTabStrip(
             tabs = DigitalOfficeTab.entries.map { tab ->
@@ -255,17 +284,18 @@ fun DigitalOfficeWorkspaceScreen(
                 DigitalOfficeTab.DOCUMENTS -> {
                     // Compact document status distribution strip (shown on Documents tab only)
                     item {
-                        LazyRow(
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("office_status_strip")
                         ) {
-                            item { BusinessStatusChip("الكل: ${stats.totalCount}", BusinessStatusTone.INFO) }
-                            item { BusinessStatusChip("مكتمل: ${stats.completedCount}", BusinessStatusTone.SUCCESS) }
-                            item { BusinessStatusChip("معتمد: ${stats.approvedCount}", BusinessStatusTone.INFO) }
-                            item { BusinessStatusChip("مسودة: ${stats.draftCount}", BusinessStatusTone.WARNING) }
-                            item { BusinessStatusChip("ملغي: ${stats.cancelledCount}", BusinessStatusTone.CRITICAL) }
+                            BusinessStatusChip("الكل: ${stats.totalCount}", BusinessStatusTone.INFO)
+                            BusinessStatusChip("مكتمل: ${stats.completedCount}", BusinessStatusTone.SUCCESS)
+                            BusinessStatusChip("معتمد: ${stats.approvedCount}", BusinessStatusTone.INFO)
+                            BusinessStatusChip("مسودة: ${stats.draftCount}", BusinessStatusTone.WARNING)
+                            BusinessStatusChip("ملغي: ${stats.cancelledCount}", BusinessStatusTone.CRITICAL)
                         }
                     }
                     item {
@@ -275,7 +305,7 @@ fun DigitalOfficeWorkspaceScreen(
                             border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                             tonalElevation = PharmaTheme.elevation.card
                         ) {
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TableToolbar(
                                     searchQuery = query,
                                     onSearchChange = { query = it },
@@ -286,28 +316,35 @@ fun DigitalOfficeWorkspaceScreen(
                                     onSelectFilter = { typeFilter = it },
                                     searchTag = "office_search_input"
                                 )
-                                LazyRow(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                HorizontalDivider(color = extended.divider.copy(alpha = 0.6f))
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp)
+                                        .padding(top = 4.dp, bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp)
                                 ) {
-                                    items(listOf("ALL" to "كل الحالات") + SimDocumentStatus.entries.map { it.name to it.labelAr }, key = { "st_${it.first}" }) { (key, label) ->
+                                    (listOf("ALL" to "كل الحالات") + SimDocumentStatus.entries.map { it.name to it.labelAr }).forEach { (key, label) ->
                                         FilterChip(
                                             selected = statusFilter == key,
                                             onClick = { statusFilter = key },
-                                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        )
-                                    }
-                                    items(SimDocumentSort.entries, key = { "sort_${it.name}" }) { s ->
-                                        FilterChip(
-                                            selected = sortMode == s,
-                                            onClick = { sortName = s.name },
-                                            label = { Text("فرز: ${s.labelAr}", style = MaterialTheme.typography.labelSmall) },
+                                            label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = scheme.primaryContainer,
                                                 selectedLabelColor = scheme.primary
-                                            ),
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            )
+                                        )
+                                    }
+                                    SimDocumentSort.entries.forEach { s ->
+                                        FilterChip(
+                                            selected = sortMode == s,
+                                            onClick = { sortName = s.name },
+                                            label = { Text("فرز: ${s.labelAr}", style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = extended.infoContainer,
+                                                selectedLabelColor = extended.onInfoContainer
+                                            )
                                         )
                                     }
                                 }
@@ -327,22 +364,23 @@ fun DigitalOfficeWorkspaceScreen(
                                     onRowClick = { doc -> selectedDocId = doc.id },
                                     columns = listOf(
                                         PharmaTableColumn("الرقم / التاريخ", weight = 1.2f) { doc ->
-                                            Column {
-                                                Text(doc.docNumber, style = PharmaNumericStyles.tableAmount, maxLines = 1)
-                                                Text(doc.dateLabel, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(doc.docNumber, style = PharmaNumericStyles.tableAmount, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(doc.dateLabel, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         },
                                         PharmaTableColumn("المستند والنوع", weight = 1.8f) { doc ->
-                                            Column {
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(doc.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(doc.type.labelAr, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                                Text(doc.type.labelAr, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         },
                                         PharmaTableColumn("القيمة", weight = 0.9f, alignEnd = true) { doc ->
                                             Text(
                                                 doc.amountIqd?.let { SimulationCalculators.formatIqd(it) } ?: "—",
                                                 style = PharmaNumericStyles.tableAmount,
-                                                color = if (doc.amountIqd != null) scheme.onSurface else scheme.onSurfaceVariant
+                                                color = if (doc.amountIqd != null) scheme.onSurface else scheme.onSurfaceVariant,
+                                                maxLines = 1
                                             )
                                         },
                                         PharmaTableColumn("الحالة", weight = 0.9f, alignEnd = true) { doc ->
@@ -351,13 +389,22 @@ fun DigitalOfficeWorkspaceScreen(
                                     ),
                                     compactRowContent = { doc ->
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text("${doc.docNumber} • ${doc.type.labelAr}", style = PharmaNumericStyles.tableAmount, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(doc.title, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(
+                                                    buildString {
+                                                        append(doc.title)
+                                                        doc.amountIqd?.let { append(" • ${SimulationCalculators.formatIqd(it)}") }
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = scheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                             }
                                             BusinessStatusChip(doc.status.labelAr, documentStatusTone(doc.status))
                                         }
@@ -426,20 +473,48 @@ fun DigitalOfficeWorkspaceScreen(
                             grouped.keys.filter { it !in preferredOrder }
                         orderedCategories.forEach { categoryLabel ->
                             val groupItems = grouped[categoryLabel].orEmpty().take(20)
+                            val (catIcon, catTone, catBg, catTint) = when (categoryLabel) {
+                                "حركة مخزون" -> arrayOf(Icons.Outlined.Inventory2, BusinessStatusTone.INFO, extended.infoContainer, extended.onInfoContainer)
+                                "قيد مالي" -> arrayOf(Icons.Outlined.Payments, BusinessStatusTone.SUCCESS, extended.successContainer, extended.onSuccessContainer)
+                                "مذكرة مكتب" -> arrayOf(Icons.Outlined.Description, BusinessStatusTone.WARNING, extended.warningContainer, extended.onWarningContainer)
+                                else -> arrayOf(Icons.Outlined.History, BusinessStatusTone.NEUTRAL, extended.subtleSurface, scheme.onSurfaceVariant)
+                            }
+                            val resolvedIcon = catIcon as androidx.compose.ui.graphics.vector.ImageVector
+                            val resolvedTone = catTone as BusinessStatusTone
+                            val resolvedBg = catBg as Color
+                            val resolvedTint = catTint as Color
+
                             item(key = "activity_group_$categoryLabel") {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(PharmaTheme.shapes.small)
+                                                .background(resolvedBg),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = resolvedIcon,
+                                                contentDescription = null,
+                                                tint = resolvedTint,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                         Text(
                                             text = categoryLabel,
                                             style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = scheme.onSurface
+                                            fontWeight = FontWeight.Bold,
+                                            color = scheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                        BusinessStatusChip("${groupItems.size} سجل", BusinessStatusTone.INFO)
+                                        BusinessStatusChip("${groupItems.size} سجل", resolvedTone)
                                     }
                                     PharmaDataTable(
                                         items = groupItems,
@@ -451,9 +526,28 @@ fun DigitalOfficeWorkspaceScreen(
                                                 val resolvedRef = remember(state, act.reference) {
                                                     formatSimulationReference(state, act.reference)
                                                 }
-                                                Column {
-                                                    Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text("المرجع: $resolvedRef", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(28.dp)
+                                                            .clip(PharmaTheme.shapes.small)
+                                                            .background(resolvedBg.copy(alpha = 0.65f)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = resolvedIcon,
+                                                            contentDescription = null,
+                                                            tint = resolvedTint,
+                                                            modifier = Modifier.size(15.dp)
+                                                        )
+                                                    }
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text("المرجع: $resolvedRef", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
                                                 }
                                             },
                                             PharmaTableColumn("التفصيل", weight = 1.5f) { act ->
@@ -464,9 +558,36 @@ fun DigitalOfficeWorkspaceScreen(
                                             val resolvedRef = remember(state, act.reference) {
                                                 formatSimulationReference(state, act.reference)
                                             }
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text("$resolvedRef • ${act.detail}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.Top
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(PharmaTheme.shapes.small)
+                                                        .background(resolvedBg.copy(alpha = 0.65f)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = resolvedIcon,
+                                                        contentDescription = null,
+                                                        tint = resolvedTint,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(act.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                    Text(
+                                                        "المرجع: $resolvedRef",
+                                                        style = PharmaNumericStyles.badge,
+                                                        color = scheme.primary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(act.detail, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                }
                                             }
                                         }
                                     )
@@ -488,30 +609,61 @@ fun DigitalOfficeWorkspaceScreen(
                                 selectedDocId = "doc_note_${note.id}"
                             },
                             columns = listOf(
-                                PharmaTableColumn("الرقم", weight = 1.0f) { n -> Text(n.noteNumber, style = PharmaNumericStyles.tableAmount) },
+                                PharmaTableColumn("الرقم", weight = 1.0f) { n ->
+                                    Text(n.noteNumber, style = PharmaNumericStyles.tableAmount, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                },
                                 PharmaTableColumn("العنوان والمحتوى", weight = 2.0f) { n ->
-                                    Column {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(n.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(n.body, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                 },
                                 PharmaTableColumn("المرجع", weight = 1.0f, alignEnd = true) { n ->
-                                    Text(n.relatedDocRef ?: n.categoryLabel, style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                                    Text(n.relatedDocRef ?: n.categoryLabel, style = MaterialTheme.typography.labelSmall, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             ),
                             compactRowContent = { n ->
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(n.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(n.noteNumber, style = PharmaNumericStyles.tableCell, color = scheme.primary)
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            n.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            n.noteNumber,
+                                            style = PharmaNumericStyles.tableCell,
+                                            color = scheme.primary,
+                                            maxLines = 1
+                                        )
                                     }
                                     Text(n.body, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        BusinessStatusChip(n.categoryLabel, BusinessStatusTone.INFO)
+                                        n.relatedDocRef?.let { ref ->
+                                            BusinessStatusChip(ref, BusinessStatusTone.NEUTRAL)
+                                        }
+                                    }
                                 }
                             }
                         )
                     }
                 }
             }
+        }
         }
     }
 

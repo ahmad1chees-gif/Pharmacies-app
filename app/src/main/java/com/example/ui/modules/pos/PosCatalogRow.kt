@@ -66,7 +66,7 @@ internal fun PosCatalogWideRow(
             ) {
                 Text(
                     text = med.tradeName,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -87,19 +87,21 @@ internal fun PosCatalogWideRow(
                 med = med,
                 isNearExpiry = isNearExpiry
             )
-            DemoBarcodeCatalog.barcodeFor(med.id)?.let { demoCode ->
-                Text(
-                    text = "باركود: $demoCode",
-                    style = PharmaNumericStyles.tableCell,
-                    color = extended.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                DemoBarcodeCatalog.barcodeFor(med.id)?.let { demoCode ->
+                    Text(
+                        text = "باركود: $demoCode",
+                        style = PharmaNumericStyles.tableCell,
+                        color = extended.textTertiary.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 IconButton(
                     onClick = { onOpenMedicine(med.id) },
                     modifier = Modifier.testTag("pos_med_info_${med.id}")
@@ -108,7 +110,7 @@ internal fun PosCatalogWideRow(
                         imageVector = Icons.Outlined.Medication,
                         contentDescription = "تفاصيل الدواء ${med.tradeName}",
                         tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 IconButton(
@@ -119,7 +121,7 @@ internal fun PosCatalogWideRow(
                         imageVector = Icons.Outlined.Inventory2,
                         contentDescription = "دفعات المخزون لـ ${med.tradeName}",
                         tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -131,7 +133,9 @@ internal fun PosCatalogWideRow(
         ) {
             Text(
                 text = SimulationCalculators.formatIqd(med.salePriceIqd),
-                style = PharmaNumericStyles.tableAmount
+                style = PharmaNumericStyles.tableAmount,
+                fontWeight = FontWeight.Bold,
+                color = if (avail > 0) scheme.primary else scheme.onSurfaceVariant
             )
             Text(
                 text = "/ ${med.unitSpec.packName}",
@@ -205,7 +209,7 @@ internal fun PosCatalogCompactRow(
             ) {
                 Text(
                     text = med.tradeName,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -222,28 +226,58 @@ internal fun PosCatalogCompactRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = "${SimulationCalculators.formatIqd(med.salePriceIqd)} / ${med.unitSpec.packName} • متاح للبيع: $avail",
-                style = PharmaNumericStyles.tableCell,
-                color = if (avail > 0) scheme.primary else extended.critical
-            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = SimulationCalculators.formatIqd(med.salePriceIqd),
+                        style = PharmaNumericStyles.tableAmount,
+                        fontWeight = FontWeight.Bold,
+                        color = if (avail > 0) scheme.primary else scheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "/ ${med.unitSpec.packName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = "متاح: $avail",
+                    style = PharmaNumericStyles.badge,
+                    color = when {
+                        avail == 0 -> extended.critical
+                        avail <= med.reorderLevelPacks -> extended.warning
+                        else -> scheme.onSurfaceVariant
+                    },
+                    maxLines = 1
+                )
+            }
             PosSupportedBadgesRow(
                 med = med,
                 isNearExpiry = isNearExpiry
             )
-            DemoBarcodeCatalog.barcodeFor(med.id)?.let { demoCode ->
-                Text(
-                    text = "باركود: $demoCode",
-                    style = PharmaNumericStyles.tableCell,
-                    color = extended.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                DemoBarcodeCatalog.barcodeFor(med.id)?.let { demoCode ->
+                    Text(
+                        text = "باركود: $demoCode",
+                        style = PharmaNumericStyles.tableCell,
+                        color = extended.textTertiary.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 IconButton(
                     onClick = { onOpenMedicine(med.id) },
                     modifier = Modifier.testTag("pos_med_info_${med.id}")
@@ -252,7 +286,7 @@ internal fun PosCatalogCompactRow(
                         imageVector = Icons.Outlined.Medication,
                         contentDescription = "تفاصيل الدواء ${med.tradeName}",
                         tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 IconButton(
@@ -263,7 +297,7 @@ internal fun PosCatalogCompactRow(
                         imageVector = Icons.Outlined.Inventory2,
                         contentDescription = "دفعات المخزون لـ ${med.tradeName}",
                         tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

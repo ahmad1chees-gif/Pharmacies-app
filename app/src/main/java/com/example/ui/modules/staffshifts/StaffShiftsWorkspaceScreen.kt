@@ -1,23 +1,22 @@
 package com.example.ui.modules.staffshifts
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -38,6 +37,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -182,15 +183,27 @@ fun StaffShiftsWorkspaceScreen(
         res
     }
 
-    Column(
+    val ambientWash = remember(extended) {
+        Brush.verticalGradient(colors = listOf(extended.ambientGlow, Color.Transparent))
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("workspace_module_sec_08")
     ) {
-        PharmaPageHeader(
-            title = "الموظفون والورديات",
-            subtitle = "الوردية النشطة، الصندوق المتوقع، الجرد الأعمى، ودليل الأدوار المرجعي",
-            icon = WorkspaceModule.STAFF_SHIFTS.icon,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .background(ambientWash)
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            PharmaPageHeader(
+                title = "الموظفون والورديات",
+                subtitle = "الوردية النشطة، الصندوق المتوقع، الجرد الأعمى، ودليل الأدوار المرجعي",
+                leadingEmoji = WorkspaceModule.STAFF_SHIFTS.emoji,
             statusBadge = {
                 BusinessStatusChip(
                     label = activeShift?.let { "وردية مفتوحة • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
@@ -300,13 +313,26 @@ fun StaffShiftsWorkspaceScreen(
                                 title = "تفاصيل الوردية النشطة (${activeShift.shiftCode})",
                                 subtitle = "${activeShift.labelAr} • ${activeShift.pharmacistName}"
                             ) {
+                                ShiftHighlightMetricRow(
+                                    label = "النقد المتوقع في الصندوق",
+                                    value = SimulationCalculators.formatIqd(activeShiftReport.expectedCashIqd),
+                                    containerColor = scheme.primaryContainer.copy(alpha = 0.28f),
+                                    borderColor = scheme.primary.copy(alpha = 0.20f),
+                                    valueColor = scheme.primary,
+                                    emphasizeValue = true
+                                )
+                                ShiftHighlightMetricRow(
+                                    label = "مبيعات نقدية خلال الوردية",
+                                    value = SimulationCalculators.formatIqd(activeShiftReport.cashSalesIqd),
+                                    containerColor = extended.successContainer.copy(alpha = 0.28f),
+                                    borderColor = extended.success.copy(alpha = 0.18f),
+                                    valueColor = extended.success
+                                )
+                                HorizontalDivider(color = extended.divider)
                                 ShiftLineRow("الرصيد الافتتاحي", SimulationCalculators.formatIqd(activeShiftReport.openingCashIqd), scheme.onSurface)
-                                ShiftLineRow("مبيعات نقدية خلال الوردية", SimulationCalculators.formatIqd(activeShiftReport.cashSalesIqd), scheme.primary)
                                 ShiftLineRow("تحصيل ذمم عملاء (نقدي)", SimulationCalculators.formatIqd(activeShiftReport.customerCollectionsIqd), scheme.primary)
                                 ShiftLineRow("مرتجعات نقدية", SimulationCalculators.formatIqd(activeShiftReport.cashRefundsIqd), extended.critical)
                                 ShiftLineRow("مدفوعات موردين (نقدي)", SimulationCalculators.formatIqd(activeShiftReport.supplierPaymentsIqd), extended.critical)
-                                HorizontalDivider(color = extended.divider)
-                                ShiftLineRow("النقد المتوقع في الصندوق", SimulationCalculators.formatIqd(activeShiftReport.expectedCashIqd), scheme.secondary)
                                 PharmaInlineBanner(
                                     message = "المصروفات التشغيلية التجريبية منفصلة عن درج النقد، ولا تُخصم ولا تدخل في حساب النقد المتوقع للوردية.",
                                     tone = BusinessStatusTone.INFO,
@@ -316,6 +342,7 @@ fun StaffShiftsWorkspaceScreen(
                                 Spacer(Modifier.size(4.dp))
                                 Button(
                                     onClick = { showBlindCloseDialog = true },
+                                    shape = PharmaTheme.shapes.small,
                                     colors = ButtonDefaults.buttonColors(containerColor = extended.critical),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_close_blind_button")
                                 ) {
@@ -325,7 +352,7 @@ fun StaffShiftsWorkspaceScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("إغلاق الوردية (جرد أعمى)")
+                                    Text("إغلاق الوردية (جرد أعمى)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         } else {
@@ -335,6 +362,7 @@ fun StaffShiftsWorkspaceScreen(
                             ) {
                                 Button(
                                     onClick = { showOpenDialog = true },
+                                    shape = PharmaTheme.shapes.small,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shift_open_button")
                                 ) {
                                     Icon(
@@ -343,7 +371,7 @@ fun StaffShiftsWorkspaceScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("فتح وردية جديدة")
+                                    Text("فتح وردية جديدة", maxLines = 1)
                                 }
                             }
                         }
@@ -387,11 +415,19 @@ fun StaffShiftsWorkspaceScreen(
                                 }
                             ),
                             compactRowContent = { sh ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${sh.shiftCode} • ${sh.labelAr}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                        val vText = sh.varianceIqd?.let { "فرق: ${SimulationCalculators.formatIqd(it)}" } ?: "نشطة الآن"
-                                        Text("${sh.pharmacistName} • $vText", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("${sh.shiftCode} • ${sh.labelAr}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        val vText = when (val v = sh.varianceIqd) {
+                                            null -> "نشطة الآن"
+                                            0 -> "مطابق (0 IQD)"
+                                            else -> "فرق: ${SimulationCalculators.formatIqd(v)}"
+                                        }
+                                        Text("${sh.pharmacistName} • $vText", style = MaterialTheme.typography.labelSmall, color = if (sh.varianceIqd != null && sh.varianceIqd != 0) extended.critical else scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                     BusinessStatusChip(
                                         sh.status.labelAr,
@@ -438,10 +474,14 @@ fun StaffShiftsWorkspaceScreen(
                                         }
                                     ),
                                     compactRowContent = { s ->
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(s.fullName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                                Text("${s.roleTitle} • ${s.scheduledShiftLabel}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                                Text(s.fullName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${s.roleTitle} • ${s.scheduledShiftLabel}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                             BusinessStatusChip(if (s.isOnRoster) "على الجدول" else "احتياطي", if (s.isOnRoster) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL)
                                         }
@@ -457,6 +497,7 @@ fun StaffShiftsWorkspaceScreen(
                                         Text("نطاق الصلاحيات المرجعي: ${staff.accessSummary}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                                         OutlinedButton(
                                             onClick = { selectedStaffId = null },
+                                            shape = PharmaTheme.shapes.small,
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                         ) { Text("العودة للدليل") }
                                     }
@@ -501,6 +542,7 @@ fun StaffShiftsWorkspaceScreen(
                     }
                 }
             }
+        }
         }
     }
 

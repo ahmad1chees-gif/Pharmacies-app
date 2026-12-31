@@ -208,7 +208,7 @@ fun InventoryWorkspaceScreen(
             PharmaPageHeader(
                 title = "إدارة المخزون والدفعات",
                 subtitle = "أوعية الكميات الأربعة (متاح، محجوز، تالف، معزول) وترتيب الصرف FEFO",
-                icon = WorkspaceModule.INVENTORY.icon,
+                leadingEmoji = WorkspaceModule.INVENTORY.emoji,
                 statusBadge = { BusinessStatusChip("${state.batches.size} دفعة", BusinessStatusTone.INFO) }
             )
 

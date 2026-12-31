@@ -112,12 +112,20 @@ fun PosShiftStatusStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = if (isShiftOpen) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
-                    contentDescription = null,
-                    tint = if (isShiftOpen) extended.onSuccessContainer else extended.onWarningContainer,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(statusColor.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isShiftOpen) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                        contentDescription = null,
+                        tint = if (isShiftOpen) extended.onSuccessContainer else extended.onWarningContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 Text(
                     text = activeShift?.let { "${it.labelAr} • ${it.shiftCode} • ${it.pharmacistName}" }
                         ?: "لا توجد وردية مفتوحة — يمكنك تجهيز السلة ثم فتح وردية لإتمام البيع",
@@ -263,7 +271,7 @@ fun PosCartSummaryTotalBox(
             .testTag("pos_cart_total_box"),
         shape = PharmaTheme.shapes.medium,
         color = Color.Transparent,
-        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.22f)),
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.30f)),
         tonalElevation = PharmaTheme.elevation.flat
     ) {
         Column(
@@ -348,7 +356,7 @@ fun PosCartSummaryTotalBox(
                     ) { value ->
                         Text(
                             text = value,
-                            style = PharmaNumericStyles.kpiValue,
+                            style = PharmaNumericStyles.kpiHero,
                             color = scheme.primary,
                             modifier = Modifier.testTag("pos_net_total")
                         )
@@ -356,7 +364,7 @@ fun PosCartSummaryTotalBox(
                 } else {
                     Text(
                         text = formattedNet,
-                        style = PharmaNumericStyles.kpiValue,
+                        style = PharmaNumericStyles.kpiHero,
                         color = scheme.primary,
                         modifier = Modifier.testTag("pos_net_total")
                     )
@@ -470,7 +478,8 @@ fun PosReceiptHeaderSuccess(
                     scaleY = sealScale.value
                 }
                 .clip(CircleShape)
-                .background(extended.successContainer),
+                .background(extended.successContainer)
+                .padding(2.dp),
             contentAlignment = Alignment.Center
         ) {
             Icon(

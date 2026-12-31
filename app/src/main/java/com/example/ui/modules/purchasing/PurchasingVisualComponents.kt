@@ -415,14 +415,14 @@ fun PoLineProgressCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = medicineName,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -466,6 +466,7 @@ fun PoLineProgressCard(
 /**
  * Upgraded Goods Receipt document preview card using [DocumentPreviewSurface] + [BatchExpiryBadge].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GrnDocumentCard(
     grn: SimGoodsReceipt,
@@ -500,27 +501,27 @@ fun GrnDocumentCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = medNameById[line.medicineId] ?: line.medicineId,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         BatchExpiryBadge(daysToExpiry = line.daysToExpiry)
                     }
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "دفعة ${line.batchNumber} • انتهاء ${line.expiryDateLabel}",
@@ -530,21 +531,22 @@ fun GrnDocumentCard(
                         Text(
                             text = "${line.receivedPaidPacks} + ${line.receivedFocPacks} FOC • فعالة ${SimulationCalculators.formatIqd(line.effectiveUnitCostIqd)}",
                             style = PharmaNumericStyles.tableCell,
+                            fontWeight = FontWeight.SemiBold,
                             color = scheme.primary
                         )
                     }
                     Surface(
-                        shape = PharmaTheme.shapes.extraSmall,
+                        shape = PharmaTheme.shapes.small,
                         color = extended.infoContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(0.5.dp, extended.info.copy(alpha = 0.3f)),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.info.copy(alpha = 0.3f)),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
-                            .clip(PharmaTheme.shapes.extraSmall)
+                            .clip(PharmaTheme.shapes.small)
                             .clickable { onOpenBatch(line.batchId) }
                             .testTag("grn_open_batch_${line.batchId}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -558,7 +560,9 @@ fun GrnDocumentCard(
                                 text = "عرض الدفعة ${line.batchNumber}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = extended.onInfoContainer
+                                color = extended.onInfoContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.size(2.dp))
                             Icon(
@@ -572,24 +576,33 @@ fun GrnDocumentCard(
                 }
                 HorizontalDivider(color = extended.divider)
             }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "إجمالي المستلم: $totalPaid + $totalFoc FOC",
-                style = PharmaNumericStyles.tableCell,
-                color = scheme.onSurfaceVariant
-            )
-                Text(
-                    text = "القيمة: ${SimulationCalculators.formatIqd(totalValueIqd)}",
-                    style = PharmaNumericStyles.tableAmount,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.primary
-                )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = PharmaTheme.shapes.small,
+                color = scheme.primaryContainer.copy(alpha = 0.20f),
+                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.20f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "إجمالي المستلم: $totalPaid + $totalFoc FOC",
+                        style = PharmaNumericStyles.tableCell,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "القيمة: ${SimulationCalculators.formatIqd(totalValueIqd)}",
+                        style = PharmaNumericStyles.tableAmount,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -630,29 +643,39 @@ fun SupplierLedgerEntryRow(
         modifier = modifier
             .fillMaxWidth()
             .testTag("sup_ledger_row_${entry.id}"),
-        shape = PharmaTheme.shapes.extraSmall,
-        color = extended.subtleSurface.copy(alpha = 0.5f),
-        border = BorderStroke(0.5.dp, extended.divider)
+        shape = PharmaTheme.shapes.small,
+        color = extended.subtleSurface.copy(alpha = 0.55f),
+        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = rowIcon,
-                contentDescription = null,
-                tint = if (isPayment) extended.success else scheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(PharmaTheme.shapes.small)
+                    .background(if (isPayment) extended.successContainer.copy(alpha = 0.7f) else extended.cardSurface),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = rowIcon,
+                    contentDescription = null,
+                    tint = if (isPayment) extended.success else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = if (isPayment) "سداد نقدي" else "فاتورة مورد (${linkedPoNumber ?: entry.id})",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitleText,

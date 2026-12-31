@@ -1,40 +1,42 @@
 package com.example.ui.modules.prescriptions
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,9 +46,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.designsystem.theme.PharmaTheme
 import com.example.simulation.action.PrescriptionLineRequest
@@ -57,6 +61,9 @@ import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.PharmaEmoji
 import com.example.ui.components.PharmaEmojiGlyph
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaModalBottomSheet
+import com.example.ui.components.PharmaSurfaceDefaults
 
 private data class DraftRxLine(
     val medicineId: String,
@@ -73,7 +80,7 @@ private val DraftRxLinesSaver = listSaver<List<DraftRxLine>, String>(
     }
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CreatePrescriptionSheet(
     medicines: List<SimMedicine>,
@@ -81,6 +88,7 @@ fun CreatePrescriptionSheet(
     onSubmit: (SimulationAction.CreatePrescription) -> SimActionResult
 ) {
     val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
     val rxDefaults = remember(medicines) { medicines.filter { it.requiresPrescription }.ifEmpty { medicines } }
 
     var patientAlias by rememberSaveable { mutableStateOf("") }
@@ -95,79 +103,154 @@ fun CreatePrescriptionSheet(
 
     var draftLines by rememberSaveable(stateSaver = DraftRxLinesSaver) { mutableStateOf(emptyList()) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
-    ) {
+    PharmaModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp)
+                .padding(bottom = 24.dp)
                 .testTag("rx_create_sheet"),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("تسجيل وصفة طبية افتراضية", style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    "تسجيل وصفة طبية افتراضية",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "إغلاق")
+                }
             }
-            Text(
-                "استخدم رموزاً أو أسماء افتراضية فقط — لا تُدخل بيانات مرضى حقيقية.",
-                style = MaterialTheme.typography.labelSmall,
-                color = extended.onWarningContainer
+
+            PharmaInlineBanner(
+                message = "استخدم رموزاً أو أسماء افتراضية فقط — لا تُدخل بيانات مرضى حقيقية.",
+                tone = BusinessStatusTone.WARNING
             )
 
-            OutlinedTextField(
-                value = patientAlias,
-                onValueChange = { patientAlias = it },
-                label = { Text("اسم/رمز المريض الافتراضي") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("rx_patient_input")
+            Text(
+                "بيانات المريض والطبيب (افتراضية)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = scheme.primary
             )
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = patientAlias,
+                    onValueChange = {
+                        patientAlias = it
+                        if (localError != null) localError = null
+                    },
+                    label = { Text("اسم/رمز المريض الافتراضي") },
+                    singleLine = true,
+                    shape = PharmaTheme.shapes.small,
+                    modifier = Modifier.weight(0.65f).testTag("rx_patient_input")
+                )
                 OutlinedTextField(
                     value = patientAge,
                     onValueChange = { patientAge = it },
-                    label = { Text("العمر التقريبي") },
+                    label = { Text("العمر") },
                     singleLine = true,
-                    modifier = Modifier.weight(0.45f)
+                    shape = PharmaTheme.shapes.small,
+                    modifier = Modifier.weight(0.35f)
                 )
-                OutlinedTextField(
-                    value = doctorName,
-                    onValueChange = { doctorName = it },
-                    label = { Text("اسم الطبيب الافتراضي") },
-                    singleLine = true,
-                    modifier = Modifier.weight(0.55f).testTag("rx_doctor_input")
-                )
-            }
-            OutlinedTextField(
-                value = clinicName,
-                onValueChange = { clinicName = it },
-                label = { Text("العيادة / الاختصاص") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            HorizontalDivider(color = extended.divider)
-            Text("إضافة دواء إلى الوصفة", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(medicines, key = { it.id }) { med ->
-                    FilterChip(
-                        selected = med.id == selectedMedId,
-                        onClick = { selectedMedId = med.id },
-                        label = { Text(med.tradeName.take(18), maxLines = 1) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
+                    value = doctorName,
+                    onValueChange = {
+                        doctorName = it
+                        if (localError != null) localError = null
+                    },
+                    label = { Text("اسم الطبيب الافتراضي") },
+                    singleLine = true,
+                    shape = PharmaTheme.shapes.small,
+                    modifier = Modifier.weight(0.52f).testTag("rx_doctor_input")
+                )
+                OutlinedTextField(
+                    value = clinicName,
+                    onValueChange = { clinicName = it },
+                    label = { Text("العيادة / الاختصاص") },
+                    singleLine = true,
+                    shape = PharmaTheme.shapes.small,
+                    modifier = Modifier.weight(0.48f)
+                )
+            }
+
+            HorizontalDivider(color = extended.divider)
+
+            Text(
+                "إضافة دواء إلى الوصفة",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = scheme.primary
+            )
+            if (medicines.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    medicines.forEach { med ->
+                        val selected = med.id == selectedMedId
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                selectedMedId = med.id
+                                if (localError != null) localError = null
+                            },
+                            label = {
+                                Text(
+                                    text = med.tradeName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.primary
+                            )
+                        )
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
                     value = qtyText,
-                    onValueChange = { qtyText = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        qtyText = it.filter(Char::isDigit)
+                        if (localError != null) localError = null
+                    },
                     label = { Text("العلب") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(0.3f)
                 )
@@ -176,6 +259,7 @@ fun CreatePrescriptionSheet(
                     onValueChange = { dosageText = it },
                     label = { Text("إرشادات الجرعة") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.weight(0.7f)
                 )
             }
@@ -191,6 +275,7 @@ fun CreatePrescriptionSheet(
                         localError = null
                     }
                 },
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rx_add_line_button")
             ) {
                 Icon(
@@ -199,28 +284,57 @@ fun CreatePrescriptionSheet(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(4.dp))
-                Text("إضافة الدواء للقائمة")
+                Text("إضافة الدواء للقائمة", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
 
             if (draftLines.isNotEmpty()) {
-                draftLines.forEachIndexed { idx, line ->
-                    val medName = medicines.firstOrNull { it.id == line.medicineId }?.tradeName ?: line.medicineId
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("$medName × ${line.quantityText}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                            Text(line.dosage, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = { draftLines = draftLines.filterIndexed { i, _ -> i != idx } }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Delete,
-                                contentDescription = "حذف السطر",
-                                tint = extended.critical,
-                                modifier = Modifier.size(18.dp)
-                            )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "الأدوية المضافة (${draftLines.size})",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant
+                    )
+                    draftLines.forEachIndexed { idx, line ->
+                        val medName = medicines.firstOrNull { it.id == line.medicineId }?.tradeName ?: line.medicineId
+                        Surface(
+                            shape = PharmaTheme.shapes.small,
+                            color = extended.subtleSurface.copy(alpha = 0.7f),
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "$medName × ${line.quantityText}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        line.dosage,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(onClick = { draftLines = draftLines.filterIndexed { i, _ -> i != idx } }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = "حذف السطر",
+                                        tint = extended.critical,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -230,11 +344,15 @@ fun CreatePrescriptionSheet(
                 value = note,
                 onValueChange = { note = it },
                 label = { Text("ملاحظة عامة (اختياري)") },
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (localError != null) {
-                Text(localError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = extended.critical)
+                PharmaInlineBanner(
+                    message = localError.orEmpty(),
+                    tone = BusinessStatusTone.CRITICAL
+                )
             }
 
             Button(
@@ -260,9 +378,10 @@ fun CreatePrescriptionSheet(
                         localError = result.reasonAr
                     }
                 },
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rx_submit_create_button")
             ) {
-                Text("حفظ الوصفة بحالة جديدة")
+                Text("حفظ الوصفة بحالة جديدة", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -276,17 +395,57 @@ fun RejectPrescriptionDialog(
 ) {
     var reason by rememberSaveable { mutableStateOf("عدم وضوح الجرعة أو مدة الاستخدام") }
     val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = extended.cardSurface,
-        title = { Text("رفض الوصفة $rxNumber") },
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(extended.criticalContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Block,
+                        contentDescription = null,
+                        tint = extended.critical,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = "رفض الوصفة $rxNumber",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("أدخل سبب الرفض ليُحفظ في سجل المراجعة التجريبي.", style = MaterialTheme.typography.bodySmall)
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "أدخل سبب الرفض ليُحفظ في سجل المراجعة التجريبي.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it },
                     label = { Text("سبب الرفض") },
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth().testTag("rx_reject_reason_input")
                 )
             }
@@ -295,12 +454,21 @@ fun RejectPrescriptionDialog(
             Button(
                 onClick = { onConfirm(reason) },
                 enabled = reason.isNotBlank(),
+                shape = PharmaTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(containerColor = extended.critical),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("rx_reject_confirm_button")
-            ) { Text("تأكيد الرفض") }
+            ) {
+                Text("تأكيد الرفض", maxLines = 1)
+            }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("إلغاء") }
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("إلغاء", maxLines = 1)
+            }
         }
     )
 }
@@ -309,9 +477,11 @@ private data class ConceptualServiceItem(
     val title: String,
     val description: String,
     val stageLabel: String,
+    val stageTone: BusinessStatusTone,
     val emoji: String
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PharmacyServicesCatalogSection() {
     val extended = PharmaTheme.extendedColors
@@ -322,55 +492,106 @@ fun PharmacyServicesCatalogSection() {
                 title = "الاستشارة الدوائية الموثقة",
                 description = "نموذج مستقبلي لتوثيق إرشادات الاستخدام ومراجعة التحفظات قبل الصرف من الصيدلي.",
                 stageLabel = "تصور مستقبلي",
+                stageTone = BusinessStatusTone.INFO,
                 emoji = PharmaEmoji.SERVICE_CONSULT
             ),
             ConceptualServiceItem(
                 title = "متابعة الأمراض المزمنة وإعادة الصرف",
                 description = "تذكير دوري اختياري بمواعيد إعادة تعبئة أدوية الضغط والسكري والمعدة (دون بيانات حقيقية حالياً).",
                 stageLabel = "تصور مستقبلي",
+                stageTone = BusinessStatusTone.INFO,
                 emoji = PharmaEmoji.ALERT_BELL
             ),
             ConceptualServiceItem(
                 title = "فحص السلامة والتعارضات (مفهومي)",
                 description = "قائمة تحقق داخلية لإبراز الأصناف التي تتطلب انتباهاً صيدلانياً قبل انتقالها لنقطة البيع.",
                 stageLabel = "مفهوم فقط",
+                stageTone = BusinessStatusTone.WARNING,
                 emoji = PharmaEmoji.MED_RX_PROTECTED
             ),
             ConceptualServiceItem(
                 title = "تنسيق التوصيل الصيدلاني المحلي",
                 description = "تصور مستقبلي لربط الوصفات المعتمدة بمسار توصيل محلي مع تتبع حالة التسليم.",
                 stageLabel = "خارج النطاق الحالي",
+                stageTone = BusinessStatusTone.NEUTRAL,
                 emoji = PharmaEmoji.MODULE_PURCHASING
             )
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("الخدمات الصيدلانية في التصور المستقبلي", style = MaterialTheme.typography.titleSmall)
-        Text(
-            "عرض تصوري للمزايا السريرية والخدمية المخطط لها في النظام الإنتاجي المستقبلي — لا توجد تكاملات طبية خارجية أو تشخيص آلي في هذه المحاكاة.",
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(
+            shape = PharmaTheme.shapes.medium,
+            color = extended.cardSurface,
+            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+            tonalElevation = PharmaTheme.elevation.card,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "الخدمات الصيدلانية في التصور المستقبلي",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface
+                )
+                Text(
+                    "عرض تصوري للمزايا السريرية والخدمية المخطط لها في النظام الإنتاجي المستقبلي — لا توجد تكاملات طبية خارجية أو تشخيص آلي في هذه المحاكاة.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+        }
+
         services.forEach { item ->
             Surface(
-                shape = PharmaTheme.shapes.small,
+                shape = PharmaTheme.shapes.medium,
                 color = extended.cardSurface,
-                border = BorderStroke(1.dp, extended.divider),
+                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                tonalElevation = PharmaTheme.elevation.card,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    PharmaEmojiGlyph(emoji = item.emoji, size = PharmaEmoji.Size.Hero)
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            BusinessStatusChip(item.stageLabel, BusinessStatusTone.INFO)
+                    Surface(
+                        shape = PharmaTheme.shapes.small,
+                        color = extended.subtleSurface,
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            PharmaEmojiGlyph(emoji = item.emoji, size = PharmaEmoji.Size.Hero)
                         }
-                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                item.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            BusinessStatusChip(item.stageLabel, item.stageTone)
+                        }
+                        Text(
+                            item.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
                     }
                 }
             }

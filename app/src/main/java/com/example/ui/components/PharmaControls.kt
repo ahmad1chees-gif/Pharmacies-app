@@ -456,9 +456,9 @@ fun PharmaPageHeader(
                                     modifier = Modifier.size(20.dp)
                                 )
                             } else if (leadingEmoji != null) {
-                                PharmaEmojiGlyph(
-                                    emoji = leadingEmoji,
-                                    size = PharmaEmoji.Size.HeaderWide
+                                Text(
+                                    text = leadingEmoji,
+                                    fontSize = PharmaEmoji.Size.HeaderWide
                                 )
                             }
                         }
@@ -530,9 +530,9 @@ fun PharmaPageHeader(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 } else if (leadingEmoji != null) {
-                                    PharmaEmojiGlyph(
-                                        emoji = leadingEmoji,
-                                        size = PharmaEmoji.Size.Inline
+                                    Text(
+                                        text = leadingEmoji,
+                                        fontSize = PharmaEmoji.Size.Inline
                                     )
                                 }
                             }

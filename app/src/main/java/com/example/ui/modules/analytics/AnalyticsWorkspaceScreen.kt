@@ -113,7 +113,7 @@ fun AnalyticsWorkspaceScreen(
         PharmaPageHeader(
             title = "التحليلات والتقارير",
             subtitle = "مؤشرات حية مترابطة مع لوحة التحكم والمالية والمخزون والورديات",
-            icon = WorkspaceModule.ANALYTICS.icon,
+            leadingEmoji = WorkspaceModule.ANALYTICS.emoji,
             statusBadge = { BusinessStatusChip(label = "تحديث حي", tone = BusinessStatusTone.SUCCESS) },
             actions = {
                 LazyRow(

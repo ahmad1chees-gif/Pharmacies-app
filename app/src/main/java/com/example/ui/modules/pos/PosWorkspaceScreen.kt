@@ -35,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.Button
@@ -45,12 +46,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +108,10 @@ import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.EmptyState
 import com.example.ui.components.PharmaCountPill
+import com.example.ui.components.PharmaEmoji
+import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaModalBottomSheet
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTabItem
 import com.example.ui.components.PharmaTabStrip
@@ -226,6 +228,7 @@ fun PosWorkspaceScreen(
     var wasReceiptOpen by remember { mutableStateOf(false) }
     var suppressSoftKeyboardOnAutoFocus by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
+    var isBarcodeFocused by remember { mutableStateOf(false) }
 
     val isSellContextActive = selectedTab == PosTab.SELL && !showMobileCartSheet && issuedInvoiceId == null
 
@@ -484,7 +487,7 @@ fun PosWorkspaceScreen(
             PharmaPageHeader(
                 title = "نقطة البيع والفواتير",
                 subtitle = "صرف سريع من الدفعات المؤهلة FEFO مع سلة مستمرة وإدارة المرتجعات",
-                icon = WorkspaceModule.POS.icon,
+                leadingEmoji = WorkspaceModule.POS.emoji,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 statusBadge = { BusinessStatusChip("تجريبي • بدون دفع حقيقي", BusinessStatusTone.WARNING) }
             )
@@ -564,8 +567,11 @@ fun PosWorkspaceScreen(
                             )
                             Surface(
                                 shape = PharmaTheme.shapes.medium,
-                                color = extended.cardSurface,
-                                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                                color = if (isBarcodeFocused) scheme.primaryContainer.copy(alpha = 0.22f) else extended.cardSurface,
+                                border = BorderStroke(
+                                    if (isBarcodeFocused) 1.5.dp else PharmaTheme.elevation.hairlineWidth,
+                                    if (isBarcodeFocused) scheme.primary.copy(alpha = 0.72f) else extended.divider
+                                ),
                                 tonalElevation = PharmaTheme.elevation.card,
                                 modifier = cardModifier.testTag("pos_barcode_bar")
                             ) {
@@ -612,6 +618,14 @@ fun PosWorkspaceScreen(
                                                 singleLine = true,
                                                 visualTransformation = VisualTransformation.None,
                                                 interactionSource = barcodeInteraction,
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.QrCodeScanner,
+                                                        contentDescription = null,
+                                                        tint = if (isBarcodeFocused) scheme.primary else scheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
                                                 placeholder = {
                                                     Text(
                                                         "باركود USB/BT أو يدوي",
@@ -656,6 +670,7 @@ fun PosWorkspaceScreen(
                                             .semantics { contentDescription = "باركود (ماسح USB/BT أو إدخال يدوي)" }
                                             .focusRequester(barcodeFocusRequester)
                                             .onFocusChanged { focusState ->
+                                                isBarcodeFocused = focusState.isFocused
                                                 if (focusState.isFocused && suppressSoftKeyboardOnAutoFocus) {
                                                     keyboardController?.hide()
                                                     suppressSoftKeyboardOnAutoFocus = false
@@ -722,8 +737,11 @@ fun PosWorkspaceScreen(
                             )
                             Surface(
                                 shape = PharmaTheme.shapes.medium,
-                                color = extended.cardSurface,
-                                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                                color = if (isSearchFocused) extended.cardSurface else extended.subtleSurface.copy(alpha = 0.55f),
+                                border = BorderStroke(
+                                    if (isSearchFocused) 1.5.dp else PharmaTheme.elevation.hairlineWidth,
+                                    if (isSearchFocused) scheme.primary.copy(alpha = 0.72f) else extended.divider
+                                ),
                                 tonalElevation = PharmaTheme.elevation.focal,
                                 modifier = cardModifier
                             ) {
@@ -765,7 +783,7 @@ fun PosWorkspaceScreen(
                                                     Icon(
                                                         imageVector = Icons.Outlined.Search,
                                                         contentDescription = null,
-                                                        tint = scheme.onSurfaceVariant,
+                                                        tint = if (isSearchFocused) scheme.primary else scheme.onSurfaceVariant,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 },
@@ -842,12 +860,26 @@ fun PosWorkspaceScreen(
                                         ) {
                                             items(filterOptions, key = { it.first }) { (key, label) ->
                                                 val selected = key == categoryKey
+                                                val categoryEmoji = remember(key) {
+                                                    if (key == "ALL") null
+                                                    else SimMedicineCategory.entries
+                                                        .firstOrNull { it.name == key }
+                                                        ?.let { PharmaEmoji.forMedicineCategory(it) }
+                                                }
                                                 FilterChip(
                                                     selected = selected,
                                                     onClick = {
                                                         categoryKey = key
                                                         if (focusedMedicineId != null) focusedMedicineId = null
                                                     },
+                                                    leadingIcon = if (categoryEmoji != null) {
+                                                        {
+                                                            PharmaEmojiGlyph(
+                                                                emoji = categoryEmoji,
+                                                                size = PharmaEmoji.Size.Inline
+                                                            )
+                                                        }
+                                                    } else null,
                                                     label = {
                                                         Text(
                                                             label,
@@ -1217,10 +1249,8 @@ fun PosWorkspaceScreen(
     }
 
     if (showMobileCartSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showMobileCartSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = extended.cardSurface
+        PharmaModalBottomSheet(
+            onDismissRequest = { showMobileCartSheet = false }
         ) {
             Column(
                 modifier = Modifier
@@ -1259,10 +1289,8 @@ fun PosWorkspaceScreen(
         issuedInvoiceId?.let { id -> state.invoices.firstOrNull { it.id == id } }
     }
     if (issuedInvoice != null) {
-        ModalBottomSheet(
-            onDismissRequest = { issuedInvoiceId = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = extended.cardSurface
+        PharmaModalBottomSheet(
+            onDismissRequest = { issuedInvoiceId = null }
         ) {
             Column(
                 modifier = Modifier
@@ -1362,22 +1390,48 @@ fun PosWorkspaceScreen(
                         }
                     }
                     HorizontalDivider(color = extended.divider)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("الإجمالي النهائي (${issuedInvoice.paymentMode.labelAr})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = SimulationCalculators.formatIqd(issuedInvoice.netTotalIqd),
-                            style = PharmaNumericStyles.kpiValue,
-                            color = scheme.primary,
-                            modifier = Modifier.testTag("pos_receipt_net_total")
-                        )
+                    Surface(
+                        shape = PharmaTheme.shapes.small,
+                        color = scheme.primaryContainer.copy(alpha = 0.42f),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "الإجمالي النهائي (${issuedInvoice.paymentMode.labelAr})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = SimulationCalculators.formatIqd(issuedInvoice.netTotalIqd),
+                                style = PharmaNumericStyles.kpiHero,
+                                color = scheme.primary,
+                                modifier = Modifier.testTag("pos_receipt_net_total")
+                            )
+                        }
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        BusinessStatusChip("نقد: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cashIqd)}", BusinessStatusTone.SUCCESS)
-                        BusinessStatusChip("بطاقة: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cardIqd)}", BusinessStatusTone.INFO)
-                        BusinessStatusChip("ذمم: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.creditIqd)}", BusinessStatusTone.WARNING)
+                        BusinessStatusChip(
+                            "نقد: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cashIqd)}",
+                            if (issuedInvoice.paymentAllocation.cashIqd > 0) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL
+                        )
+                        BusinessStatusChip(
+                            "بطاقة: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.cardIqd)}",
+                            if (issuedInvoice.paymentAllocation.cardIqd > 0) BusinessStatusTone.INFO else BusinessStatusTone.NEUTRAL
+                        )
+                        BusinessStatusChip(
+                            "ذمم: ${SimulationCalculators.formatIqd(issuedInvoice.paymentAllocation.creditIqd)}",
+                            if (issuedInvoice.paymentAllocation.creditIqd > 0) BusinessStatusTone.WARNING else BusinessStatusTone.NEUTRAL
+                        )
                     }
                     val issuedCustomerRef = invoiceCustomerRefs[issuedInvoice.id]
                     if (!issuedCustomerRef.isNullOrBlank()) {

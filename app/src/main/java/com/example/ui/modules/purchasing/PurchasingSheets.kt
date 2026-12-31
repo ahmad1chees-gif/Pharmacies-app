@@ -1,7 +1,9 @@
 package com.example.ui.modules.purchasing
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -25,20 +28,17 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,6 +67,8 @@ import com.example.simulation.model.SimSupplier
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaModalBottomSheet
+import com.example.ui.components.PharmaSurfaceDefaults
 import com.example.ui.modules.inventory.BatchExpiryBadge
 
 private data class DraftPoLine(
@@ -95,7 +98,7 @@ private val DraftReceiveLinesSaver = listSaver<List<DraftReceiveLine>, String>(
     }
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CreatePoSheet(
     state: SimulationState,
@@ -118,15 +121,12 @@ fun CreatePoSheet(
     val totalDraftFoc = lines.sumOf { it.focText.toIntOrNull() ?: 0 }
     val totalDraftCost = lines.sumOf { (it.paidText.toIntOrNull() ?: 0) * (it.costText.toIntOrNull() ?: 0) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
-    ) {
+    PharmaModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
                 .testTag("po_create_sheet"),
@@ -134,18 +134,31 @@ fun CreatePoSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.EditNote,
                         contentDescription = null,
                         tint = scheme.primary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Text("إنشاء طلب شراء تجريبي (PO)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
+                Text(
+                    "إنشاء طلب شراء تجريبي (PO)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
             }
 
@@ -204,25 +217,37 @@ fun CreatePoSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     value = draftPaid,
-                    onValueChange = { draftPaid = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        draftPaid = it.filter(Char::isDigit)
+                        if (error != null) error = null
+                    },
                     label = { Text("مدفوع") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f).testTag("po_draft_paid")
                 )
                 OutlinedTextField(
                     value = draftFoc,
-                    onValueChange = { draftFoc = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        draftFoc = it.filter(Char::isDigit)
+                        if (error != null) error = null
+                    },
                     label = { Text("بونص FOC") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f).testTag("po_draft_foc")
                 )
                 OutlinedTextField(
                     value = draftCost,
-                    onValueChange = { draftCost = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        draftCost = it.filter(Char::isDigit)
+                        if (error != null) error = null
+                    },
                     label = { Text("تكلفة الوحدة") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f).testTag("po_draft_cost")
                 )
@@ -253,6 +278,7 @@ fun CreatePoSheet(
                     error = null
                     lines = lines + DraftPoLine(draftMedId, draftPaid, draftFoc.ifEmpty { "0" }, draftCost)
                 },
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("po_add_line_button")
             ) {
                 Icon(
@@ -261,7 +287,7 @@ fun CreatePoSheet(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.size(6.dp))
-                Text("إضافة البند إلى القائمة")
+                Text("إضافة البند إلى القائمة", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
 
             if (lines.isNotEmpty()) {
@@ -274,14 +300,14 @@ fun CreatePoSheet(
                         val lineFoc = line.focText.toIntOrNull() ?: 0
                         val lineCost = line.costText.toIntOrNull() ?: 0
                         Surface(
-                            shape = PharmaTheme.shapes.extraSmall,
-                            color = extended.subtleSurface.copy(alpha = 0.6f),
-                            border = BorderStroke(0.5.dp, extended.divider),
+                            shape = PharmaTheme.shapes.small,
+                            color = extended.subtleSurface.copy(alpha = 0.65f),
+                            border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -338,6 +364,7 @@ fun CreatePoSheet(
                 onValueChange = { note = it },
                 label = { Text("ملاحظة الطلب (اختياري)") },
                 singleLine = true,
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth()
             )
             if (error != null) {
@@ -370,6 +397,7 @@ fun CreatePoSheet(
                         )
                     )
                 },
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("po_submit_create_button")
             ) {
                 Icon(
@@ -378,7 +406,7 @@ fun CreatePoSheet(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.size(6.dp))
-                Text("اعتماد طلب الشراء")
+                Text("اعتماد طلب الشراء", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -393,7 +421,7 @@ private data class DraftReceiveLine(
     var daysText: String
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReceiveGrnSheet(
     po: SimPurchaseOrder,
@@ -424,15 +452,12 @@ fun ReceiveGrnSheet(
     var error by rememberSaveable(po.id) { mutableStateOf<String?>(null) }
     val submitEventId = rememberSaveable(po.id) { "ui_grn_${po.id}_${System.nanoTime()}" }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
-    ) {
+    PharmaModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
                 .testTag("grn_receive_sheet"),
@@ -440,31 +465,44 @@ fun ReceiveGrnSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.MoveToInbox,
                         contentDescription = null,
                         tint = scheme.primary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Text("استلام بضاعة (GRN) — ${po.poNumber}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
+                Text(
+                    "استلام بضاعة (GRN) — ${po.poNumber}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     "عدّل الكميات للاستلام الجزئي، أو اعتمد كامل المتبقي.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
+                    color = scheme.onSurfaceVariant
                 )
                 TextButton(
                     onClick = {
@@ -527,6 +565,7 @@ fun ReceiveGrnSheet(
                                 },
                                 label = { Text("مدفوع") },
                                 singleLine = true,
+                                shape = PharmaTheme.shapes.small,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f).testTag("grn_paid_input_${line.medicineId}")
                             )
@@ -537,6 +576,7 @@ fun ReceiveGrnSheet(
                                 },
                                 label = { Text("FOC") },
                                 singleLine = true,
+                                shape = PharmaTheme.shapes.small,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f)
                             )
@@ -547,6 +587,7 @@ fun ReceiveGrnSheet(
                                 },
                                 label = { Text("أيام صلاحية") },
                                 singleLine = true,
+                                shape = PharmaTheme.shapes.small,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f)
                             )
@@ -560,6 +601,7 @@ fun ReceiveGrnSheet(
                                 },
                                 label = { Text("رقم الدفعة") },
                                 singleLine = true,
+                                shape = PharmaTheme.shapes.small,
                                 modifier = Modifier.weight(1f).testTag("grn_batch_input_${line.medicineId}")
                             )
                             OutlinedTextField(
@@ -569,16 +611,17 @@ fun ReceiveGrnSheet(
                                 },
                                 label = { Text("تاريخ الانتهاء") },
                                 singleLine = true,
+                                shape = PharmaTheme.shapes.small,
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
                         if (orig != null && paidNow > 0) {
                             val eff = SimulationCalculators.effectiveUnitCostAfterFoc(paidNow, focNow, orig.unitCostIqd)
-                            Text(
-                                text = "التكلفة الفعالة للدفعة المستلمة: ${SimulationCalculators.formatIqd(eff)}",
-                                style = PharmaNumericStyles.tableCell,
-                                color = scheme.primary
+                            PurchasingIconStatusPill(
+                                label = "التكلفة الفعالة للدفعة المستلمة: ${SimulationCalculators.formatIqd(eff)}",
+                                icon = Icons.Outlined.CheckCircle,
+                                tone = BusinessStatusTone.INFO
                             )
                         }
                     }
@@ -625,6 +668,7 @@ fun ReceiveGrnSheet(
                         )
                     )
                 },
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("grn_confirm_receive_button")
             ) {
                 Icon(
@@ -633,7 +677,7 @@ fun ReceiveGrnSheet(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.size(6.dp))
-                Text("اعتماد الاستلام وإضافة الدفعات للمخزون")
+                Text("اعتماد الاستلام وإضافة الدفعات للمخزون", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -678,56 +722,96 @@ fun SupplierPaymentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = extended.cardSurface,
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    imageVector = Icons.Outlined.Payments,
-                    contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Payments,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 Text(
                     if (selectedInvoice != null && lockTargetInvoice) {
                         "سداد فاتورة ${selectedInvoice.invoiceEntryId} — ${supplier.name}"
                     } else {
                         "سداد نقدي للمورد — ${supplier.name}"
                     },
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (selectedInvoice != null) {
-                    val poLabel = poNumberById[selectedInvoice.poId]?.let { " ($it)" }.orEmpty()
-                    Text(
-                        "الفاتورة المستهدفة: ${selectedInvoice.invoiceEntryId}$poLabel — المتبقي منها: ${SimulationCalculators.formatIqd(selectedInvoice.remainingIqd)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.primary
-                    )
-                    if (outstandingIqd < selectedInvoice.remainingIqd) {
-                        Text(
-                            "الحد الأعلى المسموح حالياً: ${SimulationCalculators.formatIqd(maxAllowedIqd)} بسبب دفعات سابقة غير مخصصة (${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)}).",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extended.warning
-                        )
+                Surface(
+                    shape = PharmaTheme.shapes.small,
+                    color = scheme.primaryContainer.copy(alpha = 0.22f),
+                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.22f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (selectedInvoice != null) {
+                            val poLabel = poNumberById[selectedInvoice.poId]?.let { " ($it)" }.orEmpty()
+                            Text(
+                                "الفاتورة المستهدفة: ${selectedInvoice.invoiceEntryId}$poLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurfaceVariant
+                            )
+                            Text(
+                                SimulationCalculators.formatIqd(selectedInvoice.remainingIqd),
+                                style = PharmaNumericStyles.kpiValue,
+                                color = scheme.primary
+                            )
+                            if (outstandingIqd < selectedInvoice.remainingIqd) {
+                                Text(
+                                    "الحد الأعلى المسموح حالياً: ${SimulationCalculators.formatIqd(maxAllowedIqd)} بسبب دفعات سابقة غير مخصصة (${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)}).",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extended.warning
+                                )
+                            }
+                        } else {
+                            Text(
+                                "الرصيد المستحق العام للمورد",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant
+                            )
+                            Text(
+                                SimulationCalculators.formatIqd(outstandingIqd),
+                                style = PharmaNumericStyles.kpiValue,
+                                color = scheme.primary
+                            )
+                        }
                     }
-                } else {
-                    Text(
-                        "الرصيد المستحق العام للمورد: ${SimulationCalculators.formatIqd(outstandingIqd)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant
-                    )
                 }
 
                 if (!lockTargetInvoice && openInvoices.isNotEmpty()) {
                     Text("تخصيص السداد:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         FilterChip(
                             selected = selectedInvoiceId == null,
                             onClick = {
@@ -736,6 +820,10 @@ fun SupplierPaymentDialog(
                                 error = null
                             },
                             label = { Text("حساب عام (غير مخصصة)", style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.primary
+                            ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("sup_pay_invoice_general")
@@ -754,9 +842,14 @@ fun SupplierPaymentDialog(
                                     Text(
                                         "${inv.invoiceEntryId} ($poLabel) • ${SimulationCalculators.formatIqd(inv.remainingIqd)}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = scheme.primaryContainer,
+                                    selectedLabelColor = scheme.primary
+                                ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("sup_pay_invoice_${inv.invoiceEntryId}")
@@ -766,10 +859,9 @@ fun SupplierPaymentDialog(
                 }
 
                 if (unallocatedPaymentsIqd > 0 && selectedInvoice == null) {
-                    Text(
-                        "دفعات سابقة غير مخصصة: ${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = extended.warning
+                    PharmaInlineBanner(
+                        message = "دفعات سابقة غير مخصصة: ${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)}",
+                        tone = BusinessStatusTone.WARNING
                     )
                 }
 
@@ -784,15 +876,23 @@ fun SupplierPaymentDialog(
                                 }
                             },
                             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.primary
+                            ),
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
                 OutlinedTextField(
                     value = amountText,
-                    onValueChange = { amountText = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        amountText = it.filter(Char::isDigit)
+                        if (error != null) error = null
+                    },
                     label = { Text("المبلغ المسدد (IQD)") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("sup_pay_amount_input")
                 )
@@ -804,6 +904,7 @@ fun SupplierPaymentDialog(
                             "المتبقي على المورد بعد السداد: ${SimulationCalculators.formatIqd(remainingAfter)}"
                         },
                         style = PharmaNumericStyles.tableCell,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (remainingAfter == 0) extended.success else scheme.primary
                     )
                 }
@@ -812,6 +913,7 @@ fun SupplierPaymentDialog(
                     onValueChange = { note = it },
                     label = { Text("ملاحظة (اختياري)") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (error != null) {
@@ -842,11 +944,16 @@ fun SupplierPaymentDialog(
                     }
                 },
                 enabled = !submitted,
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("sup_pay_confirm_button")
-            ) { Text("تأكيد السداد") }
+            ) { Text("تأكيد السداد", maxLines = 1) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("إلغاء") }
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("إلغاء", maxLines = 1) }
         }
     )
 }

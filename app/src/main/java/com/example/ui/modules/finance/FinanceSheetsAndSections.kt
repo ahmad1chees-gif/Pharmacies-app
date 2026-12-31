@@ -1,33 +1,39 @@
 package com.example.ui.modules.finance
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,9 +42,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
@@ -51,7 +60,12 @@ import com.example.simulation.model.SimExpenseCategory
 import com.example.simulation.model.SimFinancialEntry
 import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimulationState
+import com.example.ui.components.BusinessStatusChip
+import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
+import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaModalBottomSheet
+import com.example.ui.components.PharmaSurfaceDefaults
 import com.example.ui.components.StructuredFormSection
 
 /**
@@ -91,15 +105,76 @@ internal fun formatSimulationReference(state: SimulationState, referenceId: Stri
 fun FinanceSummaryRow(
     label: String,
     value: String,
-    valueColor: Color
+    valueColor: Color,
+    isEmphasized: Boolean = false
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().padding(vertical = if (isEmphasized) 3.dp else 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, style = PharmaNumericStyles.tableAmount, color = valueColor)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (isEmphasized) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (isEmphasized) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = PharmaNumericStyles.tableAmount,
+            fontWeight = if (isEmphasized) FontWeight.Bold else FontWeight.SemiBold,
+            color = valueColor
+        )
+    }
+}
+
+@Composable
+internal fun FinanceFramedHighlightRow(
+    label: String,
+    value: String,
+    containerColor: Color,
+    borderColor: Color,
+    valueColor: Color,
+    labelColor: Color = MaterialTheme.colorScheme.onSurface,
+    badgeLabel: String? = null,
+    badgeTone: BusinessStatusTone = BusinessStatusTone.WARNING
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = PharmaTheme.shapes.small,
+        color = containerColor,
+        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, borderColor),
+        tonalElevation = PharmaTheme.elevation.flat
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor
+                )
+                if (!badgeLabel.isNullOrBlank()) {
+                    BusinessStatusChip(label = badgeLabel, tone = badgeTone)
+                }
+            }
+            Text(
+                text = value,
+                style = PharmaNumericStyles.tableAmount,
+                fontWeight = FontWeight.Bold,
+                color = valueColor
+            )
+        }
     }
 }
 
@@ -112,16 +187,46 @@ fun FinancePeriodReportSection(
     val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(dailyReport, cumulativeReport).forEach { report ->
+            val positiveOperating = report.illustrativeOperatingResultIqd >= 0
             StructuredFormSection(
                 title = report.periodLabelAr,
                 subtitle = "${report.invoiceCount} فاتورة • ${report.returnCount} مرتجع (تقرير تقديري غير قانوني)"
             ) {
-                FinanceSummaryRow("صافي المبيعات", SimulationCalculators.formatIqd(report.netSalesIqd), scheme.primary)
+                FinanceFramedHighlightRow(
+                    label = "صافي المبيعات",
+                    value = SimulationCalculators.formatIqd(report.netSalesIqd),
+                    containerColor = scheme.primaryContainer.copy(alpha = 0.28f),
+                    borderColor = scheme.primary.copy(alpha = 0.18f),
+                    valueColor = scheme.primary
+                )
                 FinanceSummaryRow("التكلفة التقديرية (COGS)", SimulationCalculators.formatIqd(report.estimatedCogsIqd), scheme.onSurfaceVariant)
-                FinanceSummaryRow("الربح الإجمالي التقديري", SimulationCalculators.formatIqd(report.estimatedGrossProfitIqd), scheme.secondary)
-                FinanceSummaryRow("المصروفات التجريبية (مفصولة)", SimulationCalculators.formatIqd(report.demoExpensesTotalIqd), extended.warning)
+                FinanceSummaryRow("الربح الإجمالي التقديري", SimulationCalculators.formatIqd(report.estimatedGrossProfitIqd), scheme.secondary, isEmphasized = true)
+                FinanceFramedHighlightRow(
+                    label = "المصروفات التجريبية (مفصولة)",
+                    value = SimulationCalculators.formatIqd(report.demoExpensesTotalIqd),
+                    containerColor = extended.warningContainer.copy(alpha = 0.36f),
+                    borderColor = extended.warning.copy(alpha = 0.24f),
+                    valueColor = extended.warning,
+                    labelColor = extended.onWarningContainer,
+                    badgeLabel = "معزولة عن المبيعات",
+                    badgeTone = BusinessStatusTone.WARNING
+                )
                 HorizontalDivider(color = extended.divider)
-                FinanceSummaryRow("النتيجة التشغيلية التوضيحية", SimulationCalculators.formatIqd(report.illustrativeOperatingResultIqd), if (report.illustrativeOperatingResultIqd >= 0) scheme.primary else extended.critical)
+                FinanceFramedHighlightRow(
+                    label = "النتيجة التشغيلية التوضيحية",
+                    value = SimulationCalculators.formatIqd(report.illustrativeOperatingResultIqd),
+                    containerColor = if (positiveOperating) {
+                        extended.successContainer.copy(alpha = 0.32f)
+                    } else {
+                        extended.criticalContainer.copy(alpha = 0.32f)
+                    },
+                    borderColor = if (positiveOperating) {
+                        extended.success.copy(alpha = 0.22f)
+                    } else {
+                        extended.critical.copy(alpha = 0.22f)
+                    },
+                    valueColor = if (positiveOperating) scheme.primary else extended.critical
+                )
                 FinanceSummaryRow("صافي التحصيل النقدي", SimulationCalculators.formatIqd(report.cashCollectedIqd), scheme.onSurface)
                 FinanceSummaryRow("المدفوع للموردين", SimulationCalculators.formatIqd(report.supplierPaidIqd), extended.critical)
             }
@@ -129,12 +234,14 @@ fun FinancePeriodReportSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecordDemoExpenseDialog(
     onDismiss: () -> Unit,
     onSubmit: (SimulationAction.RecordDemoExpense) -> SimActionResult
 ) {
     val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
     var catName by rememberSaveable { mutableStateOf(SimExpenseCategory.UTILITIES.name) }
     val selectedCategory = SimExpenseCategory.entries.firstOrNull { it.name == catName } ?: SimExpenseCategory.UTILITIES
     var title by rememberSaveable { mutableStateOf("") }
@@ -146,37 +253,95 @@ fun RecordDemoExpenseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = extended.cardSurface,
-        title = { Text("تسجيل مصروف تشغيلي تجريبي") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(extended.warningContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ReceiptLong,
+                        contentDescription = null,
+                        tint = extended.warning,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 Text(
-                    "يُحفظ هذا البند في سجل المصروفات التجريبية المنفصل ولا يغيّر نقد البيع الفعلي.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = extended.onWarningContainer
+                    "تسجيل مصروف تشغيلي تجريبي",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SimExpenseCategory.entries, key = { it.name }) { cat ->
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PharmaInlineBanner(
+                    message = "يُحفظ هذا البند في سجل المصروفات التجريبية المنفصل ولا يغيّر نقد البيع الفعلي.",
+                    tone = BusinessStatusTone.WARNING
+                )
+                Text(
+                    "تصنيف المصروف",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SimExpenseCategory.entries.forEach { cat ->
+                        val selected = cat == selectedCategory
                         FilterChip(
-                            selected = cat == selectedCategory,
+                            selected = selected,
                             onClick = { catName = cat.name },
-                            label = { Text(cat.labelAr, style = MaterialTheme.typography.labelSmall) },
+                            label = {
+                                Text(
+                                    cat.labelAr,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.primary
+                            ),
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = {
+                        title = it
+                        if (localError != null) localError = null
+                    },
                     label = { Text("وصف المصروف") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth().testTag("fin_exp_title_input")
                 )
                 OutlinedTextField(
                     value = amountText,
-                    onValueChange = { amountText = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        amountText = it.filter(Char::isDigit)
+                        if (localError != null) localError = null
+                    },
                     label = { Text("المبلغ (IQD)") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("fin_exp_amount_input")
                 )
@@ -185,10 +350,14 @@ fun RecordDemoExpenseDialog(
                     onValueChange = { note = it },
                     label = { Text("ملاحظة (اختياري)") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (localError != null) {
-                    Text(localError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = extended.critical)
+                    PharmaInlineBanner(
+                        message = localError.orEmpty(),
+                        tone = BusinessStatusTone.CRITICAL
+                    )
                 }
             }
         },
@@ -208,11 +377,16 @@ fun RecordDemoExpenseDialog(
                     if (res is SimActionResult.Rejected) localError = res.reasonAr else submitted = true
                 },
                 enabled = !submitted,
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("fin_exp_confirm_button")
             ) { Text("حفظ البند") }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("إلغاء") }
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("إلغاء") }
         }
     )
 }
@@ -224,6 +398,7 @@ fun CollectCustomerDebtDialog(
     onSubmit: (Int, String) -> SimActionResult
 ) {
     val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
     var amountText by rememberSaveable { mutableStateOf(maxReceivableIqd.toString()) }
     var note by rememberSaveable { mutableStateOf("تحصيل نقدي تجريبي من ذمم العملاء") }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -231,16 +406,56 @@ fun CollectCustomerDebtDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = extended.cardSurface,
-        title = { Text("تحصيل نقدي من ذمم العملاء") },
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Savings,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    "تحصيل نقدي من ذمم العملاء",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("الذمم المفتوحة الحالية: ${SimulationCalculators.formatIqd(maxReceivableIqd)}", style = MaterialTheme.typography.bodySmall)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FinanceFramedHighlightRow(
+                    label = "الذمم المفتوحة الحالية",
+                    value = SimulationCalculators.formatIqd(maxReceivableIqd),
+                    containerColor = scheme.primaryContainer.copy(alpha = 0.28f),
+                    borderColor = scheme.primary.copy(alpha = 0.18f),
+                    valueColor = scheme.primary
+                )
                 OutlinedTextField(
                     value = amountText,
-                    onValueChange = { amountText = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        amountText = it.filter(Char::isDigit)
+                        if (localError != null) localError = null
+                    },
                     label = { Text("مبلغ التحصيل (IQD)") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("fin_collect_amount_input")
                 )
@@ -249,10 +464,14 @@ fun CollectCustomerDebtDialog(
                     onValueChange = { note = it },
                     label = { Text("البيان") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (localError != null) {
-                    Text(localError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = extended.critical)
+                    PharmaInlineBanner(
+                        message = localError.orEmpty(),
+                        tone = BusinessStatusTone.CRITICAL
+                    )
                 }
             }
         },
@@ -264,11 +483,16 @@ fun CollectCustomerDebtDialog(
                     if (res is SimActionResult.Rejected) localError = res.reasonAr else submitted = true
                 },
                 enabled = !submitted,
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("fin_collect_confirm_button")
             ) { Text("تأكيد التحصيل") }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("إلغاء") }
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("إلغاء") }
         }
     )
 }
@@ -285,6 +509,7 @@ fun FinanceSupplierPayDialog(
     poNumberById: Map<String, String> = emptyMap()
 ) {
     val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
     // Default is strictly null (general unallocated payment — never auto-allocated to an invoice).
     var selectedInvoiceId by rememberSaveable(supplierName) { mutableStateOf<String?>(null) }
     val selectedInvoice = remember(openInvoices, selectedInvoiceId) {
@@ -302,32 +527,78 @@ fun FinanceSupplierPayDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = extended.cardSurface,
-        title = { Text("سداد للمورد: $supplierName") },
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(PharmaTheme.shapes.small)
+                        .background(extended.criticalContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Payments,
+                        contentDescription = null,
+                        tint = extended.critical,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    "سداد للمورد: $supplierName",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    if (selectedInvoice != null) {
+                FinanceFramedHighlightRow(
+                    label = if (selectedInvoice != null) {
                         val poLabel = poNumberById[selectedInvoice.poId]?.let { " ($it)" }.orEmpty()
-                        "الفاتورة المختارة: ${selectedInvoice.invoiceEntryId}$poLabel — المتبقي: ${SimulationCalculators.formatIqd(selectedInvoice.remainingIqd)} (سقف الدفع: ${SimulationCalculators.formatIqd(maxAllowedIqd)})"
+                        "المتبقي للفاتورة ${selectedInvoice.invoiceEntryId}$poLabel"
                     } else {
-                        "المبلغ المستحق العام: ${SimulationCalculators.formatIqd(outstandingIqd)} (غير مخصّصة لفاتورة)"
+                        "المبلغ المستحق العام (غير مخصّصة)"
                     },
-                    style = MaterialTheme.typography.bodySmall
+                    value = SimulationCalculators.formatIqd(
+                        if (selectedInvoice != null) selectedInvoice.remainingIqd else outstandingIqd
+                    ),
+                    containerColor = extended.criticalContainer.copy(alpha = 0.25f),
+                    borderColor = extended.critical.copy(alpha = 0.20f),
+                    valueColor = extended.critical,
+                    badgeLabel = if (selectedInvoice != null) {
+                        "سقف الدفع: ${SimulationCalculators.formatIqd(maxAllowedIqd)}"
+                    } else null,
+                    badgeTone = BusinessStatusTone.NEUTRAL
                 )
                 if (unallocatedPaymentsIqd > 0) {
-                    Text(
-                        "دفعات سابقة غير مخصصة: ${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = extended.warning
+                    PharmaInlineBanner(
+                        message = "دفعات سابقة غير مخصصة: ${SimulationCalculators.formatIqd(unallocatedPaymentsIqd)}",
+                        tone = BusinessStatusTone.WARNING
                     )
                 }
                 if (openInvoices.isNotEmpty()) {
-                    Text("اختيار فاتورة (اختياري):", style = MaterialTheme.typography.labelSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "اختيار فاتورة (اختياري):",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         FilterChip(
                             selected = selectedInvoiceId == null,
                             onClick = {
@@ -359,9 +630,13 @@ fun FinanceSupplierPayDialog(
                 }
                 OutlinedTextField(
                     value = amountText,
-                    onValueChange = { amountText = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        amountText = it.filter(Char::isDigit)
+                        if (localError != null) localError = null
+                    },
                     label = { Text("مبلغ السداد (IQD)") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("fin_sup_pay_amount_input")
                 )
@@ -370,10 +645,14 @@ fun FinanceSupplierPayDialog(
                     onValueChange = { note = it },
                     label = { Text("ملاحظة") },
                     singleLine = true,
+                    shape = PharmaTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (localError != null) {
-                    Text(localError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = extended.critical)
+                    PharmaInlineBanner(
+                        message = localError.orEmpty(),
+                        tone = BusinessStatusTone.CRITICAL
+                    )
                 }
             }
         },
@@ -395,16 +674,20 @@ fun FinanceSupplierPayDialog(
                     }
                 },
                 enabled = !submitted,
+                shape = PharmaTheme.shapes.small,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("fin_sup_pay_confirm_button")
             ) { Text("تأكيد السداد") }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("إلغاء") }
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("إلغاء") }
         }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinancialEntryPreviewSheet(
     state: SimulationState,
@@ -414,6 +697,7 @@ fun FinancialEntryPreviewSheet(
     invoiceSummary: SimSupplierInvoicePaymentSummary? = null
 ) {
     val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
     val resolvedReference = remember(state, entry.referenceId) {
         formatSimulationReference(state, entry.referenceId)
     }
@@ -431,22 +715,36 @@ fun FinancialEntryPreviewSheet(
                 ?: "مخصصة لفاتورة مورد"
         } ?: "غير مخصصة (حساب عام)"
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
-    ) {
+    PharmaModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
                 .testTag("fin_entry_preview_sheet"),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("تفاصيل القيد المالي التجريبي", style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "تفاصيل القيد المالي التجريبي",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "مرجع السجل: $resolvedReference",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "إغلاق")
+                }
             }
             DocumentPreviewSurface(
                 documentType = entry.type.labelAr,
@@ -454,27 +752,47 @@ fun FinancialEntryPreviewSheet(
                 dateLabel = if (entry.isLiveToday) "اليوم (حي)" else "فترة سابقة",
                 headerSubtitle = "مرجع العملية: $resolvedReference"
             ) {
-                FinanceSummaryRow("المبلغ", SimulationCalculators.formatIqd(entry.amountIqd), MaterialTheme.colorScheme.primary)
+                FinanceFramedHighlightRow(
+                    label = "المبلغ",
+                    value = SimulationCalculators.formatIqd(entry.amountIqd),
+                    containerColor = scheme.primaryContainer.copy(alpha = 0.28f),
+                    borderColor = scheme.primary.copy(alpha = 0.18f),
+                    valueColor = scheme.primary
+                )
                 if (resolvedShift != null) {
-                    FinanceSummaryRow("الوردية المرتبطة", resolvedShift, MaterialTheme.colorScheme.onSurface)
+                    FinanceSummaryRow("الوردية المرتبطة", resolvedShift, scheme.onSurface)
                 }
                 if (supplierName != null) {
-                    FinanceSummaryRow("المورد", supplierName, MaterialTheme.colorScheme.onSurface)
+                    FinanceSummaryRow("المورد", supplierName, scheme.onSurface, isEmphasized = true)
                 }
                 if (entry.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH) {
-                    FinanceSummaryRow(
-                        "التخصيص",
-                        resolvedAllocation,
-                        if (entry.linkedInvoiceEntryId != null) extended.success else extended.warning
+                    val allocated = entry.linkedInvoiceEntryId != null
+                    FinanceFramedHighlightRow(
+                        label = "التخصيص",
+                        value = resolvedAllocation,
+                        containerColor = if (allocated) {
+                            extended.successContainer.copy(alpha = 0.34f)
+                        } else {
+                            extended.warningContainer.copy(alpha = 0.38f)
+                        },
+                        borderColor = if (allocated) {
+                            extended.success.copy(alpha = 0.22f)
+                        } else {
+                            extended.warning.copy(alpha = 0.24f)
+                        },
+                        valueColor = if (allocated) extended.success else extended.warning
                     )
                 }
                 if (entry.type == SimFinancialEntryType.SUPPLIER_INVOICE && invoiceSummary != null) {
-                    FinanceSummaryRow("حالة السداد", invoiceSummary.status.labelAr, MaterialTheme.colorScheme.onSurface)
+                    HorizontalDivider(color = extended.divider)
+                    FinanceSummaryRow("حالة السداد", invoiceSummary.status.labelAr, scheme.onSurface, isEmphasized = true)
                     FinanceSummaryRow("المدفوع المخصص", SimulationCalculators.formatIqd(invoiceSummary.paidAmountIqd), extended.success)
                     FinanceSummaryRow("المتبقي", SimulationCalculators.formatIqd(invoiceSummary.remainingIqd), extended.warning)
                 }
-                FinanceSummaryRow("البيان", entry.note.ifBlank { "—" }, MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider(color = extended.divider)
+                FinanceSummaryRow("البيان", entry.note.ifBlank { "—" }, scheme.onSurfaceVariant)
             }
+            Spacer(modifier = Modifier.heightIn(min = 2.dp))
         }
     }
 }
