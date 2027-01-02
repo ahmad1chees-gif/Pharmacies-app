@@ -1120,6 +1120,9 @@ fun PosCartCheckoutPanel(
                     }
 
                     if (requiresCustomerContext) {
+                        val activeCustomers = remember(state.customers) {
+                            state.customers.filter { it.isActive }
+                        }
                         Surface(
                             shape = PharmaTheme.shapes.medium,
                             color = if (trimmedCustomerName.isEmpty()) {
@@ -1139,6 +1142,46 @@ fun PosCartCheckoutPanel(
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                if (activeCustomers.isNotEmpty()) {
+                                    Text(
+                                        text = "اختر عميلاً مسجلاً أو أدخل اسماً جديداً:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        activeCustomers.forEach { customer ->
+                                            val isSelected = trimmedCustomerName.equals(customer.fullName, ignoreCase = true)
+                                            val bal = SimulationSelectors.customerOutstandingIqd(state, customer.id)
+                                            FilterChip(
+                                                selected = isSelected,
+                                                onClick = {
+                                                    updateDraft(activeDraft.copy(creditCustomerName = customer.fullName))
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = if (bal > 0) "${customer.fullName} (${SimulationCalculators.formatIqd(bal)})" else customer.fullName,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = scheme.primaryContainer,
+                                                    selectedLabelColor = scheme.primary
+                                                ),
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("pos_credit_customer_chip_${customer.id}")
+                                            )
+                                        }
+                                    }
+                                }
                                 OutlinedTextField(
                                     value = creditCustomerName,
                                     onValueChange = { updateDraft(activeDraft.copy(creditCustomerName = it)) },
@@ -1155,9 +1198,14 @@ fun PosCartCheckoutPanel(
                                     supportingText = {
                                         Text(
                                             if (trimmedCustomerName.isEmpty()) {
-                                                "مطلوب لإتمام البيع الآجل كمرجع عرض محلي على الفاتورة (تبقى الذمم تجميعية في السجل المالي)."
+                                                "مطلوب لربط البيع الآجل بحساب عميل مستقل داخل دفتر الذمم."
                                             } else {
-                                                "سيظهر هذا المرجع بوضوح في الفاتورة والإيصال."
+                                                val matched = activeCustomers.firstOrNull { it.fullName.equals(trimmedCustomerName, ignoreCase = true) }
+                                                if (matched != null) {
+                                                    "مربوط بالحساب: ${matched.code} • ${matched.fullName}"
+                                                } else {
+                                                    "سيتم إنشاء حساب عميل جديد وربط الفاتورة به تلقائياً."
+                                                }
                                             },
                                             style = MaterialTheme.typography.labelSmall
                                         )
@@ -1170,7 +1218,7 @@ fun PosCartCheckoutPanel(
                                 )
                                 if (trimmedCustomerName.isEmpty()) {
                                     PharmaInlineBanner(
-                                        message = "يرجى إدخال اسم العميل أو مرجع الذمة قبل إتمام البيع الآجل.",
+                                        message = "يرجى اختيار عميل أو إدخال اسم العميل قبل إتمام البيع الآجل.",
                                         tone = BusinessStatusTone.WARNING,
                                         modifier = Modifier.testTag("pos_credit_customer_error")
                                     )
@@ -1203,11 +1251,33 @@ fun PosCartCheckoutPanel(
                                 SimPaymentAllocation(cashIqd = splitCash, cardIqd = splitCard, creditIqd = splitCredit)
                             } else null
                             val customerRefSnapshot = if (requiresCustomerContext) trimmedCustomerName else ""
+                            var resolvedCustomerId: String? = null
+                            if (requiresCustomerContext && customerRefSnapshot.isNotEmpty()) {
+                                val existing = state.customers.firstOrNull {
+                                    it.fullName.equals(customerRefSnapshot, ignoreCase = true)
+                                }
+                                if (existing != null) {
+                                    resolvedCustomerId = existing.id
+                                } else {
+                                    val createRes = onDispatch(
+                                        SimulationAction.AddCustomer(
+                                            eventId = "ui_pos_auto_cust_${System.nanoTime()}",
+                                            fullName = customerRefSnapshot
+                                        )
+                                    )
+                                    if (createRes is SimActionResult.Accepted) {
+                                        resolvedCustomerId = createRes.referenceId
+                                    } else {
+                                        return@Button
+                                    }
+                                }
+                            }
                             val res = onDispatch(
                                 SimulationAction.CompleteSale(
                                     eventId = saleAttemptEventId,
                                     paymentMode = paymentMode,
-                                    customAllocation = alloc
+                                    customAllocation = alloc,
+                                    customerId = resolvedCustomerId
                                 )
                             )
                             if (res is SimActionResult.Accepted) {

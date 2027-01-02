@@ -88,8 +88,9 @@ import com.example.ui.navigation.WorkspaceNavRequest
 
 private enum class FinanceTab(val labelAr: String, val testTag: String) {
     OVERVIEW("لوحة المالية", "fin_tab_overview"),
+    CUSTOMERS("العملاء والذمم", "fin_tab_customers"),
     LEDGER("الحركات والقيود", "fin_tab_ledger"),
-    EXPENSES("المصروفات التجريبية", "fin_tab_expenses"),
+    EXPENSES("المصروفات التشغيلية", "fin_tab_expenses"),
     REPORTS("الذمم والتقارير", "fin_tab_reports")
 }
 
@@ -127,6 +128,9 @@ fun FinanceWorkspaceScreen(
     var previewEntryId by rememberSaveable { mutableStateOf<String?>(null) }
     var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
     var showCollectDialog by rememberSaveable { mutableStateOf(false) }
+    var collectPreselectedCustomerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAddCustomerDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedCustomerLedgerId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCustomerStatementSheet by rememberSaveable { mutableStateOf(false) }
     var paySupplierId by rememberSaveable { mutableStateOf<String?>(null) }
     var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -162,6 +166,8 @@ fun FinanceWorkspaceScreen(
             previewEntryId == null &&
             !showExpenseDialog &&
             !showCollectDialog &&
+            !showAddCustomerDialog &&
+            selectedCustomerLedgerId == null &&
             !showCustomerStatementSheet &&
             paySupplierId == null
     ) {
@@ -169,6 +175,7 @@ fun FinanceWorkspaceScreen(
     }
 
     val finance = remember(state) { SimulationSelectors.financeSummary(state) }
+    val customerSummaries = remember(state) { SimulationSelectors.allCustomerSummaries(state) }
     val demoExpensesTotal = remember(state.demoExpenses) { SimulationR4Selectors.totalDemoExpensesIqd(state) }
     val filteredEntries = remember(state.financialEntries, periodFilter, categoryFilter, query) {
         SimulationR4Selectors.filterFinancialEntries(state, periodFilter, categoryFilter, query)
@@ -602,17 +609,38 @@ fun FinanceWorkspaceScreen(
                                     valueColor = scheme.secondary
                                 )
                                 HorizontalDivider(color = extended.divider)
+                                FinanceSummaryRow("مصروفات نقدية (تؤثر على الصندوق)", SimulationCalculators.formatIqd(finance.operatingExpensesCashIqd), extended.critical)
+                                FinanceSummaryRow("مصروفات غير نقدية (بطاقة / تحويل)", SimulationCalculators.formatIqd(finance.operatingExpensesNonCashIqd), extended.warning)
+                                if (finance.cashInTotalIqd > 0 || finance.cashDropTotalIqd > 0) {
+                                    FinanceSummaryRow("إيداعات الصندوق (Cash In)", SimulationCalculators.formatIqd(finance.cashInTotalIqd), scheme.primary)
+                                    FinanceSummaryRow("سحوبات الصندوق (Cash Drop)", SimulationCalculators.formatIqd(finance.cashDropTotalIqd), extended.warning)
+                                }
                                 FinanceFramedHighlightRow(
-                                    label = "المصروفات التشغيلية التجريبية (منفصلة)",
-                                    value = SimulationCalculators.formatIqd(demoExpensesTotal),
+                                    label = "إجمالي المصروفات التشغيلية",
+                                    value = SimulationCalculators.formatIqd(finance.operatingExpensesTotalIqd),
                                     containerColor = extended.warningContainer.copy(alpha = 0.38f),
                                     borderColor = extended.warning.copy(alpha = 0.24f),
                                     valueColor = extended.warning,
                                     labelColor = extended.onWarningContainer,
-                                    badgeLabel = "معزولة عن المبيعات والصندوق",
-                                    badgeTone = BusinessStatusTone.WARNING
+                                    badgeLabel = "صافي النتيجة التشغيلية: ${SimulationCalculators.formatIqd(finance.netOperatingProfitIqd)}",
+                                    badgeTone = if (finance.netOperatingProfitIqd >= 0) BusinessStatusTone.SUCCESS else BusinessStatusTone.CRITICAL
                                 )
                             }
+                        }
+                    }
+                    FinanceTab.CUSTOMERS -> {
+                        item {
+                            FinanceCustomersSummaryHeader(
+                                customerCount = customerSummaries.size,
+                                totalReceivablesIqd = finance.customerReceivablesIqd,
+                                onAddCustomerClick = { showAddCustomerDialog = true }
+                            )
+                        }
+                        item {
+                            FinanceCustomersTable(
+                                summaries = customerSummaries,
+                                onSelectCustomer = { selectedCustomerLedgerId = it }
+                            )
                         }
                     }
                     FinanceTab.LEDGER -> {
@@ -724,17 +752,17 @@ fun FinanceWorkspaceScreen(
                 FinanceTab.EXPENSES -> {
                     item {
                         StructuredFormSection(
-                            title = "المصروفات التشغيلية التجريبية (مفصولة عن المبيعات)",
-                            subtitle = "تُعرض للتخطيط التقديري فقط ولا تُعدّل صندوق البيع النقدي الفعلي أو ذمم الموردين."
+                            title = "المصروفات التشغيلية الفعلية",
+                            subtitle = "المصروف النقدي يخصم من درج الوردية النشطة، وغير النقدي (بطاقة / تحويل) يُسجل في التقارير دون تعديل الصندوق."
                         ) {
                             FinanceFramedHighlightRow(
-                                label = "إجمالي المصروفات التجريبية المسجلة",
+                                label = "إجمالي المصروفات التشغيلية",
                                 value = SimulationCalculators.formatIqd(demoExpensesTotal),
                                 containerColor = extended.warningContainer.copy(alpha = 0.36f),
                                 borderColor = extended.warning.copy(alpha = 0.24f),
                                 valueColor = extended.warning,
                                 labelColor = extended.onWarningContainer,
-                                badgeLabel = "${state.demoExpenses.size} بند معزول",
+                                badgeLabel = "نقدي: ${SimulationCalculators.formatIqd(finance.operatingExpensesCashIqd)} • غير نقدي: ${SimulationCalculators.formatIqd(finance.operatingExpensesNonCashIqd)}",
                                 badgeTone = BusinessStatusTone.WARNING
                             )
                             Button(
@@ -748,7 +776,7 @@ fun FinanceWorkspaceScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("تسجيل مصروف تشغيلي تجريبي")
+                                Text("تسجيل مصروف تشغيلي فعلي")
                             }
                         }
                     }
@@ -756,27 +784,54 @@ fun FinanceWorkspaceScreen(
                         PharmaDataTable(
                             items = state.demoExpenses,
                             keyOf = { it.id },
-                            emptyTitle = "لا توجد مصروفات تجريبية",
-                            emptyMessage = "أضف بند مصروف تجريبي لمحاكاة أثره في التقرير التقديري.",
+                            emptyTitle = "لا توجد مصروفات مسجلة",
+                            emptyMessage = "أضف مصروفاً فعلياً وحدد طريقة الدفع لمحاكاة أثره في الصندوق والربحية.",
                             columns = listOf(
-                                PharmaTableColumn("الرقم", weight = 1.1f) { exp -> Text(exp.expenseNumber, style = PharmaNumericStyles.tableAmount) },
-                                PharmaTableColumn("البند والتصنيف", weight = 1.9f) { exp ->
+                                PharmaTableColumn("الرقم", weight = 1.0f) { exp ->
+                                    Column {
+                                        Text(exp.expenseNumber, style = PharmaNumericStyles.tableAmount)
+                                        Text(if (exp.isActualExpense) "فعلي" else "تقديري", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                    }
+                                },
+                                PharmaTableColumn("البند والدفع", weight = 2.0f) { exp ->
                                     Column {
                                         Text(exp.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${exp.category.labelAr} • ${exp.dateLabel}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                        val shiftCode = exp.shiftId?.let { id -> state.shifts.firstOrNull { it.id == id }?.shiftCode }
+                                        val meta = buildList {
+                                            add(exp.category.labelAr)
+                                            add(exp.paymentMethod.labelAr)
+                                            if (shiftCode != null) add(shiftCode)
+                                            if (exp.actorName.isNotBlank()) add(exp.actorName)
+                                            if (exp.timestampLabel.isNotBlank()) add(exp.timestampLabel)
+                                        }.joinToString(" • ")
+                                        Text(meta, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                 },
                                 PharmaTableColumn("المبلغ", weight = 1.0f, alignEnd = true) { exp ->
-                                    Text(SimulationCalculators.formatIqd(exp.amountIqd), style = PharmaNumericStyles.tableAmount, color = extended.warning)
+                                    Text(
+                                        SimulationCalculators.formatIqd(exp.amountIqd),
+                                        style = PharmaNumericStyles.tableAmount,
+                                        color = if (exp.paymentMethod.affectsCashDrawer) extended.critical else extended.warning
+                                    )
                                 }
                             ),
                             compactRowContent = { exp ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(exp.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${exp.expenseNumber} • ${exp.category.labelAr}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                        Text(
+                                            "${exp.expenseNumber} • ${exp.category.labelAr} • ${exp.paymentMethod.labelAr}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = scheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
-                                    Text(SimulationCalculators.formatIqd(exp.amountIqd), style = PharmaNumericStyles.tableAmount, color = extended.warning)
+                                    Text(
+                                        SimulationCalculators.formatIqd(exp.amountIqd),
+                                        style = PharmaNumericStyles.tableAmount,
+                                        color = if (exp.paymentMethod.affectsCashDrawer) extended.critical else extended.warning
+                                    )
                                 }
                             }
                         )
@@ -862,20 +917,58 @@ fun FinanceWorkspaceScreen(
         )
     }
 
+    if (showAddCustomerDialog) {
+        AddCustomerDialog(
+            onDismiss = { showAddCustomerDialog = false },
+            onSubmit = { action ->
+                val res = dispatchWithFeedback(action)
+                if (res is SimActionResult.Accepted) showAddCustomerDialog = false
+                res
+            }
+        )
+    }
+
+    val selectedCustomerSummary = remember(customerSummaries, selectedCustomerLedgerId) {
+        selectedCustomerLedgerId?.let { id -> customerSummaries.firstOrNull { it.customer.id == id } }
+    }
+    if (selectedCustomerSummary != null) {
+        CustomerLedgerSheet(
+            state = state,
+            summary = selectedCustomerSummary,
+            onDismiss = { selectedCustomerLedgerId = null },
+            onCollectClick = { cid ->
+                selectedCustomerLedgerId = null
+                collectPreselectedCustomerId = cid
+                showCollectDialog = true
+            }
+        )
+    }
+
     if (showCollectDialog) {
-        val collectEventId = rememberSaveable { "ui_fin_collect_${System.nanoTime()}" }
+        val collectEventId = rememberSaveable(collectPreselectedCustomerId) {
+            "ui_fin_collect_${System.nanoTime()}"
+        }
         CollectCustomerDebtDialog(
-            maxReceivableIqd = finance.customerReceivablesIqd,
-            onDismiss = { showCollectDialog = false },
-            onSubmit = { amount, note ->
+            customerSummaries = customerSummaries,
+            preselectedCustomerId = collectPreselectedCustomerId,
+            onDismiss = {
+                showCollectDialog = false
+                collectPreselectedCustomerId = null
+            },
+            onSubmit = { customerId, amount, method, note ->
                 val res = dispatchWithFeedback(
                     SimulationAction.CollectCustomerDebt(
                         eventId = collectEventId,
                         amountIqd = amount,
-                        note = note
+                        note = note,
+                        customerId = customerId,
+                        paymentMethod = method
                     )
                 )
-                if (res is SimActionResult.Accepted) showCollectDialog = false
+                if (res is SimActionResult.Accepted) {
+                    showCollectDialog = false
+                    collectPreselectedCustomerId = null
+                }
                 res
             }
         )
@@ -958,7 +1051,8 @@ private fun CustomerArStatementSheet(
         state.financialEntries.filter {
             it.type == SimFinancialEntryType.SALE_CREDIT ||
                 it.type == SimFinancialEntryType.SALE_REFUND_CREDIT ||
-                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH
+                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH ||
+                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD
         }.reversed()
     }
     val totalCreditSales = remember(arEntries) {
@@ -967,7 +1061,8 @@ private fun CustomerArStatementSheet(
     val totalCredits = remember(arEntries) {
         arEntries.filter {
             it.type == SimFinancialEntryType.SALE_REFUND_CREDIT ||
-                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH
+                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH ||
+                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD
         }.sumOf { it.amountIqd }
     }
     val computedBalance = (totalCreditSales - totalCredits).coerceAtLeast(0)
@@ -1096,12 +1191,17 @@ private fun entryAmountTone(type: SimFinancialEntryType) = when (type) {
     SimFinancialEntryType.SALE_CASH,
     SimFinancialEntryType.SALE_CARD,
     SimFinancialEntryType.CUSTOMER_COLLECTION_CASH,
+    SimFinancialEntryType.CUSTOMER_COLLECTION_CARD,
+    SimFinancialEntryType.CASH_IN,
     SimFinancialEntryType.OPENING_CASH -> MaterialTheme.colorScheme.primary
     SimFinancialEntryType.SALE_REFUND_CASH,
     SimFinancialEntryType.SALE_REFUND_CARD,
     SimFinancialEntryType.SALE_REFUND_CREDIT,
+    SimFinancialEntryType.OPERATING_EXPENSE_CASH,
+    SimFinancialEntryType.CASH_DROP,
     SimFinancialEntryType.SUPPLIER_PAYMENT_CASH -> PharmaTheme.extendedColors.critical
     SimFinancialEntryType.SUPPLIER_RETURN_CREDIT -> MaterialTheme.colorScheme.secondary
     SimFinancialEntryType.SALE_CREDIT,
+    SimFinancialEntryType.OPERATING_EXPENSE_NON_CASH,
     SimFinancialEntryType.SUPPLIER_INVOICE -> PharmaTheme.extendedColors.warning
 }

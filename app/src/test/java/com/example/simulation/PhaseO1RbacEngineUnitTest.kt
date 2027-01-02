@@ -16,6 +16,7 @@ import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimAuditOutcome
 import com.example.simulation.model.SimErrorCode
 import com.example.simulation.model.SimExpenseCategory
+import com.example.simulation.model.SimExpensePaymentMethod
 import com.example.simulation.model.SimMedicineCategory
 import com.example.simulation.model.SimPaymentMode
 import com.example.simulation.model.SimStaffMember
@@ -220,14 +221,35 @@ class PhaseO1RbacEngineUnitTest {
             title = "مذكرة اختبار",
             body = "محتوى اختبار",
             categoryLabel = "عام"
-        ) to SimPermission.OPERATIONS_ALERTS_NOTES
+        ) to SimPermission.OPERATIONS_ALERTS_NOTES,
+        SimulationAction.AddCustomer(
+            eventId = "act_add_cust",
+            fullName = "عميل اختبار صلاحيات"
+        ) to SimPermission.CUSTOMER_MANAGE,
+        SimulationAction.RecordOperatingExpense(
+            eventId = "act_op_exp",
+            category = SimExpenseCategory.UTILITIES,
+            title = "مصروف فعلي اختبار",
+            amountIqd = 5_000,
+            paymentMethod = SimExpensePaymentMethod.CASH
+        ) to SimPermission.FINANCE_EXPENSE_RECORD,
+        SimulationAction.RecordCashIn(
+            eventId = "act_cash_in",
+            amountIqd = 10_000,
+            reason = "إيداع اختبار صلاحيات"
+        ) to SimPermission.CASH_DRAWER_MOVEMENT,
+        SimulationAction.RecordCashDrop(
+            eventId = "act_cash_drop",
+            amountIqd = 5_000,
+            reason = "سحب اختبار صلاحيات"
+        ) to SimPermission.CASH_DRAWER_MOVEMENT
     )
 
     @Test
     fun allFiveRoles_enforcedPositivelyAndNegatively_acrossAllGuardedActions() {
         val actions = sampleActions()
         // Verify we covered every single non-exempt action.
-        assertEquals(32, actions.size)
+        assertEquals(36, actions.size)
 
         for (role in SimStaffRole.entries) {
             for ((action, expectedPerm) in actions) {
@@ -276,6 +298,7 @@ class PhaseO1RbacEngineUnitTest {
                     assertEquals(baseState.shifts, newState.shifts)
                     assertEquals(baseState.prescriptions, newState.prescriptions)
                     assertEquals(baseState.demoExpenses, newState.demoExpenses)
+                    assertEquals(baseState.customers, newState.customers)
                     assertEquals(baseState.officeNotes, newState.officeNotes)
                     assertEquals(baseState.processedEventIds, newState.processedEventIds)
                     assertEquals(baseState.auditEntries.size + 1, newState.auditEntries.size)

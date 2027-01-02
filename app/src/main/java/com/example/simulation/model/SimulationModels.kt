@@ -235,7 +235,8 @@ data class SimSaleInvoice(
     val refundedTotalIqd: Int = 0,
     val eventId: String,
     val linkedPrescriptionId: String? = null,
-    val linkedPrescriptionNumber: String? = null
+    val linkedPrescriptionNumber: String? = null,
+    val customerId: String? = null
 ) {
     val remainingRefundableIqd: Int get() = (netTotalIqd - refundedTotalIqd).coerceAtLeast(0)
     val estimatedCogsIqd: Int get() = lines.sumOf { it.lineEstimatedCostIqd }
@@ -265,8 +266,22 @@ data class SimSaleReturn(
     val refundTotalIqd: Int,
     val refundAllocation: SimPaymentAllocation,
     val reason: String,
-    val eventId: String
+    val eventId: String,
+    val customerId: String? = null
 )
+
+enum class SimCollectionPaymentMethod(val labelAr: String) {
+    CASH("نقدي (الصندوق)"),
+    CARD("بطاقة / تحويل إلكتروني")
+}
+
+enum class SimExpensePaymentMethod(val labelAr: String) {
+    CASH("نقدي من الصندوق"),
+    CARD("بطاقة إلكترونية"),
+    BANK_TRANSFER("تحويل خارج الصندوق");
+
+    val affectsCashDrawer: Boolean get() = this == CASH
+}
 
 enum class SimFinancialEntryType(val labelAr: String) {
     OPENING_CASH("رصيد افتتاحي للصندوق"),
@@ -279,7 +294,12 @@ enum class SimFinancialEntryType(val labelAr: String) {
     SUPPLIER_INVOICE("فاتورة مورد (ذمة دائنة)"),
     SUPPLIER_PAYMENT_CASH("سداد نقدي لمورد"),
     SUPPLIER_RETURN_CREDIT("إشعار دائن لمرتجع مورد"),
-    CUSTOMER_COLLECTION_CASH("تحصيل نقدي من ذمة عميل")
+    CUSTOMER_COLLECTION_CASH("تحصيل نقدي من ذمة عميل"),
+    CUSTOMER_COLLECTION_CARD("تحصيل بطاقة من ذمة عميل"),
+    OPERATING_EXPENSE_CASH("مصروف تشغيلي نقدي"),
+    OPERATING_EXPENSE_NON_CASH("مصروف تشغيلي غير نقدي"),
+    CASH_IN("إيداع نقدي (Cash In)"),
+    CASH_DROP("سحب نقدي (Cash Drop)")
 }
 
 enum class SimSupplierInvoicePaymentStatus(val labelAr: String) {
@@ -298,7 +318,11 @@ data class SimFinancialEntry(
     val shiftId: String? = null,
     val isLiveToday: Boolean = true,
     val note: String = "",
-    val linkedInvoiceEntryId: String? = null
+    val linkedInvoiceEntryId: String? = null,
+    val customerId: String? = null,
+    val actorName: String = "",
+    val actorRole: String = "",
+    val timestampLabel: String = ""
 )
 
 enum class SimShiftStatus(val labelAr: String) {
@@ -418,7 +442,10 @@ data class SimulationState(
     // --- Phase V7: Demo session user, in-memory audit log, and supplier counter ---
     val activeDemoUserId: String = "st_01",
     val auditEntries: List<SimAuditEntry> = emptyList(),
-    val nextSupplierNumber: Int = 5
+    val nextSupplierNumber: Int = 5,
+    // --- Phase O2: Customer Ledger accounts ---
+    val customers: List<SimCustomer> = emptyList(),
+    val nextCustomerNumber: Int = 4
 )
 
 /**
@@ -486,7 +513,8 @@ enum class SimExpenseCategory(val labelAr: String) {
 }
 
 /**
- * Illustrative operating expense separated strictly from core sales/AP/AR financial entries.
+ * Operating expense record. Legacy R4 estimates keep [isActualExpense] = false and non-cash method;
+ * O2 actual operating expenses set [isActualExpense] = true and post a single matching financial entry.
  */
 data class SimDemoExpense(
     val id: String,
@@ -497,7 +525,25 @@ data class SimDemoExpense(
     val dateLabel: String,
     val shiftId: String?,
     val note: String = "",
-    val eventId: String
+    val eventId: String,
+    val paymentMethod: SimExpensePaymentMethod = SimExpensePaymentMethod.BANK_TRANSFER,
+    val actorName: String = "",
+    val actorRole: String = "",
+    val timestampLabel: String = "",
+    val isActualExpense: Boolean = false
+)
+
+/**
+ * Independent customer account for O2 Customer Ledger & Accounts Receivable (in-memory only).
+ */
+data class SimCustomer(
+    val id: String,
+    val code: String,
+    val fullName: String,
+    val phone: String = "",
+    val creditLimitIqd: Int = 0,
+    val note: String = "",
+    val isActive: Boolean = true
 )
 
 /**

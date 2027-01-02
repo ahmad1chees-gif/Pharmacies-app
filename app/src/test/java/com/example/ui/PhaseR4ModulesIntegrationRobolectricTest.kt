@@ -101,11 +101,14 @@ class PhaseR4ModulesIntegrationRobolectricTest {
         val startExpenses = SimulationR4Selectors.totalDemoExpensesIqd(app.appContainer.simulationStore.state.value)
         val startEntries = app.appContainer.simulationStore.state.value.financialEntries.size
 
+        val startShiftId = app.appContainer.simulationStore.state.value.activeShiftId!!
+        val startShiftCash = SimulationSelectors.shiftExpectedCashIqd(app.appContainer.simulationStore.state.value, startShiftId)
+
         composeTestRule.onNodeWithTag("ws_nav_sec_07").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("workspace_module_sec_07").assertIsDisplayed()
 
-        // Open demo expense dialog from overview
+        // Open operating expense dialog from overview (defaults to CASH actual expense in O2)
         composeTestRule.onNodeWithTag("fin_add_expense_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("fin_exp_title_input").performTextInput("صيانة طابعة الفواتير")
@@ -116,7 +119,8 @@ class PhaseR4ModulesIntegrationRobolectricTest {
 
         val state = app.appContainer.simulationStore.state.value
         assertEquals(startExpenses + 20_000, SimulationR4Selectors.totalDemoExpensesIqd(state))
-        assertEquals(startEntries, state.financialEntries.size)
+        assertEquals(startEntries + 1, state.financialEntries.size)
+        assertEquals(startShiftCash - 20_000, SimulationSelectors.shiftExpectedCashIqd(state, startShiftId))
 
         // Check Ledger & Reports tabs
         composeTestRule.onNodeWithTag("fin_tab_ledger").performClick()

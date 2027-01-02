@@ -465,7 +465,7 @@ class PhaseV42RemediationRobolectricTest {
         val med = store.state.value.medicines.first()
         val initialInv = store.state.value.invoices.size
         assertTrue(store.dispatch(SimulationAction.AddToCart("v42_add_eng", med.id, 1)) is SimActionResult.Accepted)
-        assertTrue(store.dispatch(SimulationAction.CompleteSale("v42_cr_eng", SimPaymentMode.CREDIT)) is SimActionResult.Accepted)
+        assertTrue(store.dispatch(SimulationAction.CompleteSale("v42_cr_eng", SimPaymentMode.CREDIT, customerId = "cust_01")) is SimActionResult.Accepted)
         assertEquals(initialInv + 1, store.state.value.invoices.size)
     }
 }

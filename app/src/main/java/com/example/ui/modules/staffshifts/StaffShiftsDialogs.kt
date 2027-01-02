@@ -205,7 +205,7 @@ fun BlindCountCloseShiftDialog(
                     color = scheme.onSurfaceVariant
                 )
                 PharmaInlineBanner(
-                    message = "توضيح: المصروفات التشغيلية التجريبية محفوظة في سجل منفصل، ولا تُخصم من درج النقد ولا تدخل في حساب النقد المتوقع للوردية.",
+                    message = "توضيح: المصروفات النقدية تُخصم مباشرةً من صندوق الوردية، أما المصروفات غير النقدية (بطاقة / تحويل) فلا تؤثر على درج النقد.",
                     tone = BusinessStatusTone.INFO,
                     modifier = Modifier.testTag("shift_blind_expenses_excluded_note")
                 )
@@ -551,16 +551,31 @@ fun ShiftReportPreviewSheet(
                 }
 
                 PharmaInlineBanner(
-                    message = "ملاحظة: المصروفات التشغيلية التجريبية منفصلة عن درج النقد ولا تدخل ضمن النقد المتوقع للوردية.",
+                    message = "ملاحظة: المصروفات النقدية تُخصم من درج النقد وتظهر أدناه، بينما المصروفات غير النقدية لا تدخل في النقد المتوقع للوردية.",
                     tone = BusinessStatusTone.INFO,
                     modifier = Modifier.testTag("shift_report_expenses_excluded_note")
                 )
 
                 HorizontalDivider(color = extended.divider)
                 ShiftLineRow("الرصيد الافتتاحي", SimulationCalculators.formatIqd(report.openingCashIqd), scheme.onSurface)
-                ShiftLineRow("تحصيل ذمم عملاء", SimulationCalculators.formatIqd(report.customerCollectionsIqd), scheme.primary)
+                ShiftLineRow("تحصيل ذمم عملاء (نقدي)", SimulationCalculators.formatIqd(report.customerCollectionsIqd), scheme.primary)
+                if (report.customerCollectionsCardIqd > 0) {
+                    ShiftLineRow("تحصيل ذمم بالبطاقة (خارج الدرج)", SimulationCalculators.formatIqd(report.customerCollectionsCardIqd), scheme.onSurfaceVariant)
+                }
+                if (report.cashInIqd > 0) {
+                    ShiftLineRow("إيداعات نقدية (Cash In)", "+${SimulationCalculators.formatIqd(report.cashInIqd)}", scheme.primary)
+                }
                 ShiftLineRow("مرتجعات نقدية", SimulationCalculators.formatIqd(report.cashRefundsIqd), extended.critical)
                 ShiftLineRow("مدفوعات موردين نقدية", SimulationCalculators.formatIqd(report.supplierPaymentsIqd), extended.critical)
+                if (report.cashExpensesIqd > 0) {
+                    ShiftLineRow("مصروفات تشغيلية نقدية", "-${SimulationCalculators.formatIqd(report.cashExpensesIqd)}", extended.critical)
+                }
+                if (report.cashDropIqd > 0) {
+                    ShiftLineRow("سحوبات نقدية (Cash Drop)", "-${SimulationCalculators.formatIqd(report.cashDropIqd)}", extended.warning)
+                }
+                if (report.nonCashExpensesIqd > 0) {
+                    ShiftLineRow("مصروفات غير نقدية (معلومة فقط)", SimulationCalculators.formatIqd(report.nonCashExpensesIqd), scheme.onSurfaceVariant)
+                }
 
                 HorizontalDivider(color = extended.divider)
                 ShiftLineRow(
@@ -579,4 +594,119 @@ fun ShiftReportPreviewSheet(
             Spacer(modifier = Modifier.heightIn(min = 2.dp))
         }
     }
+}
+
+/**
+ * Dialog for recording Cash In (drawer deposit) or Cash Drop (safe/bank withdrawal)
+ * during an active shift.
+ */
+@Composable
+fun CashDrawerMovementDialog(
+    isCashIn: Boolean,
+    availableCashIqd: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (amountIqd: Int, reason: String) -> SimActionResult
+) {
+    val extended = PharmaTheme.extendedColors
+    val scheme = MaterialTheme.colorScheme
+    var amountText by rememberSaveable(isCashIn) { mutableStateOf("") }
+    var reason by rememberSaveable(isCashIn) { mutableStateOf("") }
+    var localError by rememberSaveable(isCashIn) { mutableStateOf<String?>(null) }
+    var submitted by remember(isCashIn) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
+        title = {
+            Text(
+                text = if (isCashIn) "إيداع نقدي في الصندوق (Cash In)" else "سحب نقدي من الصندوق (Cash Drop)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ShiftHighlightMetricRow(
+                    label = "النقد المتاح حالياً في الصندوق",
+                    value = SimulationCalculators.formatIqd(availableCashIqd),
+                    containerColor = scheme.primaryContainer.copy(alpha = 0.28f),
+                    borderColor = scheme.primary.copy(alpha = 0.20f),
+                    valueColor = scheme.primary
+                )
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = {
+                        amountText = it.filter(Char::isDigit)
+                        if (localError != null) localError = null
+                    },
+                    label = { Text("المبلغ (IQD)") },
+                    singleLine = true,
+                    shape = PharmaTheme.shapes.small,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("shift_cash_move_amount_input")
+                )
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = {
+                        reason = it
+                        if (localError != null) localError = null
+                    },
+                    label = { Text(if (isCashIn) "سبب الإيداع" else "سبب السحب") },
+                    singleLine = true,
+                    shape = PharmaTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("shift_cash_move_reason_input")
+                )
+                if (localError != null) {
+                    PharmaInlineBanner(
+                        message = localError.orEmpty(),
+                        tone = BusinessStatusTone.CRITICAL
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (submitted) return@Button
+                    val amount = amountText.toIntOrNull() ?: 0
+                    val res = onConfirm(amount, reason.trim())
+                    if (res is SimActionResult.Rejected) {
+                        localError = res.reasonAr
+                    } else {
+                        submitted = true
+                    }
+                },
+                enabled = !submitted,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isCashIn) scheme.primary else extended.warning
+                ),
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("shift_cash_move_confirm_button")
+            ) {
+                Text(if (isCashIn) "تأكيد الإيداع" else "تأكيد السحب")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("إلغاء")
+            }
+        }
+    )
 }

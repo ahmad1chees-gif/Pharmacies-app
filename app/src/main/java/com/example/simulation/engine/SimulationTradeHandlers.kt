@@ -4,9 +4,12 @@ import com.example.simulation.action.SimulationAction
 import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.model.SimAlert
 import com.example.simulation.model.SimAlertSeverity
+import com.example.simulation.model.SimAuditOutcome
 import com.example.simulation.model.SimBatch
 import com.example.simulation.model.SimBatchStatus
 import com.example.simulation.model.SimCartLine
+import com.example.simulation.model.SimCollectionPaymentMethod
+import com.example.simulation.model.SimCustomer
 import com.example.simulation.model.SimErrorCode
 import com.example.simulation.model.SimFinancialEntry
 import com.example.simulation.model.SimFinancialEntryType
@@ -250,10 +253,97 @@ internal object SimulationTradeHandlers {
             }
         }
 
+        val linkedCustomer: SimCustomer? = if (action.customerId != null) {
+            state.customers.firstOrNull { it.id == action.customerId }
+                ?: return SimulationReducer.rejectWithAudit(
+                    state = state,
+                    eventId = action.eventId,
+                    code = SimErrorCode.ENTITY_NOT_FOUND,
+                    reasonAr = "حساب العميل المحدد غير موجود.",
+                    categoryAr = "المبيعات POS",
+                    titleAr = "رفض فاتورة بيع آجل",
+                    detailAr = "تعذر العثور على حساب العميل المطلوب.",
+                    outcome = SimAuditOutcome.FAILED
+                )
+        } else null
+
+        if (allocation.creditIqd > 0) {
+            if (linkedCustomer == null) {
+                return SimulationReducer.rejectWithAudit(
+                    state = state,
+                    eventId = action.eventId,
+                    code = SimErrorCode.INVALID_STATE_TRANSITION,
+                    reasonAr = "يجب اختيار حساب عميل لإتمام البيع الآجل.",
+                    categoryAr = "المبيعات POS",
+                    titleAr = "رفض فاتورة بيع آجل",
+                    detailAr = "محاولة إصدار فاتورة تحتوي على ذمة آجلة دون ربطها بحساب عميل.",
+                    outcome = SimAuditOutcome.FAILED
+                )
+            }
+            if (!linkedCustomer.isActive) {
+                return SimulationReducer.rejectWithAudit(
+                    state = state,
+                    eventId = action.eventId,
+                    code = SimErrorCode.INVALID_STATE_TRANSITION,
+                    reasonAr = "حساب العميل (${linkedCustomer.fullName}) غير نشط حالياً.",
+                    categoryAr = "المبيعات POS",
+                    titleAr = "رفض فاتورة بيع آجل",
+                    detailAr = "حساب العميل غير نشط ولا يقبل البيع الآجل.",
+                    referenceId = linkedCustomer.code,
+                    outcome = SimAuditOutcome.FAILED
+                )
+            }
+        }
+
+        val (actorName, actorRole) = SimulationV7Handlers.activeActor(state)
+        val timeLabel = SimulationV7Handlers.currentTimeLabel()
+
         val newEntries = buildList {
-            if (allocation.cashIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CASH, allocation.cashIqd, invoiceId, shiftId = activeShiftId, note = "بيع نقدي $invoiceNumber"))
-            if (allocation.cardIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CARD, allocation.cardIqd, invoiceId, shiftId = activeShiftId, note = "بيع بطاقة $invoiceNumber"))
-            if (allocation.creditIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_CREDIT, allocation.creditIqd, invoiceId, shiftId = activeShiftId, note = "بيع آجل $invoiceNumber"))
+            if (allocation.cashIqd > 0) add(
+                SimFinancialEntry(
+                    id = "fin_${seq++}",
+                    eventId = action.eventId,
+                    type = SimFinancialEntryType.SALE_CASH,
+                    amountIqd = allocation.cashIqd,
+                    referenceId = invoiceId,
+                    shiftId = activeShiftId,
+                    note = "بيع نقدي $invoiceNumber",
+                    customerId = linkedCustomer?.id,
+                    actorName = actorName,
+                    actorRole = actorRole,
+                    timestampLabel = timeLabel
+                )
+            )
+            if (allocation.cardIqd > 0) add(
+                SimFinancialEntry(
+                    id = "fin_${seq++}",
+                    eventId = action.eventId,
+                    type = SimFinancialEntryType.SALE_CARD,
+                    amountIqd = allocation.cardIqd,
+                    referenceId = invoiceId,
+                    shiftId = activeShiftId,
+                    note = "بيع بطاقة $invoiceNumber",
+                    customerId = linkedCustomer?.id,
+                    actorName = actorName,
+                    actorRole = actorRole,
+                    timestampLabel = timeLabel
+                )
+            )
+            if (allocation.creditIqd > 0) add(
+                SimFinancialEntry(
+                    id = "fin_${seq++}",
+                    eventId = action.eventId,
+                    type = SimFinancialEntryType.SALE_CREDIT,
+                    amountIqd = allocation.creditIqd,
+                    referenceId = invoiceId,
+                    shiftId = activeShiftId,
+                    note = "بيع آجل $invoiceNumber — ${linkedCustomer?.fullName.orEmpty()}",
+                    customerId = linkedCustomer?.id,
+                    actorName = actorName,
+                    actorRole = actorRole,
+                    timestampLabel = timeLabel
+                )
+            )
         }
 
         val invoice = SimSaleInvoice(
@@ -272,7 +362,8 @@ internal object SimulationTradeHandlers {
             status = SimSaleInvoiceStatus.COMPLETED,
             eventId = action.eventId,
             linkedPrescriptionId = linkedRx?.id,
-            linkedPrescriptionNumber = linkedRx?.rxNumber
+            linkedPrescriptionNumber = linkedRx?.rxNumber,
+            customerId = linkedCustomer?.id
         )
 
         val updatedPrescriptions = if (linkedRx != null) {
@@ -452,10 +543,61 @@ internal object SimulationTradeHandlers {
         }
 
         val refundAlloc = SimulationCalculators.allocateProportionalRefund(invoice.paymentAllocation, refundTotal)
+        val (retActorName, retActorRole) = SimulationV7Handlers.activeActor(state)
+        val retTimeLabel = SimulationV7Handlers.currentTimeLabel()
+        val invoiceCustomerId = invoice.customerId
+        val invoiceCustomerName = invoiceCustomerId?.let { cid ->
+            state.customers.firstOrNull { it.id == cid }?.fullName
+        }
         val finEntries = buildList {
-            if (refundAlloc.cashIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_REFUND_CASH, refundAlloc.cashIqd, returnId, shiftId = activeShiftId, note = "رد نقدي مرتجع $returnNumber"))
-            if (refundAlloc.cardIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_REFUND_CARD, refundAlloc.cardIqd, returnId, shiftId = activeShiftId, note = "رد بطاقة مرتجع $returnNumber"))
-            if (refundAlloc.creditIqd > 0) add(SimFinancialEntry("fin_${seq++}", action.eventId, SimFinancialEntryType.SALE_REFUND_CREDIT, refundAlloc.creditIqd, returnId, shiftId = activeShiftId, note = "تخفيض ذمة مرتجع $returnNumber"))
+            if (refundAlloc.cashIqd > 0) add(
+                SimFinancialEntry(
+                    id = "fin_${seq++}",
+                    eventId = action.eventId,
+                    type = SimFinancialEntryType.SALE_REFUND_CASH,
+                    amountIqd = refundAlloc.cashIqd,
+                    referenceId = returnId,
+                    shiftId = activeShiftId,
+                    note = "رد نقدي مرتجع $returnNumber",
+                    customerId = invoiceCustomerId,
+                    actorName = retActorName,
+                    actorRole = retActorRole,
+                    timestampLabel = retTimeLabel
+                )
+            )
+            if (refundAlloc.cardIqd > 0) add(
+                SimFinancialEntry(
+                    id = "fin_${seq++}",
+                    eventId = action.eventId,
+                    type = SimFinancialEntryType.SALE_REFUND_CARD,
+                    amountIqd = refundAlloc.cardIqd,
+                    referenceId = returnId,
+                    shiftId = activeShiftId,
+                    note = "رد بطاقة مرتجع $returnNumber",
+                    customerId = invoiceCustomerId,
+                    actorName = retActorName,
+                    actorRole = retActorRole,
+                    timestampLabel = retTimeLabel
+                )
+            )
+            if (refundAlloc.creditIqd > 0) add(
+                SimFinancialEntry(
+                    id = "fin_${seq++}",
+                    eventId = action.eventId,
+                    type = SimFinancialEntryType.SALE_REFUND_CREDIT,
+                    amountIqd = refundAlloc.creditIqd,
+                    referenceId = returnId,
+                    shiftId = activeShiftId,
+                    note = buildString {
+                        append("تخفيض ذمة مرتجع $returnNumber")
+                        if (!invoiceCustomerName.isNullOrBlank()) append(" — $invoiceCustomerName")
+                    },
+                    customerId = invoiceCustomerId,
+                    actorName = retActorName,
+                    actorRole = retActorRole,
+                    timestampLabel = retTimeLabel
+                )
+            )
         }
 
         val updatedInvoice = invoice.copy(
@@ -475,7 +617,8 @@ internal object SimulationTradeHandlers {
             refundTotalIqd = refundTotal,
             refundAllocation = refundAlloc,
             reason = action.reason.ifBlank { "مرتجع مبيعات تجريبي" },
-            eventId = action.eventId
+            eventId = action.eventId,
+            customerId = invoiceCustomerId
         )
 
         return SimulationReducer.accept(
@@ -595,21 +738,72 @@ internal object SimulationTradeHandlers {
 
     fun collectCustomerDebt(state: SimulationState, action: SimulationAction.CollectCustomerDebt): SimulationTransition {
         if (action.amountIqd <= 0) {
-            return SimulationReducer.reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "مبلغ التحصيل يجب أن يكون موجباً.")
+            return SimulationReducer.rejectWithAudit(
+                state = state,
+                eventId = action.eventId,
+                code = SimErrorCode.INVALID_AMOUNT,
+                reasonAr = "مبلغ التحصيل يجب أن يكون موجباً.",
+                categoryAr = "العملاء والذمم",
+                titleAr = "رفض تحصيل ذمة عميل",
+                detailAr = "تم رفض عملية تحصيل بمبلغ غير موجب.",
+                outcome = SimAuditOutcome.FAILED
+            )
         }
-        val receivable = SimulationSelectors.customerReceivablesIqd(state)
-        if (action.amountIqd > receivable) {
-            return SimulationReducer.reject(state, action.eventId, SimErrorCode.NEGATIVE_RESULT_PREVENTED, "مبلغ التحصيل يتجاوز إجمالي ذمم العملاء ($receivable).")
+        val customerId = action.customerId
+            ?: return SimulationReducer.rejectWithAudit(
+                state = state,
+                eventId = action.eventId,
+                code = SimErrorCode.INVALID_STATE_TRANSITION,
+                reasonAr = "يجب اختيار حساب العميل المطلوب التحصيل منه.",
+                categoryAr = "العملاء والذمم",
+                titleAr = "رفض تحصيل ذمة عميل",
+                detailAr = "محاولة تحصيل ذمة دون ربطها بحساب عميل.",
+                outcome = SimAuditOutcome.FAILED
+            )
+        val customer = state.customers.firstOrNull { it.id == customerId }
+            ?: return SimulationReducer.rejectWithAudit(
+                state = state,
+                eventId = action.eventId,
+                code = SimErrorCode.ENTITY_NOT_FOUND,
+                reasonAr = "حساب العميل غير موجود.",
+                categoryAr = "العملاء والذمم",
+                titleAr = "رفض تحصيل ذمة عميل",
+                detailAr = "تعذر العثور على حساب العميل المطلوب.",
+                outcome = SimAuditOutcome.FAILED
+            )
+        val customerOutstanding = SimulationSelectors.customerOutstandingIqd(state, customer.id)
+        if (action.amountIqd > customerOutstanding) {
+            return SimulationReducer.rejectWithAudit(
+                state = state,
+                eventId = action.eventId,
+                code = SimErrorCode.NEGATIVE_RESULT_PREVENTED,
+                reasonAr = "مبلغ التحصيل (${SimulationCalculators.formatIqd(action.amountIqd)}) يتجاوز المتبقي على ${customer.fullName} (${SimulationCalculators.formatIqd(customerOutstanding)}).",
+                categoryAr = "العملاء والذمم",
+                titleAr = "رفض تحصيل ذمة عميل",
+                detailAr = "تم منع تحصيل يتجاوز رصيد العميل ${customer.code} (${SimulationCalculators.formatIqd(customerOutstanding)}).",
+                referenceId = customer.code,
+                outcome = SimAuditOutcome.FAILED
+            )
+        }
+        val (actorName, actorRole) = SimulationV7Handlers.activeActor(state)
+        val timeLabel = SimulationV7Handlers.currentTimeLabel()
+        val entryType = when (action.paymentMethod) {
+            SimCollectionPaymentMethod.CASH -> SimFinancialEntryType.CUSTOMER_COLLECTION_CASH
+            SimCollectionPaymentMethod.CARD -> SimFinancialEntryType.CUSTOMER_COLLECTION_CARD
         }
         val seq = state.nextSequence
         val entry = SimFinancialEntry(
             id = "fin_$seq",
             eventId = action.eventId,
-            type = SimFinancialEntryType.CUSTOMER_COLLECTION_CASH,
+            type = entryType,
             amountIqd = action.amountIqd,
-            referenceId = "ar_collection_$seq",
+            referenceId = customer.code,
             shiftId = state.activeShiftId,
-            note = action.note.ifBlank { "تحصيل نقدي من ذمة عميل" }
+            note = action.note.ifBlank { "تحصيل ${action.paymentMethod.labelAr} من حساب ${customer.fullName}" },
+            customerId = customer.id,
+            actorName = actorName,
+            actorRole = actorRole,
+            timestampLabel = timeLabel
         )
         return SimulationReducer.accept(
             state.copy(
@@ -617,9 +811,10 @@ internal object SimulationTradeHandlers {
                 nextSequence = seq + 1,
                 processedEventIds = state.processedEventIds + action.eventId
             ),
-            action.eventId,
-            "CollectCustomerDebt",
-            "تم تحصيل ${SimulationCalculators.formatIqd(action.amountIqd)} من ذمم العملاء."
+            eventId = action.eventId,
+            actionName = "CollectCustomerDebt",
+            summaryAr = "تم تحصيل ${SimulationCalculators.formatIqd(action.amountIqd)} (${action.paymentMethod.labelAr}) من حساب ${customer.fullName}.",
+            referenceId = customer.id
         )
     }
 

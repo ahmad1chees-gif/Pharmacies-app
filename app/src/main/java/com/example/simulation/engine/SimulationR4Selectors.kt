@@ -13,6 +13,7 @@ enum class SimFinancialCategoryFilter(val labelAr: String) {
     RETURNS("مرتجعات"),
     SUPPLIER("الموردون"),
     CUSTOMER("التحصيلات"),
+    EXPENSES("المصروفات"),
     CASH_BOX("الصندوق")
 }
 
@@ -43,7 +44,12 @@ data class SimPeriodReport(
     val demoExpensesTotalIqd: Int,
     val illustrativeOperatingResultIqd: Int,
     val cashCollectedIqd: Int,
-    val supplierPaidIqd: Int
+    val supplierPaidIqd: Int,
+    val cashExpensesIqd: Int = 0,
+    val nonCashExpensesIqd: Int = 0,
+    val cardCollectedIqd: Int = 0,
+    val cashInIqd: Int = 0,
+    val cashDropIqd: Int = 0
 )
 
 data class SimShiftReportSummary(
@@ -58,7 +64,12 @@ data class SimShiftReportSummary(
     val varianceIqd: Int?,
     val invoiceCount: Int,
     val dispensedRxCount: Int,
-    val returnCount: Int
+    val returnCount: Int,
+    val customerCollectionsCardIqd: Int = 0,
+    val cashExpensesIqd: Int = 0,
+    val nonCashExpensesIqd: Int = 0,
+    val cashInIqd: Int = 0,
+    val cashDropIqd: Int = 0
 )
 
 /**
@@ -89,8 +100,13 @@ object SimulationR4Selectors {
         SimFinancialEntryType.SUPPLIER_INVOICE,
         SimFinancialEntryType.SUPPLIER_PAYMENT_CASH,
         SimFinancialEntryType.SUPPLIER_RETURN_CREDIT -> SimFinancialCategoryFilter.SUPPLIER
-        SimFinancialEntryType.CUSTOMER_COLLECTION_CASH -> SimFinancialCategoryFilter.CUSTOMER
-        SimFinancialEntryType.OPENING_CASH -> SimFinancialCategoryFilter.CASH_BOX
+        SimFinancialEntryType.CUSTOMER_COLLECTION_CASH,
+        SimFinancialEntryType.CUSTOMER_COLLECTION_CARD -> SimFinancialCategoryFilter.CUSTOMER
+        SimFinancialEntryType.OPERATING_EXPENSE_CASH,
+        SimFinancialEntryType.OPERATING_EXPENSE_NON_CASH -> SimFinancialCategoryFilter.EXPENSES
+        SimFinancialEntryType.OPENING_CASH,
+        SimFinancialEntryType.CASH_IN,
+        SimFinancialEntryType.CASH_DROP -> SimFinancialCategoryFilter.CASH_BOX
     }
 
     fun filterFinancialEntries(
@@ -139,11 +155,20 @@ object SimulationR4Selectors {
         val netCogs = (soldCogs - returnedCogs).coerceAtLeast(0)
         val grossProfit = netSales - netCogs
         val demoExp = totalDemoExpensesIqd(state, onlyToday = onlyToday)
+        val filteredExpenses = state.demoExpenses.filter { !onlyToday || it.dateLabel == state.currentDateLabel }
+        val cashExpenses = filteredExpenses.filter { it.paymentMethod.affectsCashDrawer }.sumOf { it.amountIqd }
+        val nonCashExpenses = filteredExpenses.filterNot { it.paymentMethod.affectsCashDrawer }.sumOf { it.amountIqd }
 
         val cashCollected = entries
             .filter { it.type == SimFinancialEntryType.SALE_CASH || it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH }
             .sumOf { it.amountIqd } -
             entries.filter { it.type == SimFinancialEntryType.SALE_REFUND_CASH }.sumOf { it.amountIqd }
+        val cardCollected = entries
+            .filter { it.type == SimFinancialEntryType.SALE_CARD || it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD }
+            .sumOf { it.amountIqd } -
+            entries.filter { it.type == SimFinancialEntryType.SALE_REFUND_CARD }.sumOf { it.amountIqd }
+        val cashIn = entries.filter { it.type == SimFinancialEntryType.CASH_IN }.sumOf { it.amountIqd }
+        val cashDrop = entries.filter { it.type == SimFinancialEntryType.CASH_DROP }.sumOf { it.amountIqd }
         val supplierPaid = entries.filter { it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH }.sumOf { it.amountIqd }
 
         return SimPeriodReport(
@@ -156,7 +181,12 @@ object SimulationR4Selectors {
             demoExpensesTotalIqd = demoExp,
             illustrativeOperatingResultIqd = grossProfit - demoExp,
             cashCollectedIqd = cashCollected.coerceAtLeast(0),
-            supplierPaidIqd = supplierPaid
+            supplierPaidIqd = supplierPaid,
+            cashExpensesIqd = cashExpenses,
+            nonCashExpensesIqd = nonCashExpenses,
+            cardCollectedIqd = cardCollected.coerceAtLeast(0),
+            cashInIqd = cashIn,
+            cashDropIqd = cashDrop
         )
     }
 
@@ -167,7 +197,12 @@ object SimulationR4Selectors {
         val cashSales = entries.filter { it.type == SimFinancialEntryType.SALE_CASH }.sumOf { it.amountIqd }
         val cashRefunds = entries.filter { it.type == SimFinancialEntryType.SALE_REFUND_CASH }.sumOf { it.amountIqd }
         val collections = entries.filter { it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH }.sumOf { it.amountIqd }
+        val collectionsCard = entries.filter { it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD }.sumOf { it.amountIqd }
         val supPayments = entries.filter { it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH }.sumOf { it.amountIqd }
+        val cashExpenses = entries.filter { it.type == SimFinancialEntryType.OPERATING_EXPENSE_CASH }.sumOf { it.amountIqd }
+        val nonCashExpenses = entries.filter { it.type == SimFinancialEntryType.OPERATING_EXPENSE_NON_CASH }.sumOf { it.amountIqd }
+        val cashIn = entries.filter { it.type == SimFinancialEntryType.CASH_IN }.sumOf { it.amountIqd }
+        val cashDrop = entries.filter { it.type == SimFinancialEntryType.CASH_DROP }.sumOf { it.amountIqd }
         val expected = shift.expectedCashAtCloseIqd ?: SimulationSelectors.shiftExpectedCashIqd(state, shiftId)
         val invs = state.invoices.filter { it.shiftId == shiftId }
         val rxDispensed = invs.count { it.linkedPrescriptionId != null }
@@ -184,7 +219,12 @@ object SimulationR4Selectors {
             varianceIqd = shift.varianceIqd,
             invoiceCount = invs.size,
             dispensedRxCount = rxDispensed,
-            returnCount = returns
+            returnCount = returns,
+            customerCollectionsCardIqd = collectionsCard,
+            cashExpensesIqd = cashExpenses,
+            nonCashExpensesIqd = nonCashExpenses,
+            cashInIqd = cashIn,
+            cashDropIqd = cashDrop
         )
     }
 }

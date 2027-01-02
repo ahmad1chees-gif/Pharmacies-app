@@ -83,12 +83,27 @@ enum class SimPermission(
     ),
     FINANCE_CUSTOMER_COLLECTION(
         labelAr = "تحصيل ذمم العملاء",
-        scopeNoteAr = "تسجيل تحصيل نقدي من إجمالي ذمم العملاء",
+        scopeNoteAr = "تسجيل تحصيل نقدي أو بالبطاقة مرتبط بحساب العميل",
         allowedRoles = setOf(SimStaffRole.OWNER, SimStaffRole.MANAGER, SimStaffRole.ACCOUNTANT)
+    ),
+    CUSTOMER_MANAGE(
+        labelAr = "إدارة حسابات العملاء",
+        scopeNoteAr = "إنشاء حسابات عملاء الذمم الفردية",
+        allowedRoles = setOf(
+            SimStaffRole.OWNER,
+            SimStaffRole.MANAGER,
+            SimStaffRole.SALES_PHARMACIST,
+            SimStaffRole.ACCOUNTANT
+        )
     ),
     FINANCE_EXPENSE_RECORD(
         labelAr = "تسجيل المصروفات التشغيلية",
-        scopeNoteAr = "إدخال مصروف تشغيلي ضمن سجل المصروفات التقديرية",
+        scopeNoteAr = "إدخال مصروف تشغيلي فعلي نقدي أو غير نقدي",
+        allowedRoles = setOf(SimStaffRole.OWNER, SimStaffRole.MANAGER, SimStaffRole.ACCOUNTANT)
+    ),
+    CASH_DRAWER_MOVEMENT(
+        labelAr = "الإيداع والسحب النقدي (Cash In/Drop)",
+        scopeNoteAr = "إيداع أو سحب نقد من الصندوق أثناء الوردية النشطة",
         allowedRoles = setOf(SimStaffRole.OWNER, SimStaffRole.MANAGER, SimStaffRole.ACCOUNTANT)
     ),
     SHIFT_OPEN(
@@ -230,7 +245,13 @@ object SimulationPermissionGuard {
 
         is SimulationAction.CollectCustomerDebt -> SimPermission.FINANCE_CUSTOMER_COLLECTION
 
+        is SimulationAction.AddCustomer -> SimPermission.CUSTOMER_MANAGE
+
+        is SimulationAction.RecordOperatingExpense,
         is SimulationAction.RecordDemoExpense -> SimPermission.FINANCE_EXPENSE_RECORD
+
+        is SimulationAction.RecordCashIn,
+        is SimulationAction.RecordCashDrop -> SimPermission.CASH_DRAWER_MOVEMENT
 
         is SimulationAction.OpenShift -> SimPermission.SHIFT_OPEN
 
@@ -278,6 +299,10 @@ object SimulationPermissionGuard {
         is SimulationAction.ApplyStocktakeAdjustment -> "تسوية جرد مخزون"
         is SimulationAction.AddSupplier -> "إضافة مورد"
         is SimulationAction.CreateSupplierReturn -> "مرتجع دفعة إلى مورد"
+        is SimulationAction.AddCustomer -> "إضافة حساب عميل"
+        is SimulationAction.RecordOperatingExpense -> "تسجيل مصروف تشغيلي فعلي"
+        is SimulationAction.RecordCashIn -> "إيداع نقدي في الصندوق"
+        is SimulationAction.RecordCashDrop -> "سحب نقدي من الصندوق"
         is SimulationAction.ResetDemo -> "إعادة ضبط الجلسة التجريبية"
     }
 

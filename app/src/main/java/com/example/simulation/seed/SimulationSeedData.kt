@@ -2,6 +2,7 @@ package com.example.simulation.seed
 
 import com.example.simulation.model.SimBatch
 import com.example.simulation.model.SimBatchStatus
+import com.example.simulation.model.SimCustomer
 import com.example.simulation.model.SimFinancialEntry
 import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimHistoricalDaySales
@@ -423,6 +424,33 @@ object SimulationSeedData {
             )
         )
 
+        val customers = listOf(
+            SimCustomer(
+                id = "cust_01",
+                code = "CUST-001",
+                fullName = "أحمد كريم (عميل افتراضي)",
+                phone = "0770-000-0101",
+                creditLimitIqd = 250_000,
+                note = "حساب ذمم شهري — منطقة المنصور"
+            ),
+            SimCustomer(
+                id = "cust_02",
+                code = "CUST-002",
+                fullName = "أم مصطفى العلي (عميل افتراضي)",
+                phone = "0780-000-0202",
+                creditLimitIqd = 150_000,
+                note = "أدوية مزمنة شهرية"
+            ),
+            SimCustomer(
+                id = "cust_03",
+                code = "CUST-003",
+                fullName = "عيادة النور التخصصية (افتراضي)",
+                phone = "0771-000-0303",
+                creditLimitIqd = 500_000,
+                note = "حساب تجهيز عيادة آجل"
+            )
+        )
+
         return SimulationState(
             medicines = medicines,
             suppliers = suppliers,
@@ -456,7 +484,9 @@ object SimulationSeedData {
             nextPrescriptionNumber = 505,
             nextExpenseNumber = 601,
             officeNotes = officeNotes,
-            nextOfficeNoteNumber = 701
+            nextOfficeNoteNumber = 701,
+            customers = customers,
+            nextCustomerNumber = 4
         )
     }
 }

@@ -5,12 +5,27 @@ import com.example.simulation.model.SimAlert
 import com.example.simulation.model.SimAlertSeverity
 import com.example.simulation.model.SimBatch
 import com.example.simulation.model.SimBatchStatus
+import com.example.simulation.model.SimCustomer
+import com.example.simulation.model.SimFinancialEntry
 import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimPurchaseOrderStatus
 import com.example.simulation.model.SimSaleLineBatchPick
 import com.example.simulation.model.SimSupplierInvoicePaymentStatus
 import com.example.simulation.model.SimulationState
 import com.example.simulation.seed.SimulationSeedData
+
+data class SimCustomerAccountSummary(
+    val customer: SimCustomer,
+    val totalCreditSalesIqd: Int,
+    val totalCreditReturnsIqd: Int,
+    val totalCollectedCashIqd: Int,
+    val totalCollectedCardIqd: Int,
+    val outstandingIqd: Int,
+    val invoiceCount: Int
+) {
+    val totalCollectedIqd: Int get() = totalCollectedCashIqd + totalCollectedCardIqd
+    val totalCreditsAppliedIqd: Int get() = totalCreditReturnsIqd + totalCollectedIqd
+}
 
 data class SimSupplierInvoicePaymentSummary(
     val invoiceEntryId: String,
@@ -49,7 +64,15 @@ data class SimFinanceSummary(
     val cardSalesNetIqd: Int,
     val customerReceivablesIqd: Int,
     val supplierPayablesIqd: Int,
-    val activeShiftCashBoxIqd: Int
+    val activeShiftCashBoxIqd: Int,
+    val customerCollectionsCashIqd: Int = 0,
+    val customerCollectionsCardIqd: Int = 0,
+    val operatingExpensesCashIqd: Int = 0,
+    val operatingExpensesNonCashIqd: Int = 0,
+    val operatingExpensesTotalIqd: Int = 0,
+    val netOperatingProfitIqd: Int = estimatedGrossProfitIqd - operatingExpensesTotalIqd,
+    val cashInTotalIqd: Int = 0,
+    val cashDropTotalIqd: Int = 0
 )
 
 data class SimDailySalesPoint(
@@ -226,12 +249,88 @@ object SimulationSelectors {
     fun totalPayablesIqd(state: SimulationState): Int =
         state.suppliers.sumOf { supplierOutstandingIqd(state, it.id) }
 
+    fun customerCreditSalesIqd(state: SimulationState, customerId: String): Int =
+        state.financialEntries
+            .filter { it.customerId == customerId && it.type == SimFinancialEntryType.SALE_CREDIT }
+            .sumOf { it.amountIqd }
+
+    fun customerCreditReturnsIqd(state: SimulationState, customerId: String): Int =
+        state.financialEntries
+            .filter { it.customerId == customerId && it.type == SimFinancialEntryType.SALE_REFUND_CREDIT }
+            .sumOf { it.amountIqd }
+
+    fun customerCollectedCashIqd(state: SimulationState, customerId: String): Int =
+        state.financialEntries
+            .filter { it.customerId == customerId && it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH }
+            .sumOf { it.amountIqd }
+
+    fun customerCollectedCardIqd(state: SimulationState, customerId: String): Int =
+        state.financialEntries
+            .filter { it.customerId == customerId && it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD }
+            .sumOf { it.amountIqd }
+
+    fun customerNetBalanceIqd(state: SimulationState, customerId: String): Int =
+        customerCreditSalesIqd(state, customerId) -
+            customerCreditReturnsIqd(state, customerId) -
+            customerCollectedCashIqd(state, customerId) -
+            customerCollectedCardIqd(state, customerId)
+
+    fun customerOutstandingIqd(state: SimulationState, customerId: String): Int =
+        customerNetBalanceIqd(state, customerId).coerceAtLeast(0)
+
+    fun customerAccountSummary(state: SimulationState, customerId: String): SimCustomerAccountSummary? {
+        val customer = state.customers.firstOrNull { it.id == customerId } ?: return null
+        return SimCustomerAccountSummary(
+            customer = customer,
+            totalCreditSalesIqd = customerCreditSalesIqd(state, customerId),
+            totalCreditReturnsIqd = customerCreditReturnsIqd(state, customerId),
+            totalCollectedCashIqd = customerCollectedCashIqd(state, customerId),
+            totalCollectedCardIqd = customerCollectedCardIqd(state, customerId),
+            outstandingIqd = customerOutstandingIqd(state, customerId),
+            invoiceCount = state.invoices.count { it.customerId == customerId }
+        )
+    }
+
+    fun allCustomerSummaries(state: SimulationState): List<SimCustomerAccountSummary> =
+        state.customers.mapNotNull { customerAccountSummary(state, it.id) }
+
+    fun customerLedgerEntries(state: SimulationState, customerId: String): List<SimFinancialEntry> =
+        state.financialEntries
+            .filter {
+                it.customerId == customerId && (
+                    it.type == SimFinancialEntryType.SALE_CREDIT ||
+                        it.type == SimFinancialEntryType.SALE_REFUND_CREDIT ||
+                        it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH ||
+                        it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD
+                    )
+            }
+            .reversed()
+
     fun customerReceivablesIqd(state: SimulationState): Int {
         val creditSales = state.financialEntries.filter { it.type == SimFinancialEntryType.SALE_CREDIT }.sumOf { it.amountIqd }
         val creditRefunds = state.financialEntries.filter { it.type == SimFinancialEntryType.SALE_REFUND_CREDIT }.sumOf { it.amountIqd }
-        val collected = state.financialEntries.filter { it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH }.sumOf { it.amountIqd }
+        val collected = state.financialEntries.filter {
+            it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH ||
+                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD
+        }.sumOf { it.amountIqd }
         return (creditSales - creditRefunds - collected).coerceAtLeast(0)
     }
+
+    fun shiftCashMovements(state: SimulationState, shiftId: String): List<SimFinancialEntry> =
+        state.financialEntries
+            .filter {
+                it.shiftId == shiftId && (
+                    it.type == SimFinancialEntryType.OPENING_CASH ||
+                        it.type == SimFinancialEntryType.SALE_CASH ||
+                        it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH ||
+                        it.type == SimFinancialEntryType.CASH_IN ||
+                        it.type == SimFinancialEntryType.SALE_REFUND_CASH ||
+                        it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH ||
+                        it.type == SimFinancialEntryType.OPERATING_EXPENSE_CASH ||
+                        it.type == SimFinancialEntryType.CASH_DROP
+                    )
+            }
+            .reversed()
 
     fun shiftExpectedCashIqd(state: SimulationState, shiftId: String): Int {
         val entries = state.financialEntries.filter { it.shiftId == shiftId }
@@ -239,13 +338,16 @@ object SimulationSelectors {
             .filter {
                 it.type == SimFinancialEntryType.OPENING_CASH ||
                     it.type == SimFinancialEntryType.SALE_CASH ||
-                    it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH
+                    it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH ||
+                    it.type == SimFinancialEntryType.CASH_IN
             }
             .sumOf { it.amountIqd }
         val outflows = entries
             .filter {
                 it.type == SimFinancialEntryType.SALE_REFUND_CASH ||
-                    it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH
+                    it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH ||
+                    it.type == SimFinancialEntryType.OPERATING_EXPENSE_CASH ||
+                    it.type == SimFinancialEntryType.CASH_DROP
             }
             .sumOf { it.amountIqd }
         return inflows - outflows
@@ -267,11 +369,20 @@ object SimulationSelectors {
             }
         }
         val netCogs = (soldCogs - returnedCogs).coerceAtLeast(0)
+        val grossProfit = netSales - netCogs
 
         val cashSales = state.financialEntries.filter { it.type == SimFinancialEntryType.SALE_CASH }.sumOf { it.amountIqd }
         val cashRefunds = state.financialEntries.filter { it.type == SimFinancialEntryType.SALE_REFUND_CASH }.sumOf { it.amountIqd }
         val cardSales = state.financialEntries.filter { it.type == SimFinancialEntryType.SALE_CARD }.sumOf { it.amountIqd }
         val cardRefunds = state.financialEntries.filter { it.type == SimFinancialEntryType.SALE_REFUND_CARD }.sumOf { it.amountIqd }
+        val cashCollections = state.financialEntries.filter { it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH }.sumOf { it.amountIqd }
+        val cardCollections = state.financialEntries.filter { it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CARD }.sumOf { it.amountIqd }
+        // Single source of truth for expenses: state.demoExpenses (no double counting with financialEntries)
+        val cashExpenses = state.demoExpenses.filter { it.paymentMethod.affectsCashDrawer }.sumOf { it.amountIqd }
+        val nonCashExpenses = state.demoExpenses.filterNot { it.paymentMethod.affectsCashDrawer }.sumOf { it.amountIqd }
+        val totalExpenses = cashExpenses + nonCashExpenses
+        val cashInTotal = state.financialEntries.filter { it.type == SimFinancialEntryType.CASH_IN }.sumOf { it.amountIqd }
+        val cashDropTotal = state.financialEntries.filter { it.type == SimFinancialEntryType.CASH_DROP }.sumOf { it.amountIqd }
 
         val activeBox = state.activeShiftId?.let { shiftExpectedCashIqd(state, it) } ?: 0
 
@@ -281,12 +392,20 @@ object SimulationSelectors {
             returnsIqd = returns,
             netSalesIqd = netSales,
             estimatedCogsIqd = netCogs,
-            estimatedGrossProfitIqd = netSales - netCogs,
+            estimatedGrossProfitIqd = grossProfit,
             cashSalesNetIqd = (cashSales - cashRefunds).coerceAtLeast(0),
             cardSalesNetIqd = (cardSales - cardRefunds).coerceAtLeast(0),
             customerReceivablesIqd = customerReceivablesIqd(state),
             supplierPayablesIqd = totalPayablesIqd(state),
-            activeShiftCashBoxIqd = activeBox
+            activeShiftCashBoxIqd = activeBox,
+            customerCollectionsCashIqd = cashCollections,
+            customerCollectionsCardIqd = cardCollections,
+            operatingExpensesCashIqd = cashExpenses,
+            operatingExpensesNonCashIqd = nonCashExpenses,
+            operatingExpensesTotalIqd = totalExpenses,
+            netOperatingProfitIqd = grossProfit - totalExpenses,
+            cashInTotalIqd = cashInTotal,
+            cashDropTotalIqd = cashDropTotal
         )
     }
 
@@ -466,6 +585,62 @@ object SimulationSelectors {
             val cashPaid = supplierCashPaidIqd(state, sup.id)
             if (cashPaid > invoiced) {
                 violations.add("Supplier ${sup.id} total cash payments ($cashPaid) exceed total invoiced amount ($invoiced)")
+            }
+        }
+
+        // --- Phase O2 Invariants: Customer Ledger, Actual Expenses, Cash Drawer ---
+        val customerIds = state.customers.mapTo(mutableSetOf()) { it.id }
+        for (entry in state.financialEntries) {
+            when (entry.type) {
+                SimFinancialEntryType.SALE_CREDIT,
+                SimFinancialEntryType.CUSTOMER_COLLECTION_CASH,
+                SimFinancialEntryType.CUSTOMER_COLLECTION_CARD -> {
+                    val cid = entry.customerId
+                    if (cid == null || cid !in customerIds) {
+                        violations.add("AR entry ${entry.id} (${entry.type}) missing valid customerId")
+                    }
+                }
+                SimFinancialEntryType.CASH_IN,
+                SimFinancialEntryType.CASH_DROP -> {
+                    if (entry.amountIqd <= 0) {
+                        violations.add("Cash drawer entry ${entry.id} (${entry.type}) must be positive")
+                    }
+                    if (entry.shiftId == null || state.shifts.none { it.id == entry.shiftId }) {
+                        violations.add("Cash drawer entry ${entry.id} (${entry.type}) missing valid shiftId")
+                    }
+                }
+                SimFinancialEntryType.OPERATING_EXPENSE_CASH,
+                SimFinancialEntryType.OPERATING_EXPENSE_NON_CASH -> {
+                    val matchCount = state.demoExpenses.count { it.id == entry.referenceId && it.isActualExpense }
+                    if (matchCount != 1) {
+                        violations.add("Operating expense entry ${entry.id} matched $matchCount actual expense records")
+                    }
+                }
+                else -> Unit
+            }
+        }
+        for (c in state.customers) {
+            val net = customerNetBalanceIqd(state, c.id)
+            if (net < 0) {
+                violations.add("Customer ${c.id} has negative AR net balance ($net)")
+            }
+        }
+        val sumCustomerBalances = state.customers.sumOf { customerOutstandingIqd(state, it.id) }
+        val totalAr = customerReceivablesIqd(state)
+        if (sumCustomerBalances != totalAr) {
+            violations.add("Sum of customer balances ($sumCustomerBalances) != total AR ($totalAr)")
+        }
+        for (exp in state.demoExpenses.filter { it.isActualExpense }) {
+            val expectedType = if (exp.paymentMethod.affectsCashDrawer) {
+                SimFinancialEntryType.OPERATING_EXPENSE_CASH
+            } else {
+                SimFinancialEntryType.OPERATING_EXPENSE_NON_CASH
+            }
+            val matchingEntries = state.financialEntries.filter {
+                it.referenceId == exp.id && it.type == expectedType
+            }
+            if (matchingEntries.size != 1 || matchingEntries.first().amountIqd != exp.amountIqd) {
+                violations.add("Actual expense ${exp.expenseNumber} ledger mismatch (entries=${matchingEntries.size})")
             }
         }
         return violations

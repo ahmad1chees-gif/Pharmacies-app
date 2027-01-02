@@ -127,6 +127,10 @@ object SimulationReducer {
             is SimulationAction.ApplyStocktakeAdjustment -> SimulationV7Handlers.applyStocktakeAdjustment(state, action)
             is SimulationAction.AddSupplier -> SimulationV7Handlers.addSupplier(state, action)
             is SimulationAction.CreateSupplierReturn -> SimulationV7Handlers.createSupplierReturn(state, action)
+            is SimulationAction.AddCustomer -> SimulationO2Handlers.addCustomer(state, action)
+            is SimulationAction.RecordOperatingExpense -> SimulationO2Handlers.recordOperatingExpense(state, action)
+            is SimulationAction.RecordCashIn -> SimulationO2Handlers.recordCashIn(state, action)
+            is SimulationAction.RecordCashDrop -> SimulationO2Handlers.recordCashDrop(state, action)
             is SimulationAction.ResetDemo -> {
                 val previousActor = SimulationV7Handlers.activeActor(state)
                 val fresh = SimulationSeedData.createInitialState().copy(
@@ -171,8 +175,9 @@ object SimulationReducer {
                     "CompleteSale", "ProcessReturn", "SetCartDiscount" -> "المبيعات POS"
                     "CreatePurchaseOrder", "CancelPurchaseOrder", "ReceiveGoods", "InvoicePurchaseOrder" -> "المشتريات"
                     "QuarantineBatchQuantity", "MarkBatchDamaged", "ReleaseBatchFromQuarantine" -> "المخزون والجودة"
-                    "RecordSupplierPayment", "CollectCustomerDebt", "RecordDemoExpense" -> "المالية والذمم"
-                    "OpenShift", "CloseActiveShift" -> "الورديات والصندوق"
+                    "RecordSupplierPayment", "CollectCustomerDebt", "RecordDemoExpense", "RecordOperatingExpense" -> "المالية والذمم"
+                    "AddCustomer" -> "العملاء والذمم"
+                    "OpenShift", "CloseActiveShift", "RecordCashIn", "RecordCashDrop" -> "الورديات والصندوق"
                     "AddMedicine", "UpdateMedicine" -> "الدليل الدوائي"
                     "CreatePrescription", "StartPrescriptionReview", "ApprovePrescription", "RejectPrescription", "LoadPrescriptionToCart" -> "الوصفات الطبية"
                     "ReviewAlert", "UnreviewAlert" -> "التنبيهات"
@@ -192,7 +197,11 @@ object SimulationReducer {
                     "ReleaseBatchFromQuarantine" -> "إفراج جودة إلى المتاح"
                     "RecordSupplierPayment" -> "سداد لمورد"
                     "CollectCustomerDebt" -> "تحصيل ذمم عملاء"
+                    "AddCustomer" -> "إضافة حساب عميل"
                     "RecordDemoExpense" -> "تسجيل مصروف تجريبي"
+                    "RecordOperatingExpense" -> "تسجيل مصروف تشغيلي فعلي"
+                    "RecordCashIn" -> "إيداع نقدي (Cash In)"
+                    "RecordCashDrop" -> "سحب نقدي (Cash Drop)"
                     "OpenShift" -> "فتح وردية"
                     "CloseActiveShift" -> "إغلاق وردية وجرد أعمى"
                     "AddMedicine" -> "إضافة دواء"

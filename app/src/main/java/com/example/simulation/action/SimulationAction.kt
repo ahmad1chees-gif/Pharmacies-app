@@ -1,5 +1,8 @@
 package com.example.simulation.action
 
+import com.example.simulation.model.SimCollectionPaymentMethod
+import com.example.simulation.model.SimExpenseCategory
+import com.example.simulation.model.SimExpensePaymentMethod
 import com.example.simulation.model.SimPaymentAllocation
 import com.example.simulation.model.SimPaymentMode
 
@@ -110,7 +113,8 @@ sealed interface SimulationAction {
     data class CompleteSale(
         override val eventId: String,
         val paymentMode: SimPaymentMode,
-        val customAllocation: SimPaymentAllocation? = null
+        val customAllocation: SimPaymentAllocation? = null,
+        val customerId: String? = null
     ) : SimulationAction
 
     // --- Returns (strictly linked to original invoice, routed to Quarantine) ---
@@ -133,7 +137,9 @@ sealed interface SimulationAction {
     data class CollectCustomerDebt(
         override val eventId: String,
         val amountIqd: Int,
-        val note: String = ""
+        val note: String = "",
+        val customerId: String? = null,
+        val paymentMethod: SimCollectionPaymentMethod = SimCollectionPaymentMethod.CASH
     ) : SimulationAction
 
     // --- Shifts (Blind Cash Count & Handover) ---
@@ -269,6 +275,36 @@ sealed interface SimulationAction {
         val batchId: String,
         val quantity: Int,
         val fromIsolated: Boolean,
+        val reason: String
+    ) : SimulationAction
+
+    // --- Phase O2: Customer Ledger, Actual Expenses & Cash Drawer Movements ---
+    data class AddCustomer(
+        override val eventId: String,
+        val fullName: String,
+        val phone: String = "",
+        val creditLimitIqd: Int = 0,
+        val note: String = ""
+    ) : SimulationAction
+
+    data class RecordOperatingExpense(
+        override val eventId: String,
+        val category: SimExpenseCategory,
+        val title: String,
+        val amountIqd: Int,
+        val paymentMethod: SimExpensePaymentMethod,
+        val note: String = ""
+    ) : SimulationAction
+
+    data class RecordCashIn(
+        override val eventId: String,
+        val amountIqd: Int,
+        val reason: String
+    ) : SimulationAction
+
+    data class RecordCashDrop(
+        override val eventId: String,
+        val amountIqd: Int,
         val reason: String
     ) : SimulationAction
 

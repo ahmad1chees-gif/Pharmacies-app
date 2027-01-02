@@ -48,7 +48,9 @@ import com.example.designsystem.theme.PharmaTheme
 import com.example.simulation.action.SimulationAction
 import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.engine.SimulationR4Selectors
+import com.example.simulation.engine.SimulationSelectors
 import com.example.simulation.model.SimActionResult
+import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimShiftStatus
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
@@ -102,6 +104,7 @@ fun StaffShiftsWorkspaceScreen(
 
     var showOpenDialog by rememberSaveable { mutableStateOf(false) }
     var showBlindCloseDialog by rememberSaveable { mutableStateOf(false) }
+    var cashMovementMode by rememberSaveable { mutableStateOf<String?>(null) } // "IN" or "DROP"
     var reportShiftId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedStaffId by rememberSaveable { mutableStateOf<String?>(null) }
     var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -145,7 +148,7 @@ fun StaffShiftsWorkspaceScreen(
         originModuleId?.let { WorkspaceModule.fromId(it) }
     }
 
-    val noOverlayOpen = !showOpenDialog && !showBlindCloseDialog && reportShiftId == null
+    val noOverlayOpen = !showOpenDialog && !showBlindCloseDialog && cashMovementMode == null && reportShiftId == null
     BackHandler(enabled = selectedTab == ShiftTab.STAFF && selectedStaffId != null && noOverlayOpen) {
         selectedStaffId = null
     }
@@ -247,7 +250,7 @@ fun StaffShiftsWorkspaceScreen(
                 .fillMaxWidth()
                 .widthIn(max = spacing.maxWorkspaceWidth)
                 .align(Alignment.CenterHorizontally),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (selectedTab) {
@@ -331,14 +334,96 @@ fun StaffShiftsWorkspaceScreen(
                                 HorizontalDivider(color = extended.divider)
                                 ShiftLineRow("الرصيد الافتتاحي", SimulationCalculators.formatIqd(activeShiftReport.openingCashIqd), scheme.onSurface)
                                 ShiftLineRow("تحصيل ذمم عملاء (نقدي)", SimulationCalculators.formatIqd(activeShiftReport.customerCollectionsIqd), scheme.primary)
+                                if (activeShiftReport.customerCollectionsCardIqd > 0) {
+                                    ShiftLineRow("تحصيل ذمم بالبطاقة (خارج الدرج)", SimulationCalculators.formatIqd(activeShiftReport.customerCollectionsCardIqd), scheme.onSurfaceVariant)
+                                }
+                                if (activeShiftReport.cashInIqd > 0) {
+                                    ShiftLineRow("إيداعات نقدية (Cash In)", "+${SimulationCalculators.formatIqd(activeShiftReport.cashInIqd)}", scheme.primary)
+                                }
                                 ShiftLineRow("مرتجعات نقدية", SimulationCalculators.formatIqd(activeShiftReport.cashRefundsIqd), extended.critical)
                                 ShiftLineRow("مدفوعات موردين (نقدي)", SimulationCalculators.formatIqd(activeShiftReport.supplierPaymentsIqd), extended.critical)
+                                if (activeShiftReport.cashExpensesIqd > 0) {
+                                    ShiftLineRow("مصروفات تشغيلية نقدية", "-${SimulationCalculators.formatIqd(activeShiftReport.cashExpensesIqd)}", extended.critical)
+                                }
+                                if (activeShiftReport.cashDropIqd > 0) {
+                                    ShiftLineRow("سحوبات نقدية (Cash Drop)", "-${SimulationCalculators.formatIqd(activeShiftReport.cashDropIqd)}", extended.warning)
+                                }
                                 PharmaInlineBanner(
-                                    message = "المصروفات التشغيلية التجريبية منفصلة عن درج النقد، ولا تُخصم ولا تدخل في حساب النقد المتوقع للوردية.",
+                                    message = "المصروفات النقدية تُخصم من درج النقد وتظهر ضمن حركات الوردية، بينما المصروفات غير النقدية (بطاقة / تحويل) لا تؤثر على الصندوق.",
                                     tone = BusinessStatusTone.INFO,
                                     modifier = Modifier.testTag("shift_expenses_excluded_note")
                                 )
                                 ShiftLineRow("عدد الفواتير / الوصفات المصروفة", "${activeShiftReport.invoiceCount} / ${activeShiftReport.dispensedRxCount}", scheme.onSurface)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { cashMovementMode = "IN" },
+                                        shape = PharmaTheme.shapes.small,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("shift_cash_in_button")
+                                    ) {
+                                        Text("إيداع نقدي (Cash In)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { cashMovementMode = "DROP" },
+                                        shape = PharmaTheme.shapes.small,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("shift_cash_drop_button")
+                                    ) {
+                                        Text("سحب نقدي (Cash Drop)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                val shiftMovements = remember(state.financialEntries, activeShift.id) {
+                                    SimulationSelectors.shiftCashMovements(state, activeShift.id)
+                                }
+                                if (shiftMovements.isNotEmpty()) {
+                                    HorizontalDivider(color = extended.divider)
+                                    Text(
+                                        text = "سجل حركات الصندوق للوردية النشطة (${shiftMovements.size})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    shiftMovements.forEach { move ->
+                                        val isInflow = move.type == SimFinancialEntryType.OPENING_CASH ||
+                                            move.type == SimFinancialEntryType.SALE_CASH ||
+                                            move.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH ||
+                                            move.type == SimFinancialEntryType.CASH_IN
+                                        val sign = if (isInflow) "+" else "-"
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 3.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(move.type.labelAr, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    buildList {
+                                                        if (move.note.isNotBlank()) add(move.note)
+                                                        if (move.actorName.isNotBlank()) add(move.actorName)
+                                                        if (move.timestampLabel.isNotBlank()) add(move.timestampLabel)
+                                                    }.joinToString(" • ").ifBlank { "—" },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = scheme.onSurfaceVariant,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Text(
+                                                text = "$sign${SimulationCalculators.formatIqd(move.amountIqd)}",
+                                                style = PharmaNumericStyles.tableAmount,
+                                                color = if (isInflow) scheme.primary else extended.critical
+                                            )
+                                        }
+                                    }
+                                }
                                 Spacer(Modifier.size(4.dp))
                                 Button(
                                     onClick = { showBlindCloseDialog = true },
@@ -582,6 +667,37 @@ fun StaffShiftsWorkspaceScreen(
                     )
                 )
                 if (res is SimActionResult.Accepted) showOpenDialog = false
+                res
+            }
+        )
+    }
+
+    val activeCashMode = cashMovementMode
+    if (activeCashMode != null && activeShift != null && activeShiftReport != null) {
+        val isCashIn = activeCashMode == "IN"
+        val cashMoveEventId = rememberSaveable(activeShift.id, activeCashMode) {
+            "ui_shift_cash_${activeCashMode}_${activeShift.id}_${System.nanoTime()}"
+        }
+        CashDrawerMovementDialog(
+            isCashIn = isCashIn,
+            availableCashIqd = activeShiftReport.expectedCashIqd,
+            onDismiss = { cashMovementMode = null },
+            onConfirm = { amount, reason ->
+                val action = if (isCashIn) {
+                    SimulationAction.RecordCashIn(
+                        eventId = cashMoveEventId,
+                        amountIqd = amount,
+                        reason = reason
+                    )
+                } else {
+                    SimulationAction.RecordCashDrop(
+                        eventId = cashMoveEventId,
+                        amountIqd = amount,
+                        reason = reason
+                    )
+                }
+                val res = dispatchWithFeedback(action)
+                if (res is SimActionResult.Accepted) cashMovementMode = null
                 res
             }
         )

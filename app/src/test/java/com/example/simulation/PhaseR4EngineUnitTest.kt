@@ -140,17 +140,17 @@ class PhaseR4EngineUnitTest {
 
         // Credit sale of med_08 x 2 = 24,000 IQD (no immediate cash inflow)
         store.dispatch(SimulationAction.AddToCart("cr_add", "med_08", 2))
-        assertTrue(store.dispatch(SimulationAction.CompleteSale("cr_sale", SimPaymentMode.CREDIT)) is SimActionResult.Accepted)
+        assertTrue(store.dispatch(SimulationAction.CompleteSale("cr_sale", SimPaymentMode.CREDIT, customerId = "cust_01")) is SimActionResult.Accepted)
         assertEquals(24_000, SimulationSelectors.customerReceivablesIqd(store.state.value))
         assertEquals(startBox, SimulationSelectors.shiftExpectedCashIqd(store.state.value, activeShiftId))
 
         // Over-collection rejected atomically
-        val overCollect = store.dispatch(SimulationAction.CollectCustomerDebt("cr_col_bad", 30_000))
+        val overCollect = store.dispatch(SimulationAction.CollectCustomerDebt("cr_col_bad", 30_000, customerId = "cust_01"))
         assertTrue(overCollect is SimActionResult.Rejected)
         assertEquals(24_000, SimulationSelectors.customerReceivablesIqd(store.state.value))
 
         // Valid collection updates AR and expected shift cash
-        assertTrue(store.dispatch(SimulationAction.CollectCustomerDebt("cr_col_ok", 14_000)) is SimActionResult.Accepted)
+        assertTrue(store.dispatch(SimulationAction.CollectCustomerDebt("cr_col_ok", 14_000, customerId = "cust_01")) is SimActionResult.Accepted)
         assertEquals(10_000, SimulationSelectors.customerReceivablesIqd(store.state.value))
         assertEquals(startBox + 14_000, SimulationSelectors.shiftExpectedCashIqd(store.state.value, activeShiftId))
 
