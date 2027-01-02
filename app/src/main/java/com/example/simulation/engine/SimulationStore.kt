@@ -39,7 +39,7 @@ class SimulationStore(
         val transition: SimulationTransition
         synchronized(lock) {
             transition = SimulationReducer.reduce(_state.value, action)
-            if (transition.result is SimActionResult.Accepted) {
+            if (transition.result is SimActionResult.Accepted || transition.auditOnlyOnReject) {
                 _state.value = transition.newState
             }
         }

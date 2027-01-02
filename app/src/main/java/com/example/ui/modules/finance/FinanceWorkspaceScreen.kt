@@ -67,12 +67,15 @@ import com.example.simulation.engine.SimulationSelectors
 import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimFinancialEntryType
 import com.example.simulation.model.SimulationState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.ContextualOriginBar
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaDataTable
 import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaModalBottomSheet
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaTabItem
 import com.example.ui.components.PharmaTabStrip
@@ -124,6 +127,7 @@ fun FinanceWorkspaceScreen(
     var previewEntryId by rememberSaveable { mutableStateOf<String?>(null) }
     var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
     var showCollectDialog by rememberSaveable { mutableStateOf(false) }
+    var showCustomerStatementSheet by rememberSaveable { mutableStateOf(false) }
     var paySupplierId by rememberSaveable { mutableStateOf<String?>(null) }
     var originModuleId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -158,6 +162,7 @@ fun FinanceWorkspaceScreen(
             previewEntryId == null &&
             !showExpenseDialog &&
             !showCollectDialog &&
+            !showCustomerStatementSheet &&
             paySupplierId == null
     ) {
         selectedTabName = FinanceTab.OVERVIEW.name
@@ -799,6 +804,16 @@ fun FinanceWorkspaceScreen(
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) { Text("تحصيل نقدي", maxLines = 1) }
                             }
+                            OutlinedButton(
+                                onClick = { showCustomerStatementSheet = true },
+                                shape = PharmaTheme.shapes.small,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("fin_customer_statement_button")
+                            ) {
+                                Text("كشف حركة ذمم العملاء (تجريبي)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             HorizontalDivider(color = extended.divider)
                             state.suppliers.forEach { sup ->
                                 val outstanding = SimulationSelectors.supplierOutstandingIqd(state, sup.id)
@@ -922,6 +937,158 @@ fun FinanceWorkspaceScreen(
             invoiceSummary = previewInvoiceSummary
         )
     }
+    if (showCustomerStatementSheet) {
+        CustomerArStatementSheet(
+            state = state,
+            receivablesIqd = finance.customerReceivablesIqd,
+            onDismiss = { showCustomerStatementSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun CustomerArStatementSheet(
+    state: SimulationState,
+    receivablesIqd: Int,
+    onDismiss: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = PharmaTheme.extendedColors
+    val arEntries = remember(state.financialEntries) {
+        state.financialEntries.filter {
+            it.type == SimFinancialEntryType.SALE_CREDIT ||
+                it.type == SimFinancialEntryType.SALE_REFUND_CREDIT ||
+                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH
+        }.reversed()
+    }
+    val totalCreditSales = remember(arEntries) {
+        arEntries.filter { it.type == SimFinancialEntryType.SALE_CREDIT }.sumOf { it.amountIqd }
+    }
+    val totalCredits = remember(arEntries) {
+        arEntries.filter {
+            it.type == SimFinancialEntryType.SALE_REFUND_CREDIT ||
+                it.type == SimFinancialEntryType.CUSTOMER_COLLECTION_CASH
+        }.sumOf { it.amountIqd }
+    }
+    val computedBalance = (totalCreditSales - totalCredits).coerceAtLeast(0)
+
+    PharmaModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 28.dp)
+                .testTag("fin_customer_statement_sheet"),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "كشف حركة ذمم العملاء (تجريبي)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            PharmaInlineBanner(
+                message = "ملخص تجميعي مشتق من مبيعات الآجل ومرتجعاتها وتحصيلات النقد داخل هذه الجلسة فقط (بدون حسابات عملاء اسمية منفصلة).",
+                tone = BusinessStatusTone.INFO
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KpiStripCell(
+                    label = "إجمالي الآجل",
+                    value = SimulationCalculators.formatIqd(totalCreditSales),
+                    supportingText = "مبيعات آجلة",
+                    accentColor = extended.warning,
+                    modifier = Modifier.weight(1f)
+                )
+                KpiStripCell(
+                    label = "المحصّل / المرتجع",
+                    value = SimulationCalculators.formatIqd(totalCredits),
+                    supportingText = "يُخصم من الذمة",
+                    accentColor = extended.success,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Surface(
+                shape = PharmaTheme.shapes.small,
+                color = scheme.primaryContainer.copy(alpha = 0.25f),
+                border = BorderStroke(PharmaTheme.elevation.hairlineWidth, scheme.primary.copy(alpha = 0.2f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "الرصيد القائم المطابق (AR)",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = SimulationCalculators.formatIqd(receivablesIqd),
+                        style = PharmaNumericStyles.tableAmount,
+                        color = scheme.primary,
+                        modifier = Modifier.testTag("fin_customer_statement_balance")
+                    )
+                }
+            }
+            if (computedBalance != receivablesIqd) {
+                Text(
+                    text = "ملاحظة مطابقة: الرصيد المحسوب من القيود ${SimulationCalculators.formatIqd(computedBalance)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extended.warning
+                )
+            }
+            HorizontalDivider(color = extended.divider)
+            if (arEntries.isEmpty()) {
+                Text(
+                    text = "لا توجد حركات بيع آجل أو تحصيل مسجلة بعد.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            } else {
+                arEntries.forEach { entry ->
+                    val isDebit = entry.type == SimFinancialEntryType.SALE_CREDIT
+                    val sign = if (isDebit) "+" else "-"
+                    Surface(
+                        shape = PharmaTheme.shapes.small,
+                        color = extended.subtleSurface.copy(alpha = 0.55f),
+                        border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(entry.type.labelAr, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    entry.note.ifBlank { entry.referenceId },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BusinessStatusChip(
+                                label = "$sign${SimulationCalculators.formatIqd(entry.amountIqd)}",
+                                tone = if (isDebit) BusinessStatusTone.WARNING else BusinessStatusTone.SUCCESS
+                            )
+                        }
+                    }
+                }
+            }
+            Button(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("إغلاق الكشف") }
+        }
+    }
 }
 
 @Composable
@@ -934,6 +1101,7 @@ private fun entryAmountTone(type: SimFinancialEntryType) = when (type) {
     SimFinancialEntryType.SALE_REFUND_CARD,
     SimFinancialEntryType.SALE_REFUND_CREDIT,
     SimFinancialEntryType.SUPPLIER_PAYMENT_CASH -> PharmaTheme.extendedColors.critical
+    SimFinancialEntryType.SUPPLIER_RETURN_CREDIT -> MaterialTheme.colorScheme.secondary
     SimFinancialEntryType.SALE_CREDIT,
     SimFinancialEntryType.SUPPLIER_INVOICE -> PharmaTheme.extendedColors.warning
 }

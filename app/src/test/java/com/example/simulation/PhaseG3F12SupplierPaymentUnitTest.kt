@@ -128,7 +128,12 @@ class PhaseG3F12SupplierPaymentUnitTest {
         assertEquals(60_000, SimulationR4Selectors.buildPeriodReport(store.state.value, onlyToday = true).supplierPaidIqd)
         val supPerf = SimulationR5Selectors.buildAnalyticsBundle(store.state.value).supplierPerformance.first { it.supplierId == "sup_03" }
         assertEquals(195_000, supPerf.invoicedTotalIqd)
+        assertEquals(60_000, supPerf.cashPaidTotalIqd)
+        assertEquals(0, supPerf.returnCreditsTotalIqd)
+        @Suppress("DEPRECATION")
         assertEquals(60_000, supPerf.paidTotalIqd)
+        assertEquals(135_000, supPerf.netBalanceIqd)
+        assertEquals(0, supPerf.creditBalanceIqd)
         assertEquals(135_000, supPerf.outstandingIqd)
         assertTrue(SimulationSelectors.verifyInvariants(store.state.value).isEmpty())
     }
@@ -288,5 +293,63 @@ class PhaseG3F12SupplierPaymentUnitTest {
         assertTrue(SimulationSelectors.verifyInvariants(corruptedOver).any { it.contains("exceed invoice amount") })
 
         assertNotNull(SimulationSelectors.supplierInvoicePaymentSummary(store.state.value, "fin_4"))
+    }
+
+    @Test
+    fun `return credit exceeding invoices surfaces explicit credit balance without affecting cash and overpayment is flagged`() {
+        val store = SimulationStore()
+        val base = store.state.value
+        val activeShiftId = base.activeShiftId!!
+        val expectedCashBefore = SimulationSelectors.shiftExpectedCashIqd(base, activeShiftId)
+        val periodCashPaidBefore = SimulationR4Selectors.buildPeriodReport(base, onlyToday = true).supplierPaidIqd
+        val supId = "sup_03"
+        val invoicedBefore = SimulationSelectors.supplierInvoicedTotalIqd(base, supId)
+
+        // Add non-cash return credit exceeding total invoiced for sup_03
+        val excessCredit = invoicedBefore + 40_000
+        val creditState = base.copy(
+            financialEntries = base.financialEntries + SimFinancialEntry(
+                id = "fin_ret_credit_excess",
+                eventId = "ev_ret_credit_excess",
+                type = SimFinancialEntryType.SUPPLIER_RETURN_CREDIT,
+                amountIqd = excessCredit,
+                referenceId = "BATCH-EXCESS-01",
+                supplierId = supId,
+                shiftId = activeShiftId,
+                isLiveToday = true
+            )
+        )
+        assertEquals(expectedCashBefore, SimulationSelectors.shiftExpectedCashIqd(creditState, activeShiftId))
+        assertEquals(periodCashPaidBefore, SimulationR4Selectors.buildPeriodReport(creditState, onlyToday = true).supplierPaidIqd)
+        assertEquals(-40_000, SimulationSelectors.supplierNetBalanceIqd(creditState, supId))
+        assertEquals(40_000, SimulationSelectors.supplierCreditBalanceIqd(creditState, supId))
+        assertEquals(0, SimulationSelectors.supplierOutstandingIqd(creditState, supId))
+        val perf = SimulationR5Selectors.buildAnalyticsBundle(creditState).supplierPerformance.first { it.supplierId == supId }
+        assertEquals(0, perf.cashPaidTotalIqd)
+        assertEquals(excessCredit, perf.returnCreditsTotalIqd)
+        @Suppress("DEPRECATION")
+        assertEquals(perf.cashPaidTotalIqd + perf.returnCreditsTotalIqd, perf.paidTotalIqd)
+        assertEquals(-40_000, perf.netBalanceIqd)
+        assertEquals(40_000, perf.creditBalanceIqd)
+        assertEquals(0, perf.outstandingIqd)
+
+        // Verify abnormal total cash overpayment is explicitly flagged by verifyInvariants
+        val overpaidState = base.copy(
+            financialEntries = base.financialEntries + SimFinancialEntry(
+                id = "fin_cash_over_total",
+                eventId = "ev_cash_over_total",
+                type = SimFinancialEntryType.SUPPLIER_PAYMENT_CASH,
+                amountIqd = invoicedBefore + 10_000,
+                referenceId = supId,
+                supplierId = supId,
+                linkedInvoiceEntryId = null,
+                shiftId = activeShiftId,
+                isLiveToday = true
+            )
+        )
+        assertTrue(
+            SimulationSelectors.verifyInvariants(overpaidState)
+                .any { it.contains("total cash payments") && it.contains("exceed total invoiced") }
+        )
     }
 }

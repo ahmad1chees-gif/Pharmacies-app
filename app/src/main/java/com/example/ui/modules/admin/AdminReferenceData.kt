@@ -71,13 +71,15 @@ object AdminReferenceData {
         StaffRoleRef("st_05", "زينب طارق (افتراضي)", "محاسب", "BR-MN-01", "مطابقة الصندوق وفواتير الموردين والذمم", false)
     )
 
-    val permissionMatrix: List<PermissionMatrixRow> = listOf(
-        PermissionMatrixRow("إدارة الصيدلية والفروع", owner = true, manager = true, pharmacist = false, storekeeper = false, accountant = false),
-        PermissionMatrixRow("الدليل الدوائي والأسعار", owner = true, manager = true, pharmacist = false, storekeeper = false, accountant = false),
-        PermissionMatrixRow("استلام GRN وعزل الدفعات", owner = true, manager = true, pharmacist = false, storekeeper = true, accountant = false),
-        PermissionMatrixRow("نقطة البيع POS", owner = true, manager = true, pharmacist = true, storekeeper = false, accountant = false),
-        PermissionMatrixRow("المرتجعات المقيدة بالفاتورة", owner = true, manager = true, pharmacist = true, storekeeper = false, accountant = false),
-        PermissionMatrixRow("فواتير وسداد الموردين", owner = true, manager = true, pharmacist = false, storekeeper = false, accountant = true),
-        PermissionMatrixRow("إغلاق الوردية والجرد الأعمى", owner = true, manager = true, pharmacist = false, storekeeper = false, accountant = true)
-    )
+    val permissionMatrix: List<PermissionMatrixRow> =
+        com.example.simulation.engine.SimulationPermissionGuard.matrixRows().map { row ->
+            PermissionMatrixRow(
+                moduleLabel = row.labelAr,
+                owner = row.owner,
+                manager = row.manager,
+                pharmacist = row.salesPharmacist,
+                storekeeper = row.storekeeper,
+                accountant = row.accountant
+            )
+        }
 }

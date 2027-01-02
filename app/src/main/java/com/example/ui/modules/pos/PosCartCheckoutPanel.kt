@@ -1068,6 +1068,7 @@ fun PosCartCheckoutPanel(
                                                     )
                                                 )
                                             },
+                                            shape = PharmaTheme.shapes.small,
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pos_split_autobalance_button")
                                         ) { Text("توازن تلقائي") }
                                     }
@@ -1091,6 +1092,7 @@ fun PosCartCheckoutPanel(
                                                     )
                                                 )
                                             },
+                                            shape = PharmaTheme.shapes.small,
                                             modifier = Modifier.heightIn(min = 48.dp).testTag("pos_split_autobalance_button")
                                         ) { Text("توازن تلقائي") }
                                     }

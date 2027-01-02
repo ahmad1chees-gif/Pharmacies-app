@@ -363,7 +363,7 @@ fun StockMovementsSection(
 
 private fun movementTone(type: SimStockMovementType): BusinessStatusTone = when (type) {
     SimStockMovementType.GRN_IN, SimStockMovementType.RELEASE_TO_AVAILABLE, SimStockMovementType.OPENING -> BusinessStatusTone.SUCCESS
-    SimStockMovementType.SALE_OUT -> BusinessStatusTone.INFO
-    SimStockMovementType.RETURN_TO_QUARANTINE, SimStockMovementType.QUARANTINE_MOVE -> BusinessStatusTone.WARNING
+    SimStockMovementType.SALE_OUT, SimStockMovementType.STOCKTAKE_ADJUST -> BusinessStatusTone.INFO
+    SimStockMovementType.RETURN_TO_QUARANTINE, SimStockMovementType.QUARANTINE_MOVE, SimStockMovementType.SUPPLIER_RETURN_OUT -> BusinessStatusTone.WARNING
     SimStockMovementType.DAMAGE_MOVE -> BusinessStatusTone.CRITICAL
 }

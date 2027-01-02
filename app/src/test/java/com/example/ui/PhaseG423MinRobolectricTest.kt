@@ -164,8 +164,11 @@ class PhaseG423MinRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("rx_feedback_banner").assertIsDisplayed()
         composeRule.onNode(
-            hasText("rx_missing_404", substring = true) and hasAnyAncestor(hasTestTag("rx_feedback_banner"))
+            hasText("تعذّر العثور على الوصفة المطلوبة حالياً.", substring = true) and hasAnyAncestor(hasTestTag("rx_feedback_banner"))
         ).assertIsDisplayed()
+        composeRule.onAllNodes(
+            hasText("rx_missing_404", substring = true) and hasAnyAncestor(hasTestTag("rx_feedback_banner"))
+        ).assertCountEquals(0)
 
         composeRule.runOnIdle {
             currentReq = WorkspaceNavRequest(
@@ -256,8 +259,11 @@ class PhaseG423MinRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("office_feedback_banner").assertIsDisplayed()
         composeRule.onNode(
-            hasText("note_missing_404", substring = true) and hasAnyAncestor(hasTestTag("office_feedback_banner"))
+            hasText("تعذّر العثور على المذكرة المطلوبة حالياً.", substring = true) and hasAnyAncestor(hasTestTag("office_feedback_banner"))
         ).assertIsDisplayed()
+        composeRule.onAllNodes(
+            hasText("note_missing_404", substring = true) and hasAnyAncestor(hasTestTag("office_feedback_banner"))
+        ).assertCountEquals(0)
     }
 
     @Test

@@ -63,7 +63,8 @@ class WorkspaceShellRobolectricTest {
         composeTestRule.onNodeWithTag("ws_expanded_sidebar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("workspace_dashboard").assertIsDisplayed()
         composeTestRule.onNodeWithTag("ws_demo_badge").assertIsDisplayed()
-        composeTestRule.onNodeWithText("DEMO MODE", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("بيئة تجريبية", substring = true).assertIsDisplayed()
+        assertTrue(composeTestRule.onAllNodesWithText("Pharmacy OS", substring = true).fetchSemanticsNodes().isNotEmpty())
         composeTestRule.onNodeWithText("صيدلية النخيل النموذجية").assertIsDisplayed()
 
         val initialSales = SimulationSelectors.analyticsSummary(app.appContainer.simulationStore.state.value).liveTodayNetSalesIqd

@@ -395,7 +395,8 @@ fun WorkspaceShell(
                                 showShiftBadge = isCompact,
                                 onOpenAlertTarget = { target, refId ->
                                     openEntityTarget(target, refId, inferAlertEntityType(refId), true)
-                                }
+                                },
+                                onDispatch = dispatchAction
                             )
                             WorkspaceModule.MEDICINES -> MedicinesWorkspaceScreen(
                                 state = simState,
@@ -922,7 +923,7 @@ private fun WorkspaceTopUtilityBar(
                         .padding(end = 4.dp)
                 ) {
                     Text(
-                        text = "المنظومة الصيدلانية",
+                        text = "Pharmacy OS",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = scheme.primary,
@@ -1025,7 +1026,7 @@ private fun WorkspaceTopUtilityBar(
                 }
 
                 DemoDataIndicator(
-                    label = if (isExpanded) "DEMO MODE" else "DEMO",
+                    label = if (isExpanded) "بيئة تجريبية" else "تجريبي",
                     onClick = onOpenDemoControls,
                     modifier = Modifier.testTag("ws_demo_badge")
                 )
@@ -1250,7 +1251,7 @@ private fun WorkspaceSidebar(
             if (expanded) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "المنظومة الصيدلانية",
+                        text = "Pharmacy OS",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = scheme.onSurface,
@@ -1258,10 +1259,11 @@ private fun WorkspaceSidebar(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "10 وحدات تشغيلية مترابطة",
+                        text = "نظام التشغيل المتكامل للصيدلية",
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1381,8 +1383,8 @@ private fun DrawerModuleList(
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("المنظومة الصيدلانية", style = MaterialTheme.typography.titleSmall, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("صيدلية النخيل النموذجية • 10 أقسام", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Pharmacy OS", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("نظام التشغيل المتكامل للصيدلية", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         HorizontalDivider(color = extended.divider, modifier = Modifier.padding(vertical = 4.dp))

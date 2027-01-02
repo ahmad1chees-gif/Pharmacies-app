@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Close
@@ -84,6 +86,7 @@ import com.example.ui.components.PharmaDataTable
 import com.example.ui.components.PharmaInlineBanner
 import com.example.ui.components.PharmaPageHeader
 import com.example.ui.components.PharmaResponsiveKpiGrid
+import com.example.ui.components.PharmaSurfaceDefaults
 import com.example.ui.components.PharmaTabItem
 import com.example.ui.components.PharmaTabStrip
 import com.example.ui.components.PharmaTableColumn
@@ -96,7 +99,8 @@ import com.example.ui.navigation.WorkspaceNavRequest
 private enum class InventoryTab(val labelAr: String, val testTag: String) {
     BATCHES("جدول الدفعات", "inv_tab_batches"),
     FEFO("معاينة FEFO", "inv_tab_fefo"),
-    MOVEMENTS("سجل الحركات", "inv_tab_movements")
+    MOVEMENTS("سجل الحركات", "inv_tab_movements"),
+    STOCKTAKE("جرد الرفوف", "inv_tab_stocktake")
 }
 
 private enum class BatchSort(val labelAr: String) {
@@ -221,7 +225,7 @@ fun InventoryWorkspaceScreen(
                         count = when (tab) {
                             InventoryTab.BATCHES -> state.batches.size
                             InventoryTab.MOVEMENTS -> state.stockMovements.size
-                            InventoryTab.FEFO -> null
+                            InventoryTab.FEFO, InventoryTab.STOCKTAKE -> null
                         }
                     )
                 },
@@ -310,6 +314,24 @@ fun InventoryWorkspaceScreen(
                         )
                         InventoryTab.FEFO -> FefoPlannerSection(state = state)
                         InventoryTab.MOVEMENTS -> StockMovementsSection(state = state, medNameById = medNameById)
+                        InventoryTab.STOCKTAKE -> InventoryStocktakeSection(
+                            state = state,
+                            medNameById = medNameById,
+                            onDispatch = { action ->
+                                val result = onDispatch(action)
+                                when (result) {
+                                    is SimActionResult.Accepted -> {
+                                        feedbackMessage = result.summaryAr
+                                        feedbackIsError = false
+                                    }
+                                    is SimActionResult.Rejected -> {
+                                        feedbackMessage = result.reasonAr
+                                        feedbackIsError = true
+                                    }
+                                }
+                                result
+                            }
+                        )
                     }
                 }
             }
@@ -552,13 +574,29 @@ private fun BatchesSection(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "انتهاء ${b.expiryDateLabel} • متاح: ${b.availableQty} • معزول: ${b.isolatedQty} • تالف: ${b.damagedQty}",
+                                    "انتهاء ${b.expiryDateLabel} • إجمالي: ${b.totalQty} علبة",
                                     style = PharmaNumericStyles.tableCell,
                                     color = scheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                BatchExpiryBadge(daysToExpiry = b.daysToExpiry)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    itemVerticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("متاح: ${b.availableQty}", style = PharmaNumericStyles.badge, color = scheme.primary)
+                                    if (b.reservedQty > 0) {
+                                        Text("محجوز: ${b.reservedQty}", style = PharmaNumericStyles.badge, color = extended.info)
+                                    }
+                                    if (b.isolatedQty > 0) {
+                                        Text("معزول: ${b.isolatedQty}", style = PharmaNumericStyles.badge, color = extended.warning)
+                                    }
+                                    if (b.damagedQty > 0) {
+                                        Text("تالف: ${b.damagedQty}", style = PharmaNumericStyles.badge, color = extended.critical)
+                                    }
+                                    BatchExpiryBadge(daysToExpiry = b.daysToExpiry)
+                                }
                             }
                             BusinessStatusChip(b.status.labelAr, batchStatusTone(b.status))
                         }
@@ -672,12 +710,23 @@ private fun BatchDetailPanel(
             border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.divider),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(
-                text = "التكلفة الفعلية للوحدة (بعد FOC): ${SimulationCalculators.formatIqd(batch.unitCostIqd)}${batch.sourceGrnId?.let { " • المرجع: $it" } ?: ""}",
-                style = PharmaNumericStyles.tableCell,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "إجمالي الدفعة (مجموع الأوعية الأربعة): ${batch.totalQty} علبة",
+                    style = PharmaNumericStyles.tableCell,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    modifier = Modifier.testTag("inv_batch_total_qty")
+                )
+                Text(
+                    text = "التكلفة الفعلية للوحدة (بعد FOC): ${SimulationCalculators.formatIqd(batch.unitCostIqd)}${batch.sourceGrnId?.let { " • المرجع: $it" } ?: ""}",
+                    style = PharmaNumericStyles.tableCell,
+                    color = scheme.onSurfaceVariant
+                )
+            }
         }
 
         HorizontalDivider(color = extended.divider)
@@ -803,8 +852,9 @@ private fun BatchQuantityActionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = PharmaTheme.shapes.large,
-        containerColor = extended.elevatedSurface,
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
         icon = {
             Icon(
                 imageVector = dialogIcon,
@@ -817,7 +867,12 @@ private fun BatchQuantityActionDialog(
             Text("${kind.titleAr} — ${batch.batchNumber}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 BusinessStatusChip("الحد الأقصى المسموح: $maxQty علبة", BusinessStatusTone.INFO)
                 OutlinedTextField(
                     value = qtyText,
@@ -868,6 +923,7 @@ private fun BatchQuantityActionDialog(
                     error = null
                     onConfirm(qty, reason)
                 },
+                shape = PharmaTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (kind == BatchActionKind.DAMAGE) extended.critical else MaterialTheme.colorScheme.primary
                 ),
@@ -875,7 +931,11 @@ private fun BatchQuantityActionDialog(
             ) { Text(kind.confirmLabel, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("إلغاء") }
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("إلغاء") }
         }
     )
 }

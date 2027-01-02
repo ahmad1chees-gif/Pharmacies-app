@@ -104,9 +104,22 @@ data class SimSupplierPerformanceRow(
     val receivedPaidPacks: Int,
     val receivedFocPacks: Int,
     val invoicedTotalIqd: Int,
-    val paidTotalIqd: Int,
+    val cashPaidTotalIqd: Int,
+    val returnCreditsTotalIqd: Int,
+    val netBalanceIqd: Int,
+    val creditBalanceIqd: Int,
     val outstandingIqd: Int
-)
+) {
+    /**
+     * Backward-compatibility property matching the pre-Phase-0 definition
+     * (cash payments + non-cash supplier return credits).
+     */
+    @Deprecated(
+        message = "Use cashPaidTotalIqd for cash payments and returnCreditsTotalIqd for non-cash return credits."
+    )
+    val paidTotalIqd: Int
+        get() = cashPaidTotalIqd + returnCreditsTotalIqd
+}
 
 data class SimExpenseCategorySlice(
     val category: SimExpenseCategory,
@@ -499,6 +512,7 @@ object SimulationR5Selectors {
                 )
             )
         }
+        val noteBaseOrder = maxOf(state.nextSequence, 1000)
         state.officeNotes.forEachIndexed { idx, n ->
             items.add(
                 SimOfficeActivityItem(
@@ -507,7 +521,7 @@ object SimulationR5Selectors {
                     title = n.title,
                     reference = n.noteNumber,
                     detail = n.relatedDocRef?.let { "مرتبطة بـ $it" } ?: n.categoryLabel,
-                    orderKey = 1000 + idx
+                    orderKey = noteBaseOrder + (state.officeNotes.size - idx)
                 )
             )
         }
@@ -566,12 +580,11 @@ object SimulationR5Selectors {
 
         val supplierPerf = state.suppliers.map { sup ->
             val pos = state.purchaseOrders.filter { it.supplierId == sup.id }
-            val invoiced = state.financialEntries
-                .filter { it.supplierId == sup.id && it.type == SimFinancialEntryType.SUPPLIER_INVOICE }
-                .sumOf { it.amountIqd }
-            val paid = state.financialEntries
-                .filter { it.supplierId == sup.id && it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH }
-                .sumOf { it.amountIqd }
+            val invoiced = SimulationSelectors.supplierInvoicedTotalIqd(state, sup.id)
+            val cashPaid = SimulationSelectors.supplierCashPaidIqd(state, sup.id)
+            val returnCredits = SimulationSelectors.supplierReturnCreditsIqd(state, sup.id)
+            val netBalance = SimulationSelectors.supplierNetBalanceIqd(state, sup.id)
+            val creditBalance = SimulationSelectors.supplierCreditBalanceIqd(state, sup.id)
             SimSupplierPerformanceRow(
                 supplierId = sup.id,
                 supplierName = sup.name,
@@ -579,7 +592,10 @@ object SimulationR5Selectors {
                 receivedPaidPacks = pos.sumOf { po -> po.lines.sumOf { it.receivedPaidPacks } },
                 receivedFocPacks = pos.sumOf { po -> po.lines.sumOf { it.receivedFocPacks } },
                 invoicedTotalIqd = invoiced,
-                paidTotalIqd = paid,
+                cashPaidTotalIqd = cashPaid,
+                returnCreditsTotalIqd = returnCredits,
+                netBalanceIqd = netBalance,
+                creditBalanceIqd = creditBalance,
                 outstandingIqd = SimulationSelectors.supplierOutstandingIqd(state, sup.id)
             )
         }.sortedByDescending { it.invoicedTotalIqd }

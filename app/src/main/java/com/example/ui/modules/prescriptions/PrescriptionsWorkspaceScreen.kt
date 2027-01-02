@@ -144,7 +144,7 @@ fun PrescriptionsWorkspaceScreen(
                         feedbackIsError = false
                     }
                 } else {
-                    feedbackMessage = "الوصفة المطلوبة (${targetId.orEmpty()}) غير موجودة حالياً."
+                    feedbackMessage = "تعذّر العثور على الوصفة المطلوبة حالياً."
                     feedbackIsError = true
                 }
             }

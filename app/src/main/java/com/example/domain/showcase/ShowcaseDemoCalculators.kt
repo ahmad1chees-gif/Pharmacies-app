@@ -4,7 +4,8 @@ import com.example.domain.model.DemoBatchItem
 import com.example.domain.model.MedicineUnitSpec
 import com.example.domain.model.PosCartItem
 import com.example.domain.model.SplitTenderAllocation
-import java.math.BigInteger
+import com.example.simulation.calc.SimulationCalculators
+import com.example.simulation.model.SimPaymentAllocation
 
 /**
  * Pure, deterministic illustrative calculation helpers for Phase P2 interactive showcases.
@@ -56,13 +57,11 @@ object ShowcaseDemoCalculators {
     fun cartSubtotalIqd(items: List<PosCartItem>): Int =
         items.sumOf { it.lineTotalIqd }
 
-    fun discountAmountIqd(subtotalIqd: Int, discountPercent: Int): Int {
-        val safePct = discountPercent.coerceIn(0, 50)
-        return ((subtotalIqd.toLong() * safePct) / 100L).toInt()
-    }
+    fun discountAmountIqd(subtotalIqd: Int, discountPercent: Int): Int =
+        SimulationCalculators.discountAmountIqd(subtotalIqd, discountPercent)
 
     fun netTotalIqd(subtotalIqd: Int, discountPercent: Int): Int =
-        (subtotalIqd - discountAmountIqd(subtotalIqd, discountPercent)).coerceAtLeast(0)
+        SimulationCalculators.netTotalIqd(subtotalIqd, discountPercent)
 
     /**
      * Computes integer split tender shares from a cash percentage (0..100).
@@ -85,35 +84,15 @@ object ShowcaseDemoCalculators {
         originalCardIqd: Int,
         refundTotalIqd: Int
     ): SplitTenderAllocation {
-        val origCash = BigInteger.valueOf(originalCashIqd.coerceAtLeast(0).toLong())
-        val origCard = BigInteger.valueOf(originalCardIqd.coerceAtLeast(0).toLong())
-        val origTotal = origCash.add(origCard)
-        val refund = BigInteger.valueOf(refundTotalIqd.coerceAtLeast(0).toLong()).min(origTotal)
-
-        if (origTotal == BigInteger.ZERO || refund == BigInteger.ZERO) {
-            return SplitTenderAllocation(0, 0)
-        }
-
-        val cashDivRem = refund.multiply(origCash).divideAndRemainder(origTotal)
-        val cardDivRem = refund.multiply(origCard).divideAndRemainder(origTotal)
-
-        var cashAlloc = cashDivRem[0]
-        var cardAlloc = cardDivRem[0]
-        val remainder = refund.subtract(cashAlloc.add(cardAlloc))
-
-        if (remainder > BigInteger.ZERO) {
-            // Tie breaks deterministically in favor of cash share
-            if (cashDivRem[1] >= cardDivRem[1]) {
-                cashAlloc = cashAlloc.add(remainder)
-            } else {
-                cardAlloc = cardAlloc.add(remainder)
-            }
-        }
-
-        return SplitTenderAllocation(
-            cashIqd = cashAlloc.toInt(),
-            cardIqd = cardAlloc.toInt()
+        val alloc = SimulationCalculators.allocateProportionalRefund(
+            originalAllocation = SimPaymentAllocation(
+                cashIqd = originalCashIqd,
+                cardIqd = originalCardIqd,
+                creditIqd = 0
+            ),
+            refundTotalIqd = refundTotalIqd
         )
+        return SplitTenderAllocation(cashIqd = alloc.cashIqd, cardIqd = alloc.cardIqd)
     }
 
     /**
@@ -123,28 +102,10 @@ object ShowcaseDemoCalculators {
         paidQty: Int,
         focQty: Int,
         nominalUnitCostIqd: Int
-    ): Int {
-        val totalUnits = (paidQty.coerceAtLeast(0) + focQty.coerceAtLeast(0))
-        if (totalUnits == 0) return 0
-        val totalPaid = paidQty.coerceAtLeast(0).toLong() * nominalUnitCostIqd.coerceAtLeast(0).toLong()
-        return ((totalPaid + totalUnits / 2) / totalUnits).toInt()
-    }
+    ): Int = SimulationCalculators.effectiveUnitCostAfterFoc(paidQty, focQty, nominalUnitCostIqd)
 
     /**
      * Formats an integer IQD amount with standard thousands separators (e.g., 12,500 د.ع).
      */
-    fun formatIqd(amount: Int): String {
-        val sign = if (amount < 0) "-" else ""
-        val digits = kotlin.math.abs(amount.toLong()).toString()
-        val grouped = buildString {
-            digits.forEachIndexed { idx, ch ->
-                append(ch)
-                val remaining = digits.length - 1 - idx
-                if (remaining > 0 && remaining % 3 == 0) {
-                    append(',')
-                }
-            }
-        }
-        return "$sign$grouped د.ع"
-    }
+    fun formatIqd(amount: Int): String = SimulationCalculators.formatIqd(amount)
 }

@@ -137,15 +137,42 @@ object SimulationSelectors {
         )
     }
 
-    fun supplierOutstandingIqd(state: SimulationState, supplierId: String): Int {
-        val invoiced = state.financialEntries
+    fun supplierInvoicedTotalIqd(state: SimulationState, supplierId: String): Int =
+        state.financialEntries
             .filter { it.supplierId == supplierId && it.type == SimFinancialEntryType.SUPPLIER_INVOICE }
             .sumOf { it.amountIqd }
-        val paid = state.financialEntries
+
+    fun supplierCashPaidIqd(state: SimulationState, supplierId: String): Int =
+        state.financialEntries
             .filter { it.supplierId == supplierId && it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH }
             .sumOf { it.amountIqd }
-        return (invoiced - paid).coerceAtLeast(0)
-    }
+
+    fun supplierReturnCreditsIqd(state: SimulationState, supplierId: String): Int =
+        state.financialEntries
+            .filter { it.supplierId == supplierId && it.type == SimFinancialEntryType.SUPPLIER_RETURN_CREDIT }
+            .sumOf { it.amountIqd }
+
+    /**
+     * Signed supplier balance: positive = pharmacy owes supplier (AP);
+     * negative = credit balance in favor of the pharmacy (e.g., return credits exceeding invoices).
+     */
+    fun supplierNetBalanceIqd(state: SimulationState, supplierId: String): Int =
+        supplierInvoicedTotalIqd(state, supplierId) -
+            supplierCashPaidIqd(state, supplierId) -
+            supplierReturnCreditsIqd(state, supplierId)
+
+    /**
+     * Explicit credit balance in favor of the pharmacy when cash paid + return credits exceed invoiced total.
+     */
+    fun supplierCreditBalanceIqd(state: SimulationState, supplierId: String): Int =
+        (-supplierNetBalanceIqd(state, supplierId)).coerceAtLeast(0)
+
+    /**
+     * Amount payable to the supplier (AP). Callers that need to display overpayments or return
+     * credit balances must also read [supplierNetBalanceIqd] / [supplierCreditBalanceIqd].
+     */
+    fun supplierOutstandingIqd(state: SimulationState, supplierId: String): Int =
+        supplierNetBalanceIqd(state, supplierId).coerceAtLeast(0)
 
     fun supplierInvoicePaymentSummary(
         state: SimulationState,
@@ -432,6 +459,13 @@ object SimulationSelectors {
                 if (allocatedPaid > entry.amountIqd) {
                     violations.add("Supplier invoice ${entry.id} allocated payments ($allocatedPaid) exceed invoice amount (${entry.amountIqd})")
                 }
+            }
+        }
+        for (sup in state.suppliers) {
+            val invoiced = supplierInvoicedTotalIqd(state, sup.id)
+            val cashPaid = supplierCashPaidIqd(state, sup.id)
+            if (cashPaid > invoiced) {
+                violations.add("Supplier ${sup.id} total cash payments ($cashPaid) exceed total invoiced amount ($invoiced)")
             }
         }
         return violations

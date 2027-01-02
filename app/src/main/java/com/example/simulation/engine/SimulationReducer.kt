@@ -5,6 +5,7 @@ import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimAlert
 import com.example.simulation.model.SimAlertSeverity
+import com.example.simulation.model.SimAuditOutcome
 import com.example.simulation.model.SimBatch
 import com.example.simulation.model.SimBatchStatus
 import com.example.simulation.model.SimErrorCode
@@ -27,7 +28,8 @@ import com.example.simulation.seed.SimulationSeedData
 data class SimulationTransition(
     val newState: SimulationState,
     val result: SimActionResult,
-    val event: SimulationEvent? = null
+    val event: SimulationEvent? = null,
+    val auditOnlyOnReject: Boolean = false
 )
 
 /**
@@ -53,6 +55,24 @@ object SimulationReducer {
                 SimErrorCode.DUPLICATE_EVENT,
                 "تم تنفيذ هذا الحدث مسبقاً وتم منع تكرار أثره."
             )
+        }
+
+        // RBAC enforcement with Deny by Default BEFORE entity lookups or state mutation.
+        when (val decision = SimulationPermissionGuard.evaluate(state, action)) {
+            is PermissionDecision.Allowed -> Unit
+            is PermissionDecision.Denied -> {
+                return rejectWithAudit(
+                    state = state,
+                    eventId = action.eventId,
+                    code = SimErrorCode.PERMISSION_DENIED,
+                    reasonAr = decision.reasonAr,
+                    categoryAr = decision.categoryAr,
+                    titleAr = "رفض صلاحية: ${decision.actionTitleAr}",
+                    detailAr = "المطلوب: ${decision.requiredPermissionLabelAr} • الدور الحالي: ${decision.actorRoleLabelAr} • النتيجة: مرفوض.",
+                    outcome = SimAuditOutcome.DENIED,
+                    actorOverride = decision.actorName to decision.actorRoleLabelAr
+                )
+            }
         }
 
         return when (action) {
@@ -103,11 +123,22 @@ object SimulationReducer {
             is SimulationAction.LoadPrescriptionToCart -> SimulationClinicalFinanceHandlers.loadPrescriptionToCart(state, action)
             is SimulationAction.RecordDemoExpense -> SimulationClinicalFinanceHandlers.recordDemoExpense(state, action)
             is SimulationAction.AddOfficeNote -> handleAddOfficeNote(state, action)
+            is SimulationAction.SwitchDemoUser -> SimulationV7Handlers.switchDemoUser(state, action)
+            is SimulationAction.ApplyStocktakeAdjustment -> SimulationV7Handlers.applyStocktakeAdjustment(state, action)
+            is SimulationAction.AddSupplier -> SimulationV7Handlers.addSupplier(state, action)
+            is SimulationAction.CreateSupplierReturn -> SimulationV7Handlers.createSupplierReturn(state, action)
             is SimulationAction.ResetDemo -> {
+                val previousActor = SimulationV7Handlers.activeActor(state)
                 val fresh = SimulationSeedData.createInitialState().copy(
                     processedEventIds = setOf(action.eventId)
                 )
-                accept(fresh, action.eventId, "ResetDemo", "تمت إعادة ضبط بيانات المحاكاة إلى البداية.")
+                accept(
+                    newState = fresh,
+                    eventId = action.eventId,
+                    actionName = "ResetDemo",
+                    summaryAr = "تمت إعادة ضبط بيانات المحاكاة إلى البداية.",
+                    actorOverride = previousActor
+                )
             }
         }
     }
@@ -117,12 +148,78 @@ object SimulationReducer {
         eventId: String,
         actionName: String,
         summaryAr: String,
-        referenceId: String? = null
-    ): SimulationTransition = SimulationTransition(
-        newState = newState,
-        result = SimActionResult.Accepted(eventId = eventId, summaryAr = summaryAr, referenceId = referenceId),
-        event = SimulationEvent(eventId = eventId, actionName = actionName, summaryAr = summaryAr, referenceId = referenceId)
-    )
+        referenceId: String? = null,
+        actorOverride: Pair<String, String>? = null
+    ): SimulationTransition {
+        val skipAutoAudit = actionName in setOf(
+            "AddToCart",
+            "UpdateCartQuantity",
+            "RemoveFromCart",
+            "ClearCart",
+            "SwitchDemoUser",
+            "ApplyStocktakeAdjustment",
+            "AddSupplier",
+            "CreateSupplierReturn"
+        )
+        val finalState = if (skipAutoAudit) {
+            newState
+        } else {
+            SimulationV7Handlers.appendAudit(
+                state = newState,
+                eventId = eventId,
+                categoryAr = when (actionName) {
+                    "CompleteSale", "ProcessReturn", "SetCartDiscount" -> "المبيعات POS"
+                    "CreatePurchaseOrder", "CancelPurchaseOrder", "ReceiveGoods", "InvoicePurchaseOrder" -> "المشتريات"
+                    "QuarantineBatchQuantity", "MarkBatchDamaged", "ReleaseBatchFromQuarantine" -> "المخزون والجودة"
+                    "RecordSupplierPayment", "CollectCustomerDebt", "RecordDemoExpense" -> "المالية والذمم"
+                    "OpenShift", "CloseActiveShift" -> "الورديات والصندوق"
+                    "AddMedicine", "UpdateMedicine" -> "الدليل الدوائي"
+                    "CreatePrescription", "StartPrescriptionReview", "ApprovePrescription", "RejectPrescription", "LoadPrescriptionToCart" -> "الوصفات الطبية"
+                    "ReviewAlert", "UnreviewAlert" -> "التنبيهات"
+                    "AddOfficeNote" -> "المكتب الرقمي"
+                    else -> "النظام التجريبي"
+                },
+                titleAr = when (actionName) {
+                    "CompleteSale" -> "إتمام فاتورة بيع"
+                    "ProcessReturn" -> "معالجة مرتجع مبيعات"
+                    "SetCartDiscount" -> "تعديل خصم نقطة البيع"
+                    "CreatePurchaseOrder" -> "إنشاء طلب شراء"
+                    "CancelPurchaseOrder" -> "إلغاء طلب شراء"
+                    "ReceiveGoods" -> "استلام بضاعة GRN"
+                    "InvoicePurchaseOrder" -> "فوترة طلب شراء"
+                    "QuarantineBatchQuantity" -> "عزل جودة دفعة"
+                    "MarkBatchDamaged" -> "تسجيل تلف دفعة"
+                    "ReleaseBatchFromQuarantine" -> "إفراج جودة إلى المتاح"
+                    "RecordSupplierPayment" -> "سداد لمورد"
+                    "CollectCustomerDebt" -> "تحصيل ذمم عملاء"
+                    "RecordDemoExpense" -> "تسجيل مصروف تجريبي"
+                    "OpenShift" -> "فتح وردية"
+                    "CloseActiveShift" -> "إغلاق وردية وجرد أعمى"
+                    "AddMedicine" -> "إضافة دواء"
+                    "UpdateMedicine" -> "تعديل بيانات دواء"
+                    "CreatePrescription" -> "إنشاء وصفة"
+                    "StartPrescriptionReview" -> "مراجعة وصفة"
+                    "ApprovePrescription" -> "اعتماد وصفة"
+                    "RejectPrescription" -> "رفض وصفة"
+                    "LoadPrescriptionToCart" -> "تحميل وصفة إلى POS"
+                    "ReviewAlert" -> "مراجعة تنبيه"
+                    "UnreviewAlert" -> "استعادة تنبيه"
+                    "AddOfficeNote" -> "إضافة مذكرة داخلية"
+                    "ResetDemo" -> "إعادة ضبط الجلسة التجريبية"
+                    else -> actionName
+                },
+                detailAr = summaryAr,
+                referenceId = referenceId,
+                outcome = SimAuditOutcome.ALLOWED,
+                actorOverride = actorOverride
+            )
+        }
+        return SimulationTransition(
+            newState = finalState,
+            result = SimActionResult.Accepted(eventId = eventId, summaryAr = summaryAr, referenceId = referenceId),
+            event = SimulationEvent(eventId = eventId, actionName = actionName, summaryAr = summaryAr, referenceId = referenceId)
+        )
+    }
 
     internal fun reject(
         state: SimulationState,
@@ -135,6 +232,37 @@ object SimulationReducer {
         event = null
     )
 
+    internal fun rejectWithAudit(
+        state: SimulationState,
+        eventId: String,
+        code: SimErrorCode,
+        reasonAr: String,
+        categoryAr: String,
+        titleAr: String,
+        detailAr: String,
+        referenceId: String? = null,
+        outcome: SimAuditOutcome = SimAuditOutcome.DENIED,
+        actorOverride: Pair<String, String>? = null
+    ): SimulationTransition {
+        // Strictly append to auditEntries & advance nextSequence only; zero business state mutations.
+        val audited = SimulationV7Handlers.appendAudit(
+            state = state,
+            eventId = eventId,
+            categoryAr = categoryAr,
+            titleAr = titleAr,
+            detailAr = detailAr,
+            referenceId = referenceId,
+            outcome = outcome,
+            actorOverride = actorOverride
+        )
+        return SimulationTransition(
+            newState = audited,
+            result = SimActionResult.Rejected(eventId = eventId, code = code, reasonAr = reasonAr),
+            event = null,
+            auditOnlyOnReject = true
+        )
+    }
+
     private fun handleCreatePo(state: SimulationState, action: SimulationAction.CreatePurchaseOrder): SimulationTransition {
         val supplier = state.suppliers.firstOrNull { it.id == action.supplierId }
             ?: return reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "المورد غير موجود.")
@@ -146,7 +274,7 @@ object SimulationReducer {
         val poLines = mutableListOf<SimPurchaseOrderLine>()
         for (req in action.lines) {
             if (state.medicines.none { it.id == req.medicineId }) {
-                return reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الصنف غير موجود: ${req.medicineId}")
+                return reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "أحد الأصناف المختارة غير موجود.")
             }
             if (req.orderedPaidPacks <= 0 || req.orderedFocPacks < 0) {
                 return reject(state, action.eventId, SimErrorCode.INVALID_QUANTITY, "الكمية المطلوبة يجب أن تكون موجبة والبونص غير سالب.")
@@ -155,7 +283,7 @@ object SimulationReducer {
                 return reject(state, action.eventId, SimErrorCode.INVALID_AMOUNT, "تكلفة الوحدة يجب أن تكون موجبة.")
             }
             if (poLines.any { it.medicineId == req.medicineId }) {
-                return reject(state, action.eventId, SimErrorCode.INVALID_STATE_TRANSITION, "تم تكرار الصنف نفسه داخل طلب الشراء: ${req.medicineId}")
+                return reject(state, action.eventId, SimErrorCode.INVALID_STATE_TRANSITION, "تم تكرار الصنف نفسه داخل طلب الشراء.")
             }
             poLines.add(
                 SimPurchaseOrderLine(
@@ -249,7 +377,7 @@ object SimulationReducer {
 
         for (req in action.lines) {
             val poLine = poLineMap[req.medicineId]
-                ?: return reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "الصنف غير موجود ضمن طلب الشراء: ${req.medicineId}")
+                ?: return reject(state, action.eventId, SimErrorCode.ENTITY_NOT_FOUND, "أحد الأصناف غير موجود ضمن طلب الشراء.")
 
             if (req.receivedPaidPacks < 0 || req.receivedFocPacks < 0 || (req.receivedPaidPacks + req.receivedFocPacks) <= 0) {
                 return reject(state, action.eventId, SimErrorCode.INVALID_QUANTITY, "الكمية المستلمة يجب أن تكون موجبة.")

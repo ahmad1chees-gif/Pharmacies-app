@@ -56,7 +56,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.Dashboard,
         emoji = PharmaEmoji.MODULE_ADMIN,
         testTag = "ws_nav_sec_01",
-        targetPhaseLabel = "نشط • R2"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     POS(
         id = "sec_04",
@@ -70,7 +70,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.PointOfSale,
         emoji = PharmaEmoji.MODULE_POS,
         testTag = "ws_nav_sec_04",
-        targetPhaseLabel = "نشط • R3"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     MEDICINES(
         id = "sec_02",
@@ -84,7 +84,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.Medication,
         emoji = PharmaEmoji.MODULE_MEDICINES,
         testTag = "ws_nav_sec_02",
-        targetPhaseLabel = "نشط • R3"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     INVENTORY(
         id = "sec_03",
@@ -98,7 +98,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.Inventory2,
         emoji = PharmaEmoji.MODULE_INVENTORY,
         testTag = "ws_nav_sec_03",
-        targetPhaseLabel = "نشط • R3"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     PURCHASING(
         id = "sec_05",
@@ -112,7 +112,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.LocalShipping,
         emoji = PharmaEmoji.MODULE_PURCHASING,
         testTag = "ws_nav_sec_05",
-        targetPhaseLabel = "نشط • R3"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     PRESCRIPTIONS(
         id = "sec_06",
@@ -126,7 +126,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.Description,
         emoji = PharmaEmoji.MODULE_PRESCRIPTIONS,
         testTag = "ws_nav_sec_06",
-        targetPhaseLabel = "نشط • R4"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     FINANCE(
         id = "sec_07",
@@ -140,7 +140,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.AccountBalanceWallet,
         emoji = PharmaEmoji.MODULE_FINANCE,
         testTag = "ws_nav_sec_07",
-        targetPhaseLabel = "نشط • R4"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     STAFF_SHIFTS(
         id = "sec_08",
@@ -154,7 +154,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.Badge,
         emoji = PharmaEmoji.MODULE_STAFF_SHIFTS,
         testTag = "ws_nav_sec_08",
-        targetPhaseLabel = "نشط • R4"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     DIGITAL_OFFICE(
         id = "sec_09",
@@ -168,7 +168,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.FolderOpen,
         emoji = PharmaEmoji.MODULE_DIGITAL_OFFICE,
         testTag = "ws_nav_sec_09",
-        targetPhaseLabel = "نشط • R5"
+        targetPhaseLabel = "جاهز للاستكشاف"
     ),
     ANALYTICS(
         id = "sec_10",
@@ -182,7 +182,7 @@ enum class WorkspaceModule(
         icon = Icons.Filled.Analytics,
         emoji = PharmaEmoji.MODULE_ANALYTICS,
         testTag = "ws_nav_sec_10",
-        targetPhaseLabel = "نشط • R5"
+        targetPhaseLabel = "جاهز للاستكشاف"
     );
 
     val navOrderLabel: String

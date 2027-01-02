@@ -83,7 +83,7 @@ class FoundationRobolectricTest {
 
     @Test
     fun `app identity and rtl manifest flag are configured`() {
-        assertEquals("المنظومة الصيدلانية", context.getString(R.string.app_name))
+        assertEquals("Pharmacy OS", context.getString(R.string.app_name))
         val supportsRtl = (context.applicationInfo.flags and ApplicationInfo.FLAG_SUPPORTS_RTL) != 0
         assertTrue("Manifest must support RTL", supportsRtl)
     }
@@ -201,7 +201,7 @@ class FoundationRobolectricTest {
         composeTestRule.waitForIdle()
         assertEquals(LayoutDirection.Rtl, capturedLayoutDirection)
         composeTestRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
-        composeTestRule.onNodeWithText("المنظومة الصيدلانية").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pharmacy OS").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_screen_list")
             .performScrollToNode(hasTestTag("home_foundation_ready_card"))
         composeTestRule.onNodeWithTag("home_foundation_ready_card").assertIsDisplayed()

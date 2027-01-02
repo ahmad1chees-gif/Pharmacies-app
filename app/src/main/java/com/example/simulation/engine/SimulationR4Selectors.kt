@@ -87,7 +87,8 @@ object SimulationR4Selectors {
         SimFinancialEntryType.SALE_REFUND_CARD,
         SimFinancialEntryType.SALE_REFUND_CREDIT -> SimFinancialCategoryFilter.RETURNS
         SimFinancialEntryType.SUPPLIER_INVOICE,
-        SimFinancialEntryType.SUPPLIER_PAYMENT_CASH -> SimFinancialCategoryFilter.SUPPLIER
+        SimFinancialEntryType.SUPPLIER_PAYMENT_CASH,
+        SimFinancialEntryType.SUPPLIER_RETURN_CREDIT -> SimFinancialCategoryFilter.SUPPLIER
         SimFinancialEntryType.CUSTOMER_COLLECTION_CASH -> SimFinancialCategoryFilter.CUSTOMER
         SimFinancialEntryType.OPENING_CASH -> SimFinancialCategoryFilter.CASH_BOX
     }

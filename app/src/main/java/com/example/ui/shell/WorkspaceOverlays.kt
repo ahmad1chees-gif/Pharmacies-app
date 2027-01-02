@@ -541,14 +541,14 @@ fun SimulationControlSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                DemoDataIndicator(label = "DEMO MODE • محاكاة محلية")
+                DemoDataIndicator(label = "بيئة تجريبية • استكشف النظام")
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = "إغلاق")
                 }
             }
             PharmaInlineBanner(
-                title = "بيئة تشغيل معزولة دون إنترنت",
-                message = "يعمل التطبيق بالكامل ببيانات تجريبية مؤقتة أثناء الجلسة فقط. لا تُحفظ أي عمليات تجارية على السحابة ولا تُنفَّذ مدفوعات حقيقية.",
+                title = "استكشف Pharmacy OS بأمان تام",
+                message = "تعمل هذه النسخة محلياً ببيانات تجريبية متسقة طوال الجلسة فقط دون إنترنت أو مدفوعات حقيقية.",
                 tone = BusinessStatusTone.INFO
             )
             HorizontalDivider(color = extended.divider)

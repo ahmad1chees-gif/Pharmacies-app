@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Description
@@ -79,6 +79,7 @@ private enum class ReportPreviewMode { DAILY, CUMULATIVE }
  * Strictly derived from [SimulationState] via [SimulationR5Selectors.buildAnalyticsBundle].
  * Every KPI matches the Admin Dashboard & Financial module with zero parallel sources of truth.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnalyticsWorkspaceScreen(
     state: SimulationState,
@@ -116,41 +117,37 @@ fun AnalyticsWorkspaceScreen(
             leadingEmoji = WorkspaceModule.ANALYTICS.emoji,
             statusBadge = { BusinessStatusChip(label = "تحديث حي", tone = BusinessStatusTone.SUCCESS) },
             actions = {
-                LazyRow(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    item {
-                        Button(
-                            onClick = { activeReportMode = ReportPreviewMode.DAILY.name },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("ana_preview_daily_report_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Description,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("التقرير اليومي", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                    Button(
+                        onClick = { activeReportMode = ReportPreviewMode.DAILY.name },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("ana_preview_daily_report_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("التقرير اليومي", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    item {
-                        OutlinedButton(
-                            onClick = { activeReportMode = ReportPreviewMode.CUMULATIVE.name },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("ana_preview_cumulative_report_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Description,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("التقرير التراكمي", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                    OutlinedButton(
+                        onClick = { activeReportMode = ReportPreviewMode.CUMULATIVE.name },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("ana_preview_cumulative_report_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("التقرير التراكمي", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -238,11 +235,16 @@ fun AnalyticsWorkspaceScreen(
             report = report,
             dateLabel = state.currentDateLabel,
             docCode = docCode,
+            isDailySelected = mode == ReportPreviewMode.DAILY,
+            onSelectPeriod = { selectDaily ->
+                activeReportMode = if (selectDaily) ReportPreviewMode.DAILY.name else ReportPreviewMode.CUMULATIVE.name
+            },
             onDismiss = { activeReportMode = null }
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OverviewTabBody(
     bundle: SimExecutiveAnalyticsBundle,
@@ -379,12 +381,13 @@ private fun OverviewTabBody(
                 border = BorderStroke(1.dp, extended.divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = if (comp.hasSufficientComparison) {
@@ -393,8 +396,7 @@ private fun OverviewTabBody(
                             "بيانات مرجعية غير كافية لإجراء مقارنة"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurface,
-                        modifier = Modifier.weight(1f)
+                        color = scheme.onSurface
                     )
                     comp.varianceVsBaselineIqd?.let { diff ->
                         val sign = if (diff >= 0) "+" else ""
@@ -412,7 +414,10 @@ private fun OverviewTabBody(
             title = "روابط التحقق السريع مع الأقسام المصدر",
             subtitle = "افتح أي قسم تشغيلي لمطابقة السجلات الفعلية التي بُنيت عليها المؤشرات"
         ) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 val links = listOf(
                     WorkspaceModule.ADMIN to "لوحة التحكم",
                     WorkspaceModule.POS to "نقطة البيع",
@@ -420,7 +425,7 @@ private fun OverviewTabBody(
                     WorkspaceModule.FINANCE to "المالية",
                     WorkspaceModule.DIGITAL_OFFICE to "المكتب الرقمي"
                 )
-                items(links, key = { it.first.id }) { (mod, label) ->
+                links.forEach { (mod, label) ->
                     OutlinedButton(
                         onClick = { onOpenModule(mod) },
                         modifier = Modifier
@@ -695,23 +700,37 @@ private fun InventoryAndPurchasingTabBody(
                 onAction = { onOpenModule(WorkspaceModule.PURCHASING) }
             )
             val cols = listOf(
-                PharmaTableColumn<SimSupplierPerformanceRow>("المورد", 1.8f) { Text(it.supplierName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                PharmaTableColumn<SimSupplierPerformanceRow>("الطلبات", 0.7f, alignEnd = true) { Text("${it.poCount}", style = PharmaNumericStyles.tableCell) },
-                PharmaTableColumn<SimSupplierPerformanceRow>("مستلم+FOC", 1f, alignEnd = true) { Text("${it.receivedPaidPacks}+${it.receivedFocPacks}", style = PharmaNumericStyles.tableCell) },
-                PharmaTableColumn<SimSupplierPerformanceRow>("المسدد", 1.2f, alignEnd = true) { Text(SimulationCalculators.formatIqd(it.paidTotalIqd), style = PharmaNumericStyles.tableAmount) },
-                PharmaTableColumn<SimSupplierPerformanceRow>("المتبقي", 1.2f, alignEnd = true) { Text(SimulationCalculators.formatIqd(it.outstandingIqd), style = PharmaNumericStyles.tableAmount, color = if (it.outstandingIqd > 0) extended.warning else extended.success) }
+                PharmaTableColumn<SimSupplierPerformanceRow>("المورد", 1.6f) { Text(it.supplierName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                PharmaTableColumn<SimSupplierPerformanceRow>("الطلبات", 0.6f, alignEnd = true) { Text("${it.poCount}", style = PharmaNumericStyles.tableCell) },
+                PharmaTableColumn<SimSupplierPerformanceRow>("مستلم+FOC", 0.9f, alignEnd = true) { Text("${it.receivedPaidPacks}+${it.receivedFocPacks}", style = PharmaNumericStyles.tableCell) },
+                PharmaTableColumn<SimSupplierPerformanceRow>("نقداً", 1f, alignEnd = true) { Text(SimulationCalculators.formatIqd(it.cashPaidTotalIqd), style = PharmaNumericStyles.tableAmount) },
+                PharmaTableColumn<SimSupplierPerformanceRow>("إشعار دائن", 1f, alignEnd = true) { Text(SimulationCalculators.formatIqd(it.returnCreditsTotalIqd), style = PharmaNumericStyles.tableAmount, color = if (it.returnCreditsTotalIqd > 0) scheme.secondary else scheme.onSurfaceVariant) },
+                PharmaTableColumn<SimSupplierPerformanceRow>("المتبقي/دائن", 1.2f, alignEnd = true) {
+                    val label = if (it.creditBalanceIqd > 0) "دائن ${SimulationCalculators.formatIqd(it.creditBalanceIqd)}" else SimulationCalculators.formatIqd(it.outstandingIqd)
+                    val color = if (it.creditBalanceIqd > 0) extended.success else if (it.outstandingIqd > 0) extended.warning else extended.success
+                    Text(label, style = PharmaNumericStyles.tableAmount, color = color)
+                }
             )
             PharmaDataTable(
                 items = bundle.supplierPerformance,
                 columns = cols,
                 keyOf = { it.supplierId },
                 compactRowContent = { s ->
+                    val balanceText = if (s.creditBalanceIqd > 0) {
+                        "رصيد دائن للصيدلية: ${SimulationCalculators.formatIqd(s.creditBalanceIqd)}"
+                    } else {
+                        "متبقي: ${SimulationCalculators.formatIqd(s.outstandingIqd)}"
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(s.supplierName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            Text("متبقي: ${SimulationCalculators.formatIqd(s.outstandingIqd)}", style = PharmaNumericStyles.tableAmount)
+                            Text(balanceText, style = PharmaNumericStyles.tableAmount)
                         }
-                        Text("طلبات: ${s.poCount} • مستلم: ${s.receivedPaidPacks}+${s.receivedFocPacks} FOC • مسدد: ${SimulationCalculators.formatIqd(s.paidTotalIqd)}", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                        Text(
+                            "طلبات: ${s.poCount} • مستلم: ${s.receivedPaidPacks}+${s.receivedFocPacks} FOC • نقداً: ${SimulationCalculators.formatIqd(s.cashPaidTotalIqd)} • إشعار دائن: ${SimulationCalculators.formatIqd(s.returnCreditsTotalIqd)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant
+                        )
                     }
                 }
             )
@@ -799,8 +818,21 @@ private fun FinanceAndExpensesTabBody(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("إجمالي المصروفات التجريبية المعزولة", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = extended.onWarningContainer)
-                    Text(SimulationCalculators.formatIqd(bundle.demoExpensesTotalIqd), style = PharmaNumericStyles.tableAmount, fontWeight = FontWeight.Bold, color = extended.onWarningContainer)
+                    Text(
+                        "إجمالي المصروفات التجريبية المعزولة",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.onWarningContainer,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        SimulationCalculators.formatIqd(bundle.demoExpensesTotalIqd),
+                        style = PharmaNumericStyles.tableAmount,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.onWarningContainer
+                    )
                 }
             }
             if (bundle.demoExpensesByCategory.isEmpty()) {
@@ -900,21 +932,23 @@ private fun ShiftsAndRxTabBody(
                 onAction = { onOpenModule(WorkspaceModule.STAFF_SHIFTS) }
             )
             val shiftCols = listOf(
-                PharmaTableColumn<SimShiftAnalyticsRow>("الوردية", 1.5f) { Text("${it.shiftCode}\n${it.pharmacistName}", style = MaterialTheme.typography.labelSmall, maxLines = 2) },
-                PharmaTableColumn<SimShiftAnalyticsRow>("الحالة", 0.9f) {
+                PharmaTableColumn<SimShiftAnalyticsRow>("الوردية", 1.4f) { Text("${it.shiftCode}\n${it.pharmacistName}", style = MaterialTheme.typography.labelSmall, maxLines = 2) },
+                PharmaTableColumn<SimShiftAnalyticsRow>("الحالة", 0.85f) {
                     BusinessStatusChip(
                         label = it.status.labelAr,
                         tone = if (it.status == SimShiftStatus.OPEN) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL
                     )
                 },
-                PharmaTableColumn<SimShiftAnalyticsRow>("المتوقع", 1.1f, alignEnd = true) { Text(SimulationCalculators.formatIqd(it.expectedCashIqd), style = PharmaNumericStyles.tableAmount) },
+                PharmaTableColumn<SimShiftAnalyticsRow>("المتوقع", 1f, alignEnd = true) { Text(SimulationCalculators.formatIqd(it.expectedCashIqd), style = PharmaNumericStyles.tableAmount) },
+                PharmaTableColumn<SimShiftAnalyticsRow>("المعدود", 1f, alignEnd = true) { Text(it.countedCashIqd?.let { c -> SimulationCalculators.formatIqd(c) } ?: "—", style = PharmaNumericStyles.tableCell) },
                 PharmaTableColumn<SimShiftAnalyticsRow>("الفرق", 1f, alignEnd = true) {
                     val v = it.varianceIqd
                     Text(
                         text = v?.let { SimulationCalculators.formatIqd(it) } ?: "—",
                         style = PharmaNumericStyles.tableAmount,
                         color = when {
-                            v == null || v == 0 -> scheme.onSurfaceVariant
+                            v == null -> scheme.onSurfaceVariant
+                            v == 0 -> extended.success
                             v < 0 -> extended.critical
                             else -> extended.warning
                         }
@@ -926,19 +960,55 @@ private fun ShiftsAndRxTabBody(
                 columns = shiftCols,
                 keyOf = { it.shiftId },
                 compactRowContent = { sh ->
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${sh.shiftCode} • ${sh.labelAr}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    val v = sh.varianceIqd
+                    val varianceColor = when {
+                        v == null -> scheme.onSurfaceVariant
+                        v == 0 -> extended.success
+                        v < 0 -> extended.critical
+                        else -> extended.warning
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${sh.shiftCode} • ${sh.labelAr}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(6.dp))
                             BusinessStatusChip(
                                 label = sh.status.labelAr,
                                 tone = if (sh.status == SimShiftStatus.OPEN) BusinessStatusTone.SUCCESS else BusinessStatusTone.NEUTRAL
                             )
                         }
-                        Text(
-                            "المتوقع: ${SimulationCalculators.formatIqd(sh.expectedCashIqd)} • المعدود: ${sh.countedCashIqd?.let { SimulationCalculators.formatIqd(it) } ?: "—"} • الفرق: ${sh.varianceIqd?.let { SimulationCalculators.formatIqd(it) } ?: "—"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("المتوقع", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                Text(SimulationCalculators.formatIqd(sh.expectedCashIqd), style = PharmaNumericStyles.tableCell, maxLines = 1)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("المعدود (جرد)", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                Text(sh.countedCashIqd?.let { SimulationCalculators.formatIqd(it) } ?: "—", style = PharmaNumericStyles.tableCell, maxLines = 1)
+                            }
+                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                Text("الفرق", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                Text(
+                                    text = v?.let { SimulationCalculators.formatIqd(it) } ?: "—",
+                                    style = PharmaNumericStyles.tableAmount,
+                                    color = varianceColor,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             )

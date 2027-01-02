@@ -34,12 +34,14 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.LocalPharmacy
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -64,9 +66,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.designsystem.theme.PharmaNumericStyles
 import com.example.designsystem.theme.PharmaTheme
+import com.example.simulation.action.SimulationAction
 import com.example.simulation.calc.SimulationCalculators
 import com.example.simulation.engine.SimulationSelectors
+import com.example.simulation.model.SimActionResult
 import com.example.simulation.model.SimAlertSeverity
+import com.example.simulation.model.SimErrorCode
 import com.example.simulation.model.SimulationState
 import com.example.ui.components.BusinessStatusChip
 import com.example.ui.components.BusinessStatusTone
@@ -85,7 +90,9 @@ private enum class AdminTab(val labelAr: String, val testTag: String) {
     DASHBOARD("لوحة التحكم", "admin_tab_dashboard"),
     PROFILE_BRANCHES("ملف الصيدلية والفروع", "admin_tab_profile"),
     ROLES("المستخدمون والأدوار", "admin_tab_roles"),
-    SHIFT_ALERTS("الوردية والتنبيهات", "admin_tab_shift_alerts")
+    SHIFT_ALERTS("الوردية والتنبيهات", "admin_tab_shift_alerts"),
+    AUDIT("سجل التدقيق", "admin_tab_audit"),
+    SYNC_BACKUP("المزامنة والنسخ", "admin_tab_sync_backup")
 }
 
 private data class AlertSeverityStyle(
@@ -110,13 +117,24 @@ fun AdminWorkspaceScreen(
     onRequestResetDemo: () -> Unit,
     modifier: Modifier = Modifier,
     showShiftBadge: Boolean = true,
-    onOpenAlertTarget: (WorkspaceModule, String?) -> Unit = { module, _ -> onOpenModule(module) }
+    onOpenAlertTarget: (WorkspaceModule, String?) -> Unit = { module, _ -> onOpenModule(module) },
+    onDispatch: (SimulationAction) -> SimActionResult = { action ->
+        SimActionResult.Rejected(
+            action.eventId,
+            SimErrorCode.INVALID_STATE_TRANSITION,
+            "الإجراء غير متاح في هذا العرض."
+        )
+    }
 ) {
     var selectedTabName by rememberSaveable { mutableStateOf(AdminTab.DASHBOARD.name) }
+    var showDemoSessionSheet by rememberSaveable { mutableStateOf(false) }
     val selectedTab = AdminTab.entries.firstOrNull { it.name == selectedTabName } ?: AdminTab.DASHBOARD
     val extended = PharmaTheme.extendedColors
     val activeShift = remember(state.shifts, state.activeShiftId) {
         state.shifts.firstOrNull { it.id == state.activeShiftId }
+    }
+    val activeMember = remember(state.staffMembers, state.activeDemoUserId) {
+        state.staffMembers.firstOrNull { it.id == state.activeDemoUserId } ?: state.staffMembers.firstOrNull()
     }
     val activeAlertCount = remember(state) {
         SimulationSelectors.activeAlerts(state).size
@@ -125,7 +143,7 @@ fun AdminWorkspaceScreen(
         Brush.verticalGradient(colors = listOf(extended.ambientGlow, Color.Transparent))
     }
 
-    BackHandler(enabled = selectedTab != AdminTab.DASHBOARD) {
+    BackHandler(enabled = selectedTab != AdminTab.DASHBOARD && !showDemoSessionSheet) {
         selectedTabName = AdminTab.DASHBOARD.name
     }
 
@@ -144,16 +162,33 @@ fun AdminWorkspaceScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             PharmaPageHeader(
                 title = "صيدلية النخيل النموذجية",
-                subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
+                subtitle = "نظام التشغيل المتكامل للصيدلية • ${state.currentDateLabel}",
                 leadingEmoji = WorkspaceModule.ADMIN.emoji,
-                statusBadge = if (showShiftBadge) {
-                    {
-                        BusinessStatusChip(
-                            label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
-                            tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
-                        )
+                statusBadge = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (showShiftBadge) {
+                            BusinessStatusChip(
+                                label = activeShift?.let { "${it.labelAr} • ${it.shiftCode}" } ?: "لا توجد وردية مفتوحة",
+                                tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
+                            )
+                        }
+                        if (selectedTab == AdminTab.DASHBOARD) {
+                            IconButton(
+                                onClick = { showDemoSessionSheet = true },
+                                modifier = Modifier.testTag("admin_switch_user_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ManageAccounts,
+                                    contentDescription = "تبديل المستخدم التجريبي (${activeMember?.roleTitle ?: "مالك الصيدلية"})",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
-                } else null,
+                },
                 modifier = Modifier.testTag("admin_pinned_page_header")
             )
 
@@ -163,13 +198,24 @@ fun AdminWorkspaceScreen(
                         id = tab.name,
                         label = tab.labelAr,
                         testTag = tab.testTag,
-                        count = if (tab == AdminTab.SHIFT_ALERTS && activeAlertCount > 0) activeAlertCount else null
+                        count = when (tab) {
+                            AdminTab.SHIFT_ALERTS -> activeAlertCount.takeIf { it > 0 }
+                            AdminTab.AUDIT -> state.auditEntries.size.takeIf { it > 0 }
+                            else -> null
+                        }
                     )
                 },
                 selectedTabId = selectedTab.name,
                 onSelectTab = { selectedTabName = it },
                 modifier = Modifier.testTag("admin_pinned_tab_strip")
             )
+
+            if (selectedTab != AdminTab.DASHBOARD) {
+                ActiveDemoSessionBar(
+                    activeMember = activeMember,
+                    onSwitchClick = { showDemoSessionSheet = true }
+                )
+            }
 
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -192,9 +238,30 @@ fun AdminWorkspaceScreen(
                         onOpenModule = onOpenModule,
                         onOpenAlertTarget = onOpenAlertTarget
                     )
+                    AdminTab.AUDIT -> AuditLogTabContent(state = state)
+                    AdminTab.SYNC_BACKUP -> SyncAndBackupTabContent(
+                        state = state,
+                        onRequestResetDemo = onRequestResetDemo
+                    )
                 }
             }
         }
+    }
+
+    if (showDemoSessionSheet) {
+        DemoSessionSheet(
+            state = state,
+            onDismiss = { showDemoSessionSheet = false },
+            onConfirmSwitch = { staffId, demoPin ->
+                onDispatch(
+                    SimulationAction.SwitchDemoUser(
+                        eventId = "ui_switch_user_${staffId}_${System.nanoTime()}",
+                        staffId = staffId,
+                        demoPin = demoPin
+                    )
+                )
+            }
+        )
     }
 }
 

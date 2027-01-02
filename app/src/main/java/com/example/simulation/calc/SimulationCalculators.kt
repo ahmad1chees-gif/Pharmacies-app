@@ -1,31 +1,54 @@
 package com.example.simulation.calc
 
-import com.example.domain.showcase.ShowcaseDemoCalculators
 import com.example.simulation.model.SimBatch
 import com.example.simulation.model.SimPaymentAllocation
 import com.example.simulation.model.SimReturnLine
 import com.example.simulation.model.SimSaleLine
 import com.example.simulation.model.SimSaleLineBatchPick
 import java.math.BigInteger
+import kotlin.math.abs
 
 /**
- * Pure calculation helpers for the unified simulation engine.
- * Reuses existing [ShowcaseDemoCalculators] deterministic math where applicable
- * and adds 3-way (Cash/Card/Credit) proportional allocation and FEFO planning.
+ * Pure, self-contained calculation helpers for the unified simulation engine.
+ * Zero dependency on Android, Compose, Room, DataStore, or legacy UI/domain packages.
  */
 object SimulationCalculators {
 
-    fun discountAmountIqd(subtotalIqd: Int, discountPercent: Int): Int =
-        ShowcaseDemoCalculators.discountAmountIqd(subtotalIqd, discountPercent)
+    fun discountAmountIqd(subtotalIqd: Int, discountPercent: Int): Int {
+        val safePct = discountPercent.coerceIn(0, 50)
+        return ((subtotalIqd.toLong() * safePct) / 100L).toInt()
+    }
 
     fun netTotalIqd(subtotalIqd: Int, discountPercent: Int): Int =
-        ShowcaseDemoCalculators.netTotalIqd(subtotalIqd, discountPercent)
+        (subtotalIqd - discountAmountIqd(subtotalIqd, discountPercent)).coerceAtLeast(0)
 
-    fun effectiveUnitCostAfterFoc(paidQty: Int, focQty: Int, nominalUnitCostIqd: Int): Int =
-        ShowcaseDemoCalculators.effectiveUnitCostAfterFoc(paidQty, focQty, nominalUnitCostIqd)
+    /**
+     * Effective unit cost after receiving Free-Of-Charge (FOC) bonus packs (rounded IQD).
+     */
+    fun effectiveUnitCostAfterFoc(paidQty: Int, focQty: Int, nominalUnitCostIqd: Int): Int {
+        val totalUnits = (paidQty.coerceAtLeast(0) + focQty.coerceAtLeast(0))
+        if (totalUnits == 0) return 0
+        val totalPaid = paidQty.coerceAtLeast(0).toLong() * nominalUnitCostIqd.coerceAtLeast(0).toLong()
+        return ((totalPaid + totalUnits / 2) / totalUnits).toInt()
+    }
 
-    fun formatIqd(amount: Int): String =
-        ShowcaseDemoCalculators.formatIqd(amount)
+    /**
+     * Formats an integer IQD amount with standard thousands separators (e.g., 12,500 د.ع).
+     */
+    fun formatIqd(amount: Int): String {
+        val sign = if (amount < 0) "-" else ""
+        val digits = abs(amount.toLong()).toString()
+        val grouped = buildString {
+            digits.forEachIndexed { idx, ch ->
+                append(ch)
+                val remaining = digits.length - 1 - idx
+                if (remaining > 0 && remaining % 3 == 0) {
+                    append(',')
+                }
+            }
+        }
+        return "$sign$grouped د.ع"
+    }
 
     /**
      * FEFO (First Expired, First Out) selection over sellable batches of a medicine.
@@ -122,16 +145,6 @@ object SimulationCalculators {
 
         if (origTotal == BigInteger.ZERO || refund == BigInteger.ZERO) {
             return SimPaymentAllocation()
-        }
-
-        // Exact shortcut for pure 2-way cash/card to match ShowcaseDemoCalculators behavior identically
-        if (origCredit == BigInteger.ZERO) {
-            val pair = ShowcaseDemoCalculators.allocateProportionalRefund(
-                originalCashIqd = originalAllocation.cashIqd,
-                originalCardIqd = originalAllocation.cardIqd,
-                refundTotalIqd = refund.toInt()
-            )
-            return SimPaymentAllocation(cashIqd = pair.cashIqd, cardIqd = pair.cardIqd, creditIqd = 0)
         }
 
         val cashDiv = refund.multiply(origCash).divideAndRemainder(origTotal)

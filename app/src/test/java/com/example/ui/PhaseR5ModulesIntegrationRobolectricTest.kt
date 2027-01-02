@@ -107,13 +107,13 @@ class PhaseR5ModulesIntegrationRobolectricTest {
         composeTestRule.waitForIdle()
 
         // Open Daily report preview dialog
-        composeTestRule.onNodeWithTag("ana_preview_daily_report_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("ana_preview_daily_report_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("ana_report_close_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
 
         // Open Cumulative report preview dialog
-        composeTestRule.onNodeWithTag("ana_preview_cumulative_report_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("ana_preview_cumulative_report_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("ana_report_close_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()

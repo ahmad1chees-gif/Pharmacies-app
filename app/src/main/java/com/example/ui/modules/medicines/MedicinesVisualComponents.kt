@@ -280,7 +280,8 @@ fun MedicinesKpiOverview(
 @Composable
 fun MedicineUnitHierarchyCard(
     unitSpec: SimUnitSpec,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    packSalePriceIqd: Int? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
@@ -354,6 +355,26 @@ fun MedicineUnitHierarchyCard(
                     accentColor = extended.info,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            if (packSalePriceIqd != null && packSalePriceIqd > 0) {
+                val midPrice = if (unitSpec.midPerPack > 0) packSalePriceIqd / unitSpec.midPerPack else packSalePriceIqd
+                val basePrice = if (unitSpec.basePerPack > 0) packSalePriceIqd / unitSpec.basePerPack else packSalePriceIqd
+                Surface(
+                    shape = PharmaTheme.shapes.small,
+                    color = extended.infoContainer.copy(alpha = 0.35f),
+                    border = BorderStroke(PharmaTheme.elevation.hairlineWidth, extended.info.copy(alpha = 0.2f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("med_unit_price_breakdown")
+                ) {
+                    Text(
+                        text = "معاينة السعر التقريبي: ${unitSpec.midUnitName} ≈ ${com.example.simulation.calc.SimulationCalculators.formatIqd(midPrice)} • ${unitSpec.baseUnitName} ≈ ${com.example.simulation.calc.SimulationCalculators.formatIqd(basePrice)} (البيع بالمحاكاة يتم بالعلبة الكاملة فقط)",
+                        style = PharmaNumericStyles.badge,
+                        color = extended.onInfoContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
     }

@@ -419,7 +419,7 @@ fun PoDetailPanel(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.size(6.dp))
-                    Text("إصدار فاتورة مورد تجريبية", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("تسجيل فاتورة مورد يدوياً", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (canPayInvoice) {
@@ -536,6 +536,8 @@ fun SuppliersSection(
     val reducedMotion = PharmaTheme.reducedMotion
     var selectedSupId by rememberSaveable { mutableStateOf<String?>(null) }
     var payingSupplierId by rememberSaveable { mutableStateOf<String?>(null) }
+    var returningSupplierId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAddSupplierDialog by rememberSaveable { mutableStateOf(false) }
     var balanceFilterKey by rememberSaveable { mutableStateOf(SupplierBalanceFilter.ALL.key) }
 
     LaunchedEffect(initialSelectedSupplierId) {
@@ -593,6 +595,15 @@ fun SuppliersSection(
                         .heightIn(min = 48.dp)
                         .testTag("sup_filter_${f.key.lowercase()}")
                 )
+            }
+            OutlinedButton(
+                onClick = { showAddSupplierDialog = true },
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("po_add_supplier_button")
+            ) {
+                Text("+ مورد تجريبي", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
 
@@ -678,7 +689,9 @@ fun SuppliersSection(
                             state.financialEntries
                                 .filter {
                                     it.supplierId == activeSup.id &&
-                                        (it.type == SimFinancialEntryType.SUPPLIER_INVOICE || it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH)
+                                        (it.type == SimFinancialEntryType.SUPPLIER_INVOICE ||
+                                            it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH ||
+                                            it.type == SimFinancialEntryType.SUPPLIER_RETURN_CREDIT)
                                 }
                                 .reversed()
                         }
@@ -695,7 +708,8 @@ fun SuppliersSection(
                             invoiceStatusById = invoiceSummaryMap.mapValues { it.value.status },
                             onClose = { selectedSupId = null },
                             onOpenPo = onOpenPo,
-                            onRecordPayment = { payingSupplierId = activeSup.id }
+                            onRecordPayment = { payingSupplierId = activeSup.id },
+                            onCreateReturn = { returningSupplierId = activeSup.id }
                         )
                     }
                 }
@@ -739,6 +753,52 @@ fun SuppliersSection(
             }
         )
     }
+
+    if (showAddSupplierDialog) {
+        AddSupplierDialog(
+            onDismiss = { showAddSupplierDialog = false },
+            onConfirm = { name, city, leadDays, focus ->
+                val res = onDispatch(
+                    SimulationAction.AddSupplier(
+                        eventId = "ui_add_sup_${System.nanoTime()}",
+                        name = name,
+                        city = city,
+                        leadTimeDays = leadDays,
+                        categoryFocus = focus
+                    )
+                )
+                if (res is SimActionResult.Accepted) {
+                    selectedSupId = res.referenceId
+                }
+                res
+            }
+        )
+    }
+
+    val returningSup = remember(state.suppliers, returningSupplierId) {
+        returningSupplierId?.let { id -> state.suppliers.firstOrNull { it.id == id } }
+    }
+    if (returningSup != null) {
+        val medNameById = remember(state.medicines) { state.medicines.associate { it.id to it.tradeName } }
+        SupplierReturnDialog(
+            supplier = returningSup,
+            batches = state.batches,
+            medNameById = medNameById,
+            onDismiss = { returningSupplierId = null },
+            onConfirm = { batchId, qty, fromIsolated, reason ->
+                onDispatch(
+                    SimulationAction.CreateSupplierReturn(
+                        eventId = "ui_sup_ret_${returningSup.id}_${System.nanoTime()}",
+                        supplierId = returningSup.id,
+                        batchId = batchId,
+                        quantity = qty,
+                        fromIsolated = fromIsolated,
+                        reason = reason
+                    )
+                )
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -753,16 +813,25 @@ fun SupplierDetailPanel(
     onRecordPayment: () -> Unit,
     modifier: Modifier = Modifier,
     unallocatedPaymentsIqd: Int = 0,
-    invoiceStatusById: Map<String, SimSupplierInvoicePaymentStatus> = emptyMap()
+    invoiceStatusById: Map<String, SimSupplierInvoicePaymentStatus> = emptyMap(),
+    onCreateReturn: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = PharmaTheme.extendedColors
     val totalInvoiced = remember(ledgerEntries) {
         ledgerEntries.filter { it.type == SimFinancialEntryType.SUPPLIER_INVOICE }.sumOf { it.amountIqd }
     }
-    val totalPaid = remember(ledgerEntries) {
-        ledgerEntries.filter { it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH }.sumOf { it.amountIqd }
+    val totalCashPaid = remember(ledgerEntries) {
+        ledgerEntries
+            .filter { it.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH }
+            .sumOf { it.amountIqd }
     }
+    val totalReturnCredits = remember(ledgerEntries) {
+        ledgerEntries
+            .filter { it.type == SimFinancialEntryType.SUPPLIER_RETURN_CREDIT }
+            .sumOf { it.amountIqd }
+    }
+    val creditBalanceIqd = (totalCashPaid + totalReturnCredits - totalInvoiced).coerceAtLeast(0)
     val poNumberById = remember(linkedPos) {
         linkedPos.associate { it.id to it.poNumber }
     }
@@ -808,20 +877,34 @@ fun SupplierDetailPanel(
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             KpiStripCell(
-                label = "المستحق الحالي",
-                value = SimulationCalculators.formatIqd(outstandingIqd),
-                supportingText = "الذمة القائمة",
-                accentColor = if (outstandingIqd > 0) extended.critical else scheme.primary,
+                label = if (creditBalanceIqd > 0) "رصيد دائن للصيدلية" else "المستحق الحالي",
+                value = SimulationCalculators.formatIqd(if (creditBalanceIqd > 0) creditBalanceIqd else outstandingIqd),
+                supportingText = if (creditBalanceIqd > 0) "تجاوزت التسويات الفواتير" else "الذمة القائمة",
+                accentColor = if (creditBalanceIqd > 0) extended.success else if (outstandingIqd > 0) extended.critical else scheme.primary,
                 icon = Icons.Outlined.Storefront,
                 modifier = Modifier.weight(1f)
             )
             KpiStripCell(
-                label = "الفواتير / المدفوع",
-                value = SimulationCalculators.formatIqd(totalPaid),
-                supportingText = "من أصل ${SimulationCalculators.formatIqd(totalInvoiced)}",
+                label = "المدفوع نقداً",
+                value = SimulationCalculators.formatIqd(totalCashPaid),
+                supportingText = "من فواتير ${SimulationCalculators.formatIqd(totalInvoiced)}",
                 accentColor = extended.success,
                 icon = Icons.Outlined.Payments,
                 modifier = Modifier.weight(1f)
+            )
+        }
+        if (totalReturnCredits > 0) {
+            PharmaInlineBanner(
+                message = "إشعارات دائن مرتجعات (غير نقدية): ${SimulationCalculators.formatIqd(totalReturnCredits)} — تُخصم من رصيد المورد الإجمالي ولا تدخل في الصندوق النقدي.",
+                tone = BusinessStatusTone.INFO,
+                modifier = Modifier.testTag("sup_return_credits_banner")
+            )
+        }
+        if (totalCashPaid > totalInvoiced) {
+            PharmaInlineBanner(
+                message = "تنبيه: إجمالي المدفوعات النقدية يتجاوز قيمة الفواتير المسجلة بمقدار ${SimulationCalculators.formatIqd(totalCashPaid - totalInvoiced)}.",
+                tone = BusinessStatusTone.WARNING,
+                modifier = Modifier.testTag("sup_overpayment_banner")
             )
         }
 
@@ -849,6 +932,19 @@ fun SupplierDetailPanel(
             )
             Spacer(Modifier.size(6.dp))
             Text("تسجيل سداد نقدي للمورد", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        if (onCreateReturn != null) {
+            OutlinedButton(
+                onClick = onCreateReturn,
+                shape = PharmaTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("sup_return_button")
+            ) {
+                Text("تسجيل مرتجع دفعة للمورد", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
 
         HorizontalDivider(color = extended.divider)

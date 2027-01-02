@@ -516,14 +516,14 @@ internal object SimulationTradeHandlers {
                     state,
                     action.eventId,
                     SimErrorCode.ENTITY_NOT_FOUND,
-                    "فاتورة المورد المستهدفة ($targetInvoiceId) غير موجودة."
+                    "فاتورة المورد المستهدفة غير موجودة."
                 )
             if (invoiceEntry.type != SimFinancialEntryType.SUPPLIER_INVOICE) {
                 return SimulationReducer.reject(
                     state,
                     action.eventId,
                     SimErrorCode.INVALID_STATE_TRANSITION,
-                    "القيد المحدد ($targetInvoiceId) ليس من نوع فاتورة مورد (SUPPLIER_INVOICE)."
+                    "القيد المحدد ليس من نوع فاتورة مورد."
                 )
             }
             if (invoiceEntry.supplierId != supplier.id) {
@@ -539,12 +539,12 @@ internal object SimulationTradeHandlers {
                     state,
                     action.eventId,
                     SimErrorCode.ENTITY_NOT_FOUND,
-                    "تعذر احتساب ملخص الفاتورة ($targetInvoiceId)."
+                    "تعذر احتساب ملخص الفاتورة المحددة."
                 )
             val maxAllowed = minOf(invoiceSummary.remainingIqd, outstanding)
             if (action.amountIqd > maxAllowed) {
                 val reason = if (action.amountIqd > invoiceSummary.remainingIqd) {
-                    "مبلغ السداد (${SimulationCalculators.formatIqd(action.amountIqd)}) يتجاوز المتبقي من الفاتورة ${invoiceEntry.id} (${SimulationCalculators.formatIqd(invoiceSummary.remainingIqd)})."
+                    "مبلغ السداد (${SimulationCalculators.formatIqd(action.amountIqd)}) يتجاوز المتبقي من الفاتورة (${SimulationCalculators.formatIqd(invoiceSummary.remainingIqd)})."
                 } else {
                     "مبلغ السداد (${SimulationCalculators.formatIqd(action.amountIqd)}) يتجاوز إجمالي المستحق للمورد (${SimulationCalculators.formatIqd(outstanding)}) نظراً لوجود دفعات سابقة غير مخصصة."
                 }
@@ -555,9 +555,10 @@ internal object SimulationTradeHandlers {
                     reason
                 )
             }
+            val poRef = state.purchaseOrders.firstOrNull { it.id == invoiceEntry.referenceId }?.poNumber ?: "فاتورة مورد"
             resolvedLinkedInvoiceId = invoiceEntry.id
-            summarySuffix = " (مخصصة للفاتورة ${invoiceEntry.id})"
-            defaultNote = "سداد نقدي للمورد ${supplier.name} — فاتورة ${invoiceEntry.id}"
+            summarySuffix = " (مخصصة للفاتورة $poRef)"
+            defaultNote = "سداد نقدي للمورد ${supplier.name} — $poRef"
         } else {
             if (action.amountIqd > outstanding) {
                 return SimulationReducer.reject(state, action.eventId, SimErrorCode.NEGATIVE_RESULT_PREVENTED, "مبلغ السداد يتجاوز المستحق للمورد ($outstanding).")

@@ -152,7 +152,7 @@ fun CreatePoSheet(
                     )
                 }
                 Text(
-                    "إنشاء طلب شراء تجريبي (PO)",
+                    "إنشاء طلب شراء داخلي (PO)",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

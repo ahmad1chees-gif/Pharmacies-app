@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">المنظومة الصيدلانية</string>
-    <string name="app_subtitle_ar">النظام المتكامل لإدارة وتشغيل الصيدليات</string>
-    <string name="app_phase_badge">المرحلة الأولى • التأسيس الهندسي</string>
-    <string name="app_version_label">الإصدار 1.0 (الأساس الأصلي)</string>
+    <string name="app_name">Pharmacy OS</string>
+    <string name="app_subtitle_ar">نظام التشغيل المتكامل للصيدلية</string>
+    <string name="app_phase_badge">بيئة تجريبية تفاعلية</string>
+    <string name="app_version_label">الإصدار التجريبي 1.0</string>
 
     <!-- Navigation -->
     <string name="nav_home">الرئيسية</string>
@@ -21,25 +21,25 @@
     <string name="cd_refresh_status">إعادة فحص الجاهزية المحلية</string>
 
     <!-- Home Screen -->
-    <string name="home_welcome_title">مرحباً بك في بيئة العمل الصيدلانية</string>
-    <string name="home_welcome_subtitle">تم تأسيس النواة البرمجية الأصلية لنظام أندرويد مستقل يعمل محلياً دون اتصال بالإنترنت، ومصمم لمتطلبات التشغيل الاحترافي في السوق العراقي.</string>
+    <string name="home_welcome_title">مرحباً بك في Pharmacy OS</string>
+    <string name="home_welcome_subtitle">نظام تشغيل متكامل للصيدلية العراقية يعمل محلياً دون اتصال بالإنترنت، يجمع المبيعات والمخزون والوصفات والمالية في تجربة عربية واحدة.</string>
     <string name="home_offline_pill">يعمل دون إنترنت</string>
     <string name="home_rtl_pill">عربي RTL</string>
-    <string name="home_foundation_section_title">حالة التأسيس التشغيلي</string>
-    <string name="home_foundation_section_subtitle">بيانات تقنية حقيقية مقروءة من المحرك المحلي للجهاز</string>
-    <string name="home_status_initializing">جاري تهيئة النواة المحلية…</string>
-    <string name="home_status_ready">النواة المحلية جاهزة</string>
-    <string name="home_status_error">تعذر فحص النواة المحلية</string>
-    <string name="home_db_engine_label">محرك التخزين المحلي</string>
-    <string name="home_db_engine_value">Room SQLite • WAL</string>
-    <string name="home_schema_version_label">إصدار المخطط</string>
-    <string name="home_schema_version_format">الإصدار %1$d (جاهز للترحيل)</string>
+    <string name="home_foundation_section_title">جاهزية التشغيل المحلي</string>
+    <string name="home_foundation_section_subtitle">بيانات تشغيل محلية محفوظة على الجهاز دون اعتماد سحابي</string>
+    <string name="home_status_initializing">جاري تهيئة بيئة العمل…</string>
+    <string name="home_status_ready">النظام جاهز للاستكشاف</string>
+    <string name="home_status_error">تعذر فحص الجاهزية المحلية</string>
+    <string name="home_db_engine_label">نمط التشغيل</string>
+    <string name="home_db_engine_value">محلي بالكامل دون إنترنت</string>
+    <string name="home_schema_version_label">إصدار البيانات</string>
+    <string name="home_schema_version_format">الإصدار %1$d (جاهز للعمل)</string>
     <string name="home_cloud_dependency_label">الاعتماد السحابي</string>
     <string name="home_cloud_dependency_value">صفر (معزول محلياً)</string>
-    <string name="home_modules_section_title">هيكل المجالات المستقبلية</string>
-    <string name="home_modules_section_subtitle">مساحات محجوزة معمارياً للمراحل القادمة (غير مفعّلة بعد)</string>
-    <string name="home_module_status_reserved">محجوز معمارياً</string>
-    <string name="home_module_notice">هذه الشاشة تمثل الأساس الهندسي للمرحلة الأولى فقط. لا تُعرض أي بيانات تجارية أو أرقام مبيعات ومخزون قبل اعتماد مخطط البيانات وتنفيذ المراحل اللاحقة.</string>
+    <string name="home_modules_section_title">وحدات إدارة الصيدلية</string>
+    <string name="home_modules_section_subtitle">بيئة متكاملة تغطي التشغيل اليومي للصيدلية</string>
+    <string name="home_module_status_reserved">متاح للاستكشاف</string>
+    <string name="home_module_notice">بيئة تجريبية تفاعلية لاستعراض قدرات Pharmacy OS باستخدام بيانات افتراضية متسقة داخل الجلسة فقط.</string>
     <string name="home_open_system_action">استعراض البنية الهندسية</string>
     <string name="home_open_identity_action">دليل نظام التصميم</string>
 
@@ -132,8 +132,8 @@
 
     <!-- SCR-02 System Explorer -->
     <string name="explorer_screen_title">مركز استكشاف النظام</string>
-    <string name="explorer_screen_subtitle">الأقسام العشرة المعتمدة لتصور Pharmaceutical Ecosystem المستقبلي</string>
-    <string name="explorer_preview_phase_note">الأقسام 1–5 تفاعلية الآن • الأقسام 6–10 معاينات تمهيدية (P3)</string>
+    <string name="explorer_screen_subtitle">الأقسام العشرة لنظام Pharmacy OS — نظام التشغيل المتكامل للصيدلية</string>
+    <string name="explorer_preview_phase_note">استكشف الأقسام التشغيلية العشرة في بيئة تجريبية تفاعلية مترابطة</string>
     <string name="explorer_progress_label">تقدم الاستكشاف</string>
     <string name="explorer_progress_format">%1$d من %2$d أقسام</string>
     <string name="explorer_status_visited">تم الاطلاع</string>
@@ -146,7 +146,7 @@
     <!-- Section Preview -->
     <string name="section_preview_topbar_label">معاينة القسم</string>
     <string name="section_preview_number_format">القسم %1$s</string>
-    <string name="section_preview_upcoming_title">معاينة تمهيدية ضمن المرحلة الحالية (Phase P1)</string>
+    <string name="section_preview_upcoming_title">معاينة تفاعلية ضمن البيئة التجريبية</string>
     <string name="section_preview_upcoming_desc">الصفحة التفصيلية الكاملة والواجهة التفاعلية لهذا القسم مجدولة ضمن %1$s. تعرض هذه الصفحة لمحة موجزة عن الدور والقيمة والمزايا المخططة.</string>
     <string name="section_preview_problem_title">المشكلة التي يعالجها</string>
     <string name="section_preview_benefit_title">القيمة العملية للصيدلي</string>

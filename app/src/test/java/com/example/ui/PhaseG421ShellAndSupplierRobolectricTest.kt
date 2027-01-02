@@ -214,7 +214,8 @@ class PhaseG421ShellAndSupplierRobolectricTest {
 
         assertEquals(99L, consumedId)
         composeRule.onAllNodesWithTag("sup_detail_panel").assertCountEquals(0)
-        composeRule.onNodeWithText("sup_missing_999", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("تعذّر العثور على المورد المطلوب حالياً.", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("sup_missing_999", substring = true).assertCountEquals(0)
     }
 
     @Test

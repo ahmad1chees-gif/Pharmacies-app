@@ -152,7 +152,7 @@ fun DigitalOfficeWorkspaceScreen(
                         feedbackIsError = false
                     }
                 } else {
-                    feedbackMessage = "المذكرة المطلوبة (${targetId.orEmpty()}) غير موجودة حالياً."
+                    feedbackMessage = "تعذّر العثور على المذكرة المطلوبة حالياً."
                     feedbackIsError = true
                 }
             }

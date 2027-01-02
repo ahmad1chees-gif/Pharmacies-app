@@ -321,6 +321,7 @@ fun PosCashTenderPreviewCard(
                     .fillMaxWidth()
                     .testTag("pos_cash_received_input")
             )
+            val iqdPresets = listOf(1_000, 5_000, 10_000, 25_000, 50_000)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -330,16 +331,23 @@ fun PosCashTenderPreviewCard(
                         selected = cashReceivedDraft == netTotalIqd.toString(),
                         onClick = { onCashReceivedChange(netTotalIqd.toString()) },
                         label = { Text("المبلغ الدقيق", style = MaterialTheme.typography.labelSmall) },
+                        shape = PharmaTheme.shapes.small,
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = scheme.primaryContainer,
                             selectedLabelColor = scheme.primary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = cashReceivedDraft == netTotalIqd.toString(),
+                            borderColor = extended.divider,
+                            selectedBorderColor = scheme.primary.copy(alpha = 0.55f)
                         ),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("pos_cash_exact_chip")
                     )
                 }
-                if (round5k > netTotalIqd) {
+                if (round5k > netTotalIqd && round5k !in iqdPresets) {
                     FilterChip(
                         selected = cashReceivedDraft == round5k.toString(),
                         onClick = { onCashReceivedChange(round5k.toString()) },
@@ -349,10 +357,11 @@ fun PosCashTenderPreviewCard(
                                 style = PharmaNumericStyles.badge
                             )
                         },
+                        shape = PharmaTheme.shapes.small,
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
-                if (round10k > netTotalIqd && round10k != round5k) {
+                if (round10k > netTotalIqd && round10k != round5k && round10k !in iqdPresets) {
                     FilterChip(
                         selected = cashReceivedDraft == round10k.toString(),
                         onClick = { onCashReceivedChange(round10k.toString()) },
@@ -362,6 +371,7 @@ fun PosCashTenderPreviewCard(
                                 style = PharmaNumericStyles.badge
                             )
                         },
+                        shape = PharmaTheme.shapes.small,
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -370,8 +380,59 @@ fun PosCashTenderPreviewCard(
                         selected = false,
                         onClick = { onCashReceivedChange("") },
                         label = { Text("مسح", style = MaterialTheme.typography.labelSmall) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        shape = PharmaTheme.shapes.small,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("pos_cash_clear_chip")
                     )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "فئات نقدية سريعة (د.ع)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pos_cash_iqd_presets"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    iqdPresets.forEach { preset ->
+                        val selected = cashReceivedDraft == preset.toString()
+                        val presetLabel = "%,d".format(java.util.Locale.US, preset)
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onCashReceivedChange(preset.toString()) },
+                            label = {
+                                Text(
+                                    text = presetLabel,
+                                    style = PharmaNumericStyles.badge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            },
+                            shape = PharmaTheme.shapes.small,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.primary,
+                                containerColor = extended.cardSurface,
+                                labelColor = scheme.onSurface
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = extended.divider,
+                                selectedBorderColor = scheme.primary.copy(alpha = 0.55f)
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("pos_cash_preset_$preset")
+                        )
+                    }
                 }
             }
             if (hasInput) {

@@ -91,7 +91,9 @@ enum class SimStockMovementType(val labelAr: String) {
     RETURN_TO_QUARANTINE("مرتجع إلى المعزول"),
     QUARANTINE_MOVE("عزل جودة"),
     DAMAGE_MOVE("تسجيل تلف"),
-    RELEASE_TO_AVAILABLE("إفراج جودة إلى المتاح")
+    RELEASE_TO_AVAILABLE("إفراج جودة إلى المتاح"),
+    STOCKTAKE_ADJUST("تسوية جرد رفوف"),
+    SUPPLIER_RETURN_OUT("مرتجع إلى مورد")
 }
 
 data class SimStockMovement(
@@ -276,6 +278,7 @@ enum class SimFinancialEntryType(val labelAr: String) {
     SALE_REFUND_CREDIT("تخفيض ذمة لمرتجع"),
     SUPPLIER_INVOICE("فاتورة مورد (ذمة دائنة)"),
     SUPPLIER_PAYMENT_CASH("سداد نقدي لمورد"),
+    SUPPLIER_RETURN_CREDIT("إشعار دائن لمرتجع مورد"),
     CUSTOMER_COLLECTION_CASH("تحصيل نقدي من ذمة عميل")
 }
 
@@ -350,7 +353,8 @@ enum class SimErrorCode {
     RETURN_EXCEEDS_REFUNDABLE,
     NO_ACTIVE_SHIFT,
     SHIFT_ALREADY_OPEN,
-    NEGATIVE_RESULT_PREVENTED
+    NEGATIVE_RESULT_PREVENTED,
+    PERMISSION_DENIED
 }
 
 sealed interface SimActionResult {
@@ -410,7 +414,36 @@ data class SimulationState(
     val nextExpenseNumber: Int = 601,
     // --- Phase R5: Digital Office virtual operational notes ---
     val officeNotes: List<SimOfficeNote> = emptyList(),
-    val nextOfficeNoteNumber: Int = 701
+    val nextOfficeNoteNumber: Int = 701,
+    // --- Phase V7: Demo session user, in-memory audit log, and supplier counter ---
+    val activeDemoUserId: String = "st_01",
+    val auditEntries: List<SimAuditEntry> = emptyList(),
+    val nextSupplierNumber: Int = 5
+)
+
+/**
+ * In-memory session audit trail entry for V7 customer-facing exploration.
+ * Explicitly demo-scoped — not tamper-evident production or cloud auditing.
+ */
+enum class SimAuditOutcome(val labelAr: String) {
+    ALLOWED("مقبول"),
+    DENIED("مرفوض — صلاحية"),
+    FAILED("مرفوض")
+}
+
+data class SimAuditEntry(
+    val id: String,
+    val eventId: String,
+    val sequence: Int,
+    val dateLabel: String,
+    val actorName: String,
+    val actorRole: String,
+    val categoryAr: String,
+    val titleAr: String,
+    val detailAr: String,
+    val referenceId: String? = null,
+    val outcome: SimAuditOutcome = SimAuditOutcome.ALLOWED,
+    val timestampLabel: String = ""
 )
 
 // --- Phase R4 Domain Models (strictly fictional/demo in-memory records) ---

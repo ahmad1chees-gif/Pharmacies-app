@@ -241,6 +241,37 @@ sealed interface SimulationAction {
         val relatedDocRef: String? = null
     ) : SimulationAction
 
+    // --- Phase V7: Customer-Facing Prototype Alignment (strictly in-memory demo) ---
+    data class SwitchDemoUser(
+        override val eventId: String,
+        val staffId: String,
+        val demoPin: String = ""
+    ) : SimulationAction
+
+    data class ApplyStocktakeAdjustment(
+        override val eventId: String,
+        val batchId: String,
+        val countedAvailableQty: Int,
+        val reason: String
+    ) : SimulationAction
+
+    data class AddSupplier(
+        override val eventId: String,
+        val name: String,
+        val city: String,
+        val leadTimeDays: Int,
+        val categoryFocus: String
+    ) : SimulationAction
+
+    data class CreateSupplierReturn(
+        override val eventId: String,
+        val supplierId: String,
+        val batchId: String,
+        val quantity: Int,
+        val fromIsolated: Boolean,
+        val reason: String
+    ) : SimulationAction
+
     // --- Sandbox Reset ---
     data class ResetDemo(
         override val eventId: String

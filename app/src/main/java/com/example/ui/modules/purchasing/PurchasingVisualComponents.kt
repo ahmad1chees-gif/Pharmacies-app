@@ -621,22 +621,29 @@ fun SupplierLedgerEntryRow(
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
     val isPayment = entry.type == SimFinancialEntryType.SUPPLIER_PAYMENT_CASH
-    val rowIcon = if (isPayment) Icons.Outlined.Payments else Icons.Outlined.ReceiptLong
+    val isReturnCredit = entry.type == SimFinancialEntryType.SUPPLIER_RETURN_CREDIT
+    val isCredit = isPayment || isReturnCredit
+    val rowIcon = if (isCredit) Icons.Outlined.Payments else Icons.Outlined.ReceiptLong
     val tone = when {
+        isReturnCredit -> BusinessStatusTone.INFO
         isPayment -> BusinessStatusTone.SUCCESS
         invoiceStatus == SimSupplierInvoicePaymentStatus.PAID -> BusinessStatusTone.SUCCESS
         invoiceStatus == SimSupplierInvoicePaymentStatus.PARTIALLY_PAID -> BusinessStatusTone.WARNING
         else -> BusinessStatusTone.CRITICAL
     }
-    val subtitleText = if (isPayment) {
-        val allocLabel = entry.linkedInvoiceEntryId?.let { invId ->
-            "مخصصة للفاتورة ${linkedPoNumber ?: invId}"
-        } ?: "دفعة عامة غير مخصصة"
-        if (entry.note.isBlank()) allocLabel else "$allocLabel • ${entry.note}"
-    } else {
-        val statusPrefix = invoiceStatus?.labelAr?.let { "$it • " }.orEmpty()
-        val refLabel = linkedPoNumber ?: entry.id
-        "$statusPrefix$refLabel • ${entry.note.ifBlank { entry.referenceId }}"
+    val subtitleText = when {
+        isReturnCredit -> entry.note.ifBlank { "إشعار دائن مرتجع دفعة للمورد" }
+        isPayment -> {
+            val allocLabel = entry.linkedInvoiceEntryId?.let { invId ->
+                "مخصصة للفاتورة ${linkedPoNumber ?: invId}"
+            } ?: "دفعة عامة غير مخصصة"
+            if (entry.note.isBlank()) allocLabel else "$allocLabel • ${entry.note}"
+        }
+        else -> {
+            val statusPrefix = invoiceStatus?.labelAr?.let { "$it • " }.orEmpty()
+            val refLabel = linkedPoNumber ?: entry.id
+            "$statusPrefix$refLabel • ${entry.note.ifBlank { entry.referenceId }}"
+        }
     }
 
     Surface(
@@ -658,19 +665,33 @@ fun SupplierLedgerEntryRow(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(PharmaTheme.shapes.small)
-                    .background(if (isPayment) extended.successContainer.copy(alpha = 0.7f) else extended.cardSurface),
+                    .background(
+                        when {
+                            isReturnCredit -> extended.infoContainer.copy(alpha = 0.7f)
+                            isPayment -> extended.successContainer.copy(alpha = 0.7f)
+                            else -> extended.cardSurface
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = rowIcon,
                     contentDescription = null,
-                    tint = if (isPayment) extended.success else scheme.onSurfaceVariant,
+                    tint = when {
+                        isReturnCredit -> extended.onInfoContainer
+                        isPayment -> extended.success
+                        else -> scheme.onSurfaceVariant
+                    },
                     modifier = Modifier.size(17.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = if (isPayment) "سداد نقدي" else "فاتورة مورد (${linkedPoNumber ?: entry.id})",
+                    text = when {
+                        isReturnCredit -> "إشعار دائن (مرتجع مورد)"
+                        isPayment -> "سداد نقدي"
+                        else -> "فاتورة مورد (${linkedPoNumber ?: entry.id})"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
@@ -686,9 +707,9 @@ fun SupplierLedgerEntryRow(
                 )
             }
             PurchasingIconStatusPill(
-                label = "${if (isPayment) "-" else "+"}${SimulationCalculators.formatIqd(entry.amountIqd)}",
+                label = "${if (isCredit) "-" else "+"}${SimulationCalculators.formatIqd(entry.amountIqd)}",
                 icon = when {
-                    isPayment -> Icons.Outlined.CheckCircle
+                    isCredit -> Icons.Outlined.CheckCircle
                     invoiceStatus == SimSupplierInvoicePaymentStatus.PAID -> Icons.Outlined.CheckCircle
                     invoiceStatus == SimSupplierInvoicePaymentStatus.PARTIALLY_PAID -> Icons.Outlined.Schedule
                     else -> Icons.Outlined.WarningAmber

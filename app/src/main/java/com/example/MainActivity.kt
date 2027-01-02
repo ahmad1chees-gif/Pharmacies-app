@@ -11,13 +11,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.designsystem.theme.PharmaceuticalEcosystemTheme
 import com.example.domain.model.ShowcasePreferences
 import com.example.domain.model.ThemePreference
-import com.example.shell.EcosystemEntryHost
+import com.example.systems.pharmacy.PharmacySystemHost
 import kotlinx.coroutines.launch
 
 /**
- * Single Activity host for Pharmaceutical Ecosystem.
- * Launches into the dual-system [EcosystemEntryHost] portal while keeping
- * theme preferences strictly local in DataStore.
+ * Single Activity host for Pharmacy OS (V1 — Identity & First Impression).
+ * Launches directly into [PharmacySystemHost] with `onSwitchSystem = null` so pharmacists
+ * land straight in Pharmacy OS without encountering the dual-system selector gate.
+ * The architectural Wholesaler module remains intact and isolated on disk.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 motionPreference = prefs.motionPreference
             ) {
-                EcosystemEntryHost(
+                PharmacySystemHost(
                     appContainer = appContainer,
                     themePreference = prefs.themePreference,
                     onSelectTheme = { nextTheme ->
@@ -54,7 +55,8 @@ class MainActivity : ComponentActivity() {
                         scope.launch {
                             appContainer.showcasePreferencesRepository.setMotionPreference(nextMotion)
                         }
-                    }
+                    },
+                    onSwitchSystem = null
                 )
             }
         }

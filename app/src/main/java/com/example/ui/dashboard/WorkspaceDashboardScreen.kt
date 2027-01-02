@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
@@ -112,6 +115,7 @@ import com.example.ui.navigation.WorkspaceModule
  *
  * 100% of metrics and records derive directly from [SimulationSelectors] & [SimulationR4Selectors].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkspaceDashboardScreen(
     state: SimulationState,
@@ -175,16 +179,16 @@ fun WorkspaceDashboardScreen(
                 .widthIn(max = spacing.maxWorkspaceWidth)
                 .align(Alignment.TopCenter)
                 .testTag("workspace_dashboard"),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(sectionGap)
         ) {
-            // 1. Pharmacy / shift context (standalone header) & quick-action command bar
+            // 1. Pharmacy / shift context (standalone header) & visible FlowRow quick-action bar
             item(key = "dash_header") {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (showHeader) {
                         PharmaPageHeader(
                             title = "صيدلية النخيل النموذجية",
-                            subtitle = "لوحة تشغيل حية مرتبطة مباشرةً بالعمليات الحالية • ${state.currentDateLabel}",
+                            subtitle = "نظام التشغيل المتكامل للصيدلية • ${state.currentDateLabel}",
                             leadingEmoji = WorkspaceModule.ADMIN.emoji,
                             statusBadge = {
                                 BusinessStatusChip(
@@ -192,38 +196,38 @@ fun WorkspaceDashboardScreen(
                                     tone = if (activeShift != null) BusinessStatusTone.SUCCESS else BusinessStatusTone.WARNING
                                 )
                             },
-                            contentPadding = PaddingValues(vertical = 4.dp)
+                            contentPadding = PaddingValues(vertical = 2.dp)
                         )
                     }
-                    LazyRow(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        item {
-                            QuickActionPrimaryButton(
-                                label = "نقطة البيع",
-                                icon = Icons.Filled.PointOfSale,
-                                testTag = "dash_quick_pos",
-                                onClick = { onOpenModule(WorkspaceModule.POS) }
-                            )
-                        }
-                        item {
-                            QuickActionSecondaryButton(
-                                label = "المخزون",
-                                icon = Icons.Filled.Inventory2,
-                                testTag = "dash_quick_inventory",
-                                onClick = { onOpenModule(WorkspaceModule.INVENTORY) }
-                            )
-                        }
-                        item {
-                            QuickActionSecondaryButton(
-                                label = "المشتريات",
-                                icon = Icons.Filled.LocalShipping,
-                                testTag = "dash_quick_purchasing",
-                                onClick = { onOpenModule(WorkspaceModule.PURCHASING) }
-                            )
-                        }
+                        QuickActionPrimaryButton(
+                            label = "نقطة البيع",
+                            icon = Icons.Filled.PointOfSale,
+                            testTag = "dash_quick_pos",
+                            onClick = { onOpenModule(WorkspaceModule.POS) }
+                        )
+                        QuickActionSecondaryButton(
+                            label = "المخزون",
+                            icon = Icons.Filled.Inventory2,
+                            testTag = "dash_quick_inventory",
+                            onClick = { onOpenModule(WorkspaceModule.INVENTORY) }
+                        )
+                        QuickActionSecondaryButton(
+                            label = "المشتريات",
+                            icon = Icons.Filled.LocalShipping,
+                            testTag = "dash_quick_purchasing",
+                            onClick = { onOpenModule(WorkspaceModule.PURCHASING) }
+                        )
+                        QuickActionSecondaryButton(
+                            label = "الوصفات",
+                            icon = Icons.Outlined.Description,
+                            testTag = "dash_quick_prescriptions",
+                            onClick = { onOpenModule(WorkspaceModule.PRESCRIPTIONS) }
+                        )
                     }
                 }
             }
@@ -309,8 +313,8 @@ fun WorkspaceDashboardScreen(
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DashboardGroupTitle(
-                        title = "المؤشرات التشغيلية",
-                        trailingLabel = "تحديث لحظي"
+                        title = "المؤشرات التشغيلية اليوم",
+                        trailingLabel = "تحديث حي من العمليات"
                     )
                     DashboardEqualHeightKpiGrid(
                         kpis = kpis,
@@ -430,8 +434,8 @@ fun WorkspaceDashboardScreen(
                     val recentInvoicesTable: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             DashboardSectionHeader(
-                                title = "أحدث الفواتير الافتراضية (${state.invoices.size})",
-                                subtitle = "اضغط على أي فاتورة لمعاينة المستند التجريبي",
+                                title = "أحدث الفواتير (${state.invoices.size})",
+                                subtitle = "اضغط على أي فاتورة لمعاينة التفاصيل",
                                 actionLabel = "نقطة البيع",
                                 onAction = { onOpenModule(WorkspaceModule.POS) }
                             )

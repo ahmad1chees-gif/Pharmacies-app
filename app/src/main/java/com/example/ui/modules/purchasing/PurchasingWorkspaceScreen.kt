@@ -127,7 +127,7 @@ fun PurchasingWorkspaceScreen(
                         }
                         pendingPoId = navRequest.entityId
                     } else {
-                        feedbackMessage = "طلب الشراء المطلوب (${navRequest.entityId}) غير موجود حالياً."
+                        feedbackMessage = "طلب الشراء المطلوب غير موجود في بيانات المحاكاة الحالية."
                         feedbackIsError = true
                     }
                 }
@@ -141,7 +141,7 @@ fun PurchasingWorkspaceScreen(
                         }
                         pendingGrnId = navRequest.entityId
                     } else {
-                        feedbackMessage = "مستند الاستلام المطلوب (${navRequest.entityId}) غير موجود حالياً."
+                        feedbackMessage = "مستند الاستلام المطلوب غير موجود في بيانات المحاكاة الحالية."
                         feedbackIsError = true
                     }
                 }
@@ -157,7 +157,7 @@ fun PurchasingWorkspaceScreen(
                             }
                             pendingSupplierId = targetSupId
                         } else {
-                            feedbackMessage = "المورد المطلوب ($targetSupId) غير موجود حالياً."
+                            feedbackMessage = "تعذّر العثور على المورد المطلوب حالياً."
                             feedbackIsError = true
                         }
                     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -27,20 +28,17 @@ import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +65,7 @@ import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaEmoji
 import com.example.ui.components.PharmaEmojiGlyph
 import com.example.ui.components.PharmaInlineBanner
+import com.example.ui.components.PharmaModalBottomSheet
 import com.example.ui.components.StructuredFormSection
 
 /**
@@ -163,7 +162,10 @@ fun MedicineDetailPanel(
             )
         }
 
-        MedicineUnitHierarchyCard(unitSpec = medicine.unitSpec)
+        MedicineUnitHierarchyCard(
+            unitSpec = medicine.unitSpec,
+            packSalePriceIqd = medicine.salePriceIqd
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -321,7 +323,7 @@ fun MedicineDetailPanel(
  * Upgraded modal editor sheet with FlowRow category chips, icons, Rx switch card,
  * and live unit-hierarchy conversion preview.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicineEditorSheet(
     editing: SimMedicine?,
@@ -349,14 +351,13 @@ fun MedicineEditorSheet(
     val previewBasePerMid = (basePerMidText.toIntOrNull() ?: 10).coerceAtLeast(1)
     val previewBasePerPack = previewMid * previewBasePerMid
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface
+    PharmaModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)

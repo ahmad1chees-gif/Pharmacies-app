@@ -18,16 +18,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +46,8 @@ import com.example.ui.components.BusinessStatusTone
 import com.example.ui.components.DocumentPreviewSurface
 import com.example.ui.components.KpiStripCell
 import com.example.ui.components.PharmaBarTrendChart
+import com.example.ui.components.PharmaModalBottomSheet
+import com.example.ui.components.PharmaSurfaceDefaults
 
 data class AnalyticsMetricDetail(
     val title: String,
@@ -174,9 +175,16 @@ fun MetricDetailDialog(
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = PharmaSurfaceDefaults.dialogShape,
+        containerColor = PharmaSurfaceDefaults.dialogContainerColor,
+        tonalElevation = PharmaSurfaceDefaults.dialogTonalElevation,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(detail.title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    detail.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 BusinessStatusChip(label = detail.sourceLabelAr, tone = BusinessStatusTone.INFO)
             }
         },
@@ -241,21 +249,19 @@ fun MetricDetailDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PeriodReportPreviewDialog(
     report: SimPeriodReport,
     dateLabel: String,
     docCode: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isDailySelected: Boolean = true,
+    onSelectPeriod: ((Boolean) -> Unit)? = null
 ) {
     val extended = PharmaTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = extended.cardSurface,
-        shape = PharmaTheme.shapes.extraLarge
+    PharmaModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Box(
             modifier = Modifier.fillMaxWidth(),
@@ -287,6 +293,56 @@ fun PeriodReportPreviewDialog(
                         modifier = Modifier.testTag("ana_report_close_button")
                     ) {
                         Icon(Icons.Filled.Close, contentDescription = "إغلاق المعاينة")
+                    }
+                }
+
+                if (onSelectPeriod != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ana_report_period_toggle"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = isDailySelected,
+                            onClick = { onSelectPeriod(true) },
+                            label = {
+                                Text(
+                                    "التقرير اليومي",
+                                    fontWeight = if (isDailySelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            },
+                            shape = PharmaTheme.shapes.small,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.primary
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("ana_report_toggle_daily")
+                        )
+                        FilterChip(
+                            selected = !isDailySelected,
+                            onClick = { onSelectPeriod(false) },
+                            label = {
+                                Text(
+                                    "التقرير التراكمي",
+                                    fontWeight = if (!isDailySelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            },
+                            shape = PharmaTheme.shapes.small,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.primary
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("ana_report_toggle_cumulative")
+                        )
                     }
                 }
 

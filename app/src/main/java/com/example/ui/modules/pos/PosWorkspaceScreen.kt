@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -852,7 +854,16 @@ fun PosWorkspaceScreen(
                                             barcodeFieldCard(Modifier.fillMaxWidth())
                                             searchFieldCard(Modifier.fillMaxWidth())
                                         }
+                                        val categoryListState = rememberLazyListState()
+                                        LaunchedEffect(categoryKey) {
+                                            val activeIndex = filterOptions.indexOfFirst { it.first == categoryKey }
+                                            if (activeIndex >= 0) {
+                                                categoryListState.animateScrollToItem(activeIndex)
+                                            }
+                                        }
                                         LazyRow(
+                                            state = categoryListState,
+                                            contentPadding = PaddingValues(horizontal = 2.dp),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -967,11 +978,22 @@ fun PosWorkspaceScreen(
                                         }
                                         if (filteredProducts.isEmpty()) {
                                             item(key = "pos_catalog_empty") {
+                                                val hasActiveFilter = query.isNotBlank() || categoryKey != "ALL" || focusedMedicineId != null
                                                 EmptyState(
                                                     title = "لا توجد أصناف مطابقة",
                                                     message = "جرّب تعديل نص البحث أو اختيار تصنيف آخر.",
                                                     icon = Icons.Outlined.Search,
-                                                    modifier = Modifier.padding(vertical = 28.dp)
+                                                    actionLabel = if (hasActiveFilter) "عرض جميع الأصناف" else null,
+                                                    onAction = if (hasActiveFilter) {
+                                                        {
+                                                            query = ""
+                                                            categoryKey = "ALL"
+                                                            focusedMedicineId = null
+                                                        }
+                                                    } else null,
+                                                    modifier = Modifier
+                                                        .padding(vertical = 28.dp)
+                                                        .testTag("pos_catalog_empty_state")
                                                 )
                                             }
                                         } else {
@@ -1216,7 +1238,10 @@ fun PosWorkspaceScreen(
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                                 Spacer(Modifier.width(6.dp))
-                                                Text("عرض السلة والدفع", fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    text = if (cartTotals.itemCount > 0) "مراجعة السلة والدفع" else "عرض السلة",
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             }
                                         }
                                     }
@@ -1255,6 +1280,7 @@ fun PosWorkspaceScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp)
                     .testTag("pos_cart_sheet_container")
