@@ -92,8 +92,8 @@ class EcosystemEntryHostRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("workspace_shell_root").assertIsDisplayed()
-        composeRule.onNodeWithTag("workspace_module_sec_01").assertIsDisplayed()
-        composeRule.onNodeWithTag("admin_pinned_page_header").assertIsDisplayed()
+        composeRule.onNodeWithTag("pharmacy_shell_v2_root").assertIsDisplayed()
+        composeRule.onNodeWithTag("workspace_dashboard").assertIsDisplayed()
         composeRule.onNodeWithTag("ws_sidebar_switch_system").assertIsDisplayed()
     }
 
