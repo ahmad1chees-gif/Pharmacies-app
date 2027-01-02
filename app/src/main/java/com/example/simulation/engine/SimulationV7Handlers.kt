@@ -89,12 +89,25 @@ internal object SimulationV7Handlers {
                 outcome = SimAuditOutcome.FAILED
             )
         val trimmedPin = action.demoPin.trim()
-        if (trimmedPin.isNotEmpty() && trimmedPin != DEMO_PIN_HINT) {
+        if (trimmedPin.isEmpty()) {
             return SimulationReducer.rejectWithAudit(
                 state = state,
                 eventId = action.eventId,
                 code = SimErrorCode.INVALID_STATE_TRANSITION,
-                reasonAr = "الرمز التجريبي غير صحيح (الرمز التوضيحي للجلسة هو $DEMO_PIN_HINT).",
+                reasonAr = "رمز PIN التجريبي مطلوب لتبديل الجلسة.",
+                categoryAr = "الدخول والأدوار",
+                titleAr = "رفض تبديل المستخدم التجريبي",
+                detailAr = "تم رفض محاولة التبديل إلى (${target.roleTitle}) لعدم إدخال رمز PIN التجريبي.",
+                referenceId = target.code,
+                outcome = SimAuditOutcome.DENIED
+            )
+        }
+        if (trimmedPin != DEMO_PIN_HINT) {
+            return SimulationReducer.rejectWithAudit(
+                state = state,
+                eventId = action.eventId,
+                code = SimErrorCode.INVALID_STATE_TRANSITION,
+                reasonAr = "رمز PIN التجريبي غير صحيح.",
                 categoryAr = "الدخول والأدوار",
                 titleAr = "رفض تبديل المستخدم التجريبي",
                 detailAr = "تم رفض محاولة التبديل إلى (${target.roleTitle}) بسبب رمز تحقق غير صالح.",
@@ -115,7 +128,7 @@ internal object SimulationV7Handlers {
             detailAr = "تم التبديل من ${previousActor.first.substringBefore(" (")} (${previousActor.second}) إلى ${target.fullName} (${target.roleTitle})",
             referenceId = target.code,
             outcome = SimAuditOutcome.ALLOWED,
-            actorOverride = target.fullName to target.roleTitle
+            actorOverride = previousActor
         )
         return SimulationReducer.accept(
             newState = audited,

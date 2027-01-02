@@ -3,9 +3,11 @@ package com.example.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -93,9 +95,27 @@ class PhaseO1IdentityAccessV2RobolectricTest {
         composeRule.onNodeWithTag("v2_session_user_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("admin_demo_user_st_04").performScrollTo().performClick()
+
+        // Verify PIN field is required and never exposes the expected PIN value
+        composeRule.onNodeWithText("رمز PIN التجريبي (مطلوب)").assertIsDisplayed()
+        composeRule.onNodeWithText("1234", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("اختياري", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("ليس مصادقة إنتاجية", substring = true).assertIsDisplayed()
+
+        // Attempt confirm with empty PIN -> must reject and keep previous user (st_01)
+        composeRule.onNodeWithTag("admin_demo_switch_confirm").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals("st_01", app.appContainer.pharmacyStore.state.value.activeDemoUserId)
+        assertEquals(SimAuditOutcome.DENIED, app.appContainer.pharmacyStore.state.value.auditEntries.first().outcome)
+
+        // Provide valid demo PIN -> accepted, session switches to st_04, audit attributes switch to previous actor (st_01 Owner)
+        composeRule.onNodeWithTag("admin_demo_pin_input").performScrollTo().performTextReplacement("1234")
         composeRule.onNodeWithTag("admin_demo_switch_confirm").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("st_04", app.appContainer.pharmacyStore.state.value.activeDemoUserId)
+        val switchEntry = app.appContainer.pharmacyStore.state.value.auditEntries.first()
+        assertEquals(SimAuditOutcome.ALLOWED, switchEntry.outcome)
+        assertEquals("مالك الصيدلية", switchEntry.actorRole)
 
         // Direct unauthorized engine dispatch must be rejected and logged
         val deniedRes = app.appContainer.pharmacyStore.dispatch(
@@ -122,14 +142,14 @@ class PhaseO1IdentityAccessV2RobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("admin_audit_panel").assertIsDisplayed()
         composeRule.onNodeWithText("رفض صلاحية: تعديل بيانات دواء", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("مرفوض — صلاحية", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("مرفوض — صلاحية", substring = true).assertCountEquals(2)
 
-        // Navigate to Track 4 -> Identity -> verify active role label reflects Storekeeper
+        // Navigate to Track 4 -> Identity -> verify active role label reflects Storekeeper and both denied attempts count
         composeRule.onNodeWithTag("v2_track_finance").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("v2_dest_identity").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("الدور الفعلي: أمين مخزن", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("محاولات مرفوضة: 1", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("محاولات مرفوضة: 2", substring = true).assertIsDisplayed()
     }
 }

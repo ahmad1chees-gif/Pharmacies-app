@@ -356,19 +356,53 @@ class PhaseO1RbacEngineUnitTest {
         )
         assertTrue(ownerUpdate is SimActionResult.Accepted)
 
-        // 2. Wrong PIN is rejected, logged as DENIED, and PIN value is NOT leaked into audit text.
+        // 2a. Blank PIN is rejected, identity unchanged, denied attempt logged, expected PIN never leaked.
+        val blankPin = store.dispatch(SimulationAction.SwitchDemoUser("sw_blank_pin", "st_03", ""))
+        assertTrue(blankPin is SimActionResult.Rejected)
+        val blankReason = (blankPin as SimActionResult.Rejected).reasonAr
+        assertFalse("Error message must never leak expected PIN", blankReason.contains("1234"))
+        val blankAudit = store.state.value.auditEntries.first()
+        assertEquals(SimAuditOutcome.DENIED, blankAudit.outcome)
+        assertEquals("د. أحمد سالم (افتراضي)", blankAudit.actorName)
+        assertEquals(SimStaffRole.OWNER.labelAr, blankAudit.actorRole)
+        assertFalse("Audit log must never leak expected PIN", blankAudit.detailAr.contains("1234"))
+        assertEquals("st_01", store.state.value.activeDemoUserId)
+
+        // 2b. Whitespace-only PIN is rejected, identity unchanged, denied attempt logged.
+        val spacePin = store.dispatch(SimulationAction.SwitchDemoUser("sw_space_pin", "st_03", "   "))
+        assertTrue(spacePin is SimActionResult.Rejected)
+        val spaceReason = (spacePin as SimActionResult.Rejected).reasonAr
+        assertFalse("Error message must never leak expected PIN", spaceReason.contains("1234"))
+        assertEquals(SimAuditOutcome.DENIED, store.state.value.auditEntries.first().outcome)
+        assertEquals("st_01", store.state.value.activeDemoUserId)
+
+        // 2c. Wrong PIN is rejected, logged as DENIED, and neither submitted nor expected PIN is leaked.
         val secretPin = "9876"
         val badPin = store.dispatch(SimulationAction.SwitchDemoUser("sw_bad_pin", "st_03", secretPin))
         assertTrue(badPin is SimActionResult.Rejected)
+        val badReason = (badPin as SimActionResult.Rejected).reasonAr
+        assertFalse("Error message must never leak submitted PIN", badReason.contains(secretPin))
+        assertFalse("Error message must never leak expected PIN", badReason.contains("1234"))
         val badPinAudit = store.state.value.auditEntries.first()
         assertEquals(SimAuditOutcome.DENIED, badPinAudit.outcome)
+        assertEquals("د. أحمد سالم (افتراضي)", badPinAudit.actorName)
+        assertEquals(SimStaffRole.OWNER.labelAr, badPinAudit.actorRole)
         assertFalse("Audit log must never leak submitted PIN", badPinAudit.detailAr.contains(secretPin))
         assertFalse("Audit log must never leak submitted PIN", badPinAudit.titleAr.contains(secretPin))
+        assertFalse("Audit log must never leak expected PIN", badPinAudit.detailAr.contains("1234"))
         assertEquals("st_01", store.state.value.activeDemoUserId)
 
-        // 3. Switch to Sales Pharmacist (st_03): can add to cart, CANNOT change price, CANNOT apply discount, CANNOT close shift, CANNOT pay supplier.
+        // 3. Switch to Sales Pharmacist (st_03) with valid PIN:
+        //    audit entry must be attributed to PREVIOUS actor (Owner), while active session becomes target (Sales).
         assertTrue(store.dispatch(SimulationAction.SwitchDemoUser("sw_to_sales", "st_03", "1234")) is SimActionResult.Accepted)
         assertEquals("st_03", store.state.value.activeDemoUserId)
+        val switchAudit = store.state.value.auditEntries.first()
+        assertEquals(SimAuditOutcome.ALLOWED, switchAudit.outcome)
+        assertEquals("تبديل المستخدم التجريبي", switchAudit.titleAr)
+        assertEquals("د. أحمد سالم (افتراضي)", switchAudit.actorName)
+        assertEquals(SimStaffRole.OWNER.labelAr, switchAudit.actorRole)
+
+        // Subsequent operations execute under the NEW user's (Sales Pharmacist) permissions.
         assertTrue(store.dispatch(SimulationAction.AddToCart("sales_add", "med_01", 1)) is SimActionResult.Accepted)
         assertEquals(
             SimErrorCode.PERMISSION_DENIED,

@@ -300,7 +300,10 @@ fun DemoSessionSheet(
                     demoPin = it.filter(Char::isDigit).take(6)
                     errorMsg = null
                 },
-                label = { Text("رمز PIN التجريبي (اختياري — التوضيحي: ${SimulationV7Handlers.DEMO_PIN_HINT})") },
+                label = { Text("رمز PIN التجريبي (مطلوب)") },
+                supportingText = {
+                    Text("رمز تجريبي محلي لتبديل الجلسة فقط — ليس مصادقة إنتاجية أو حماية حسابات حقيقية.")
+                },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
